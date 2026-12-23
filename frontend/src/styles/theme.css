@@ -1,0 +1,240 @@
+/* ==========================================================================
+   Sankalp (संकल्प) — Royal Parchment & Night Darbar Design System
+   Rooted in classical Indian manuscript aesthetics:
+   Bhojpatra ivory, Sindoor vermilion, Kesari saffron, Temple gold, Mayura teal
+   ========================================================================== */
+
+:root {
+  /* Fonts */
+  --font-display: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-sanskrit: 'Noto Serif Devanagari', 'Cormorant Garamond', serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Royal Parchment (Light Mode) */
+  --bg-page: #faf4e8;
+  --bg-subtle: #f3e9d6;
+  --bg-surface: #fffdf8;
+  --bg-surface-elevated: #ffffff;
+  --bg-inset: #f6eedf;
+  --bg-hero-deep: #143b40;
+  --bg-hero-deep-2: #0e2a2e;
+  --bg-sidebar: #143b40;
+
+  /* Text */
+  --text-primary: #241a14;
+  --text-secondary: #5a473a;
+  --text-muted: #7c6756;
+  --text-on-dark: #f7f0e2;
+  --text-on-dark-muted: #c9bfa9;
+
+  /* Brand & Cultural Accents */
+  --sindoor: #9b2c2c;
+  --sindoor-hover: #7f2020;
+  --sindoor-soft: rgba(155, 44, 44, 0.1);
+  --saffron: #c86d1f;
+  --saffron-soft: rgba(200, 109, 31, 0.12);
+  --gold: #b68a2d;
+  --gold-bright: #d9aa4e;
+  --gold-soft: rgba(182, 138, 45, 0.14);
+  --peacock: #174e52;
+  --peacock-soft: rgba(23, 78, 82, 0.1);
+  --tulsi: #236b4e;
+  --tulsi-soft: rgba(35, 107, 78, 0.11);
+  --danger: #a62626;
+  --danger-soft: rgba(166, 38, 38, 0.11);
+
+  /* Purushartha Pillars */
+  --pillar-dharma: #9b2c2c;
+  --pillar-dharma-bg: rgba(155, 44, 44, 0.1);
+  --pillar-artha: #b68a2d;
+  --pillar-artha-bg: rgba(182, 138, 45, 0.13);
+  --pillar-kama: #c86d1f;
+  --pillar-kama-bg: rgba(200, 109, 31, 0.12);
+  --pillar-moksha: #174e52;
+  --pillar-moksha-bg: rgba(23, 78, 82, 0.11);
+
+  /* Borders & Hairlines */
+  --border: rgba(155, 118, 56, 0.22);
+  --border-strong: rgba(155, 118, 56, 0.42);
+  --border-on-dark: rgba(217, 170, 78, 0.26);
+
+  /* Shadows */
+  --shadow-sm: 0 2px 6px rgba(48, 30, 14, 0.06);
+  --shadow-md: 0 8px 24px rgba(48, 30, 14, 0.09);
+  --shadow-lg: 0 18px 46px rgba(32, 18, 8, 0.14);
+  --shadow-gold: 0 8px 26px rgba(182, 138, 45, 0.22);
+
+  /* Geometry */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Transitions */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 160ms var(--ease);
+  --t-base: 260ms var(--ease);
+
+  /* Subtle warm parchment grain */
+  --paper-grain: radial-gradient(rgba(130, 92, 38, 0.045) 1px, transparent 0);
+}
+
+[data-theme='dark'] {
+  /* Night Darbar (Candlelit Palace Dark Mode) */
+  --bg-page: #130f0c;
+  --bg-subtle: #1c1612;
+  --bg-surface: #211a15;
+  --bg-surface-elevated: #2a211a;
+  --bg-inset: #18120e;
+  --bg-hero-deep: #0e2427;
+  --bg-hero-deep-2: #08171a;
+  --bg-sidebar: #16110e;
+
+  --text-primary: #f6eedc;
+  --text-secondary: #d5c5ab;
+  --text-muted: #9f8e77;
+  --text-on-dark: #f6eedc;
+  --text-on-dark-muted: #c2b299;
+
+  --sindoor: #d45549;
+  --sindoor-hover: #e06a5e;
+  --sindoor-soft: rgba(212, 85, 73, 0.16);
+  --saffron: #e6903f;
+  --saffron-soft: rgba(230, 144, 63, 0.16);
+  --gold: #d9aa4e;
+  --gold-bright: #ecc46e;
+  --gold-soft: rgba(217, 170, 78, 0.15);
+  --peacock: #3d989d;
+  --peacock-soft: rgba(61, 152, 157, 0.16);
+  --tulsi: #49ab82;
+  --tulsi-soft: rgba(73, 171, 130, 0.16);
+  --danger: #e06161;
+  --danger-soft: rgba(224, 97, 97, 0.16);
+
+  --pillar-dharma: #e26d61;
+  --pillar-dharma-bg: rgba(226, 109, 97, 0.16);
+  --pillar-artha: #e4b656;
+  --pillar-artha-bg: rgba(228, 182, 86, 0.16);
+  --pillar-kama: #ee9746;
+  --pillar-kama-bg: rgba(238, 151, 70, 0.16);
+  --pillar-moksha: #53b1b5;
+  --pillar-moksha-bg: rgba(83, 177, 181, 0.16);
+
+  --border: rgba(217, 170, 78, 0.2);
+  --border-strong: rgba(217, 170, 78, 0.38);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 20px 52px rgba(0, 0, 0, 0.56);
+  --shadow-gold: 0 10px 30px rgba(217, 170, 78, 0.18);
+
+  --paper-grain: radial-gradient(rgba(217, 170, 78, 0.04) 1px, transparent 0);
+}
+
+/* Reset & Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background-color: var(--bg-page);
+  background-image: var(--paper-grain);
+  background-size: 26px 26px;
+  color: var(--text-primary);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color var(--t-base), color var(--t-base);
+}
+
+h1, h2, h3, h4, h5 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  line-height: 1.24;
+  color: var(--text-primary);
+}
+
+.sanskrit {
+  font-family: var(--font-sanskrit);
+  letter-spacing: 0.02em;
+}
+
+.editorial-serif {
+  font-family: var(--font-serif);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-subtle);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gold);
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .no-print,
+  .toast-stack {
+    display: none !important;
+  }
+  .app-shell {
+    display: block !important;
+  }
+  .app-main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}

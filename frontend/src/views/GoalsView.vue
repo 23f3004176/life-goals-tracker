@@ -1,0 +1,504 @@
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue'
+import { useGoalsStore } from '@/stores/goals'
+import { useAppStore, PILLARS, CATEGORIES } from '@/stores/app'
+import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import EmptyState from '@/components/Common/EmptyState.vue'
+import GoalCard from '@/components/Goals/GoalCard.vue'
+import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
+import GoalDetailDrawer from '@/components/Goals/GoalDetailDrawer.vue'
+
+const goalsStore = useGoalsStore()
+const app = useAppStore()
+
+const viewMode = ref('grid') // 'grid' | 'list' | 'kanban'
+const showForm = ref(false)
+const editingGoal = ref(null)
+const selectedGoalId = ref(null)
+const showExports = ref(false)
+
+const selectedGoal = computed(() =>
+  goalsStore.goals.find((g) => g.id === selectedGoalId.value) || null
+)
+
+const kanbanColumns = computed(() => [
+  { key: 'active', label: 'Active Pledge', items: goalsStore.goals.filter((g) => g.status === 'active' || g.status === 'paused') },
+  { key: 'in_progress', label: 'In Sadhana', items: goalsStore.goals.filter((g) => g.status === 'in_progress') },
+  { key: 'completed', label: 'Siddha (Completed)', items: goalsStore.goals.filter((g) => g.status === 'completed') }
+])
+
+function openCreate() {
+  editingGoal.value = null
+  showForm.value = true
+}
+
+function openEdit(goal) {
+  editingGoal.value = goal
+  showForm.value = true
+}
+
+async function handleSave(payload, done) {
+  try {
+    if (editingGoal.value) {
+      await goalsStore.updateGoal(editingGoal.value.id, payload)
+      app.toast('Sankalp updated.', 'success')
+    } else {
+      await goalsStore.createGoal(payload)
+      app.toast('New Sankalp pledged!', 'success')
+    }
+    showForm.value = false
+    editingGoal.value = null
+  } catch (err) {
+    app.toast(err.response?.data?.error || 'Could not save goal.', 'error')
+  } finally {
+    done()
+  }
+}
+
+async function handleDelete(goal) {
+  const ok = await app.confirm({
+    title: 'Delete Sankalp?',
+    message: `Are you sure you want to permanently remove "${goal.title}" and its milestones?`,
+    confirmText: 'Delete',
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await goalsStore.deleteGoal(goal.id)
+    if (selectedGoalId.value === goal.id) selectedGoalId.value = null
+    app.toast('Sankalp removed.', 'info')
+  } catch {
+    app.toast('Failed to delete goal.', 'error')
+  }
+}
+
+async function handleDuplicate(goal) {
+  try {
+    await goalsStore.duplicateGoal(goal.id)
+    app.toast('Sankalp duplicated.', 'success')
+  } catch {
+    app.toast('Failed to duplicate goal.', 'error')
+  }
+}
+
+async function handleComplete(goal) {
+  try {
+    await goalsStore.updateGoal(goal.id, { status: 'completed', progress: 100 })
+    app.toast(`Sankalp Siddha! "${goal.title}" completed.`, 'success')
+  } catch {
+    app.toast('Could not update status.', 'error')
+  }
+}
+
+async function handleStatusChange(goal, status) {
+  try {
+    await goalsStore.updateGoal(goal.id, { status })
+    app.toast(`Moved to ${status.replace('_', ' ')}.`, 'info')
+  } catch {
+    app.toast('Could not change status.', 'error')
+  }
+}
+
+async function handleToggleMs(goalId, ms) {
+  await goalsStore.toggleMilestone(goalId, ms.id, { completed: !ms.completed })
+}
+
+async function handleAddMs(goalId, title) {
+  await goalsStore.addMilestone(goalId, title)
+  app.toast('Milestone added.', 'success')
+}
+
+async function handleDeleteMs(goalId, msId) {
+  await goalsStore.deleteMilestone(goalId, msId)
+}
+
+async function exportInstant(fmt) {
+  try {
+    await goalsStore.downloadBlob(`/goals/export/${fmt}`, `sankalp_goals.${fmt}`)
+    app.toast(`Downloaded sankalp_goals.${fmt}`, 'success')
+  } catch {
+    app.toast('Export failed.', 'error')
+  }
+}
+
+async function queueAsyncExport() {
+  try {
+    const job = await goalsStore.requestAsyncExport()
+    app.toast(
+      job.status === 'completed'
+        ? 'Celery CSV export completed & ready!'
+        : 'Queued Celery export job via Redis!',
+      'success'
+    )
+    showExports.value = true
+  } catch {
+    app.toast('Could not queue background export.', 'error')
+  }
+}
+
+function clearFilters() {
+  goalsStore.filters = { search: '', pillar: '', category: '', priority: '', status: '', sort: 'newest' }
+}
+
+function printPage() {
+  window.print()
+}
+
+let searchTimer = null
+watch(
+  () => ({ ...goalsStore.filters }),
+  () => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => {
+      goalsStore.fetchGoals()
+    }, 180)
+  }
+)
+
+onMounted(async () => {
+  await goalsStore.fetchGoals()
+  await goalsStore.fetchExportJobs()
+})
+</script>
+
+<template>
+  <div>
+    <div class="page-head">
+      <div>
+        <h1>Sankalp Patra</h1>
+        <p>Plan, prioritize, and fulfill your life goals across every pillar.</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap" class="no-print">
+        <button class="btn btn-outline btn-sm" @click="exportInstant('csv')">
+          <HeritageIcon name="download" :size="15" /> CSV
+        </button>
+        <button class="btn btn-outline btn-sm" @click="exportInstant('json')">
+          <HeritageIcon name="download" :size="15" /> JSON
+        </button>
+        <button class="btn btn-peacock btn-sm" @click="queueAsyncExport">
+          <HeritageIcon name="server" :size="15" /> Celery Export
+        </button>
+        <button class="btn btn-outline btn-sm" @click="printPage" title="Print Report">
+          <HeritageIcon name="print" :size="15" />
+        </button>
+        <button class="btn btn-primary btn-sm" @click="openCreate">
+          <HeritageIcon name="plus" :size="15" /> New Sankalp
+        </button>
+      </div>
+    </div>
+
+    <!-- Async Export Jobs Bar -->
+    <div v-if="showExports && goalsStore.exportJobs.length" class="surface-card card-pad export-panel no-print">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px">
+        <strong>Background Export Jobs (Celery / Redis)</strong>
+        <button class="btn btn-ghost btn-sm" @click="showExports = false">Hide</button>
+      </div>
+      <div class="export-list">
+        <div v-for="j in goalsStore.exportJobs.slice(0, 4)" :key="j.id" class="export-row">
+          <div>
+            <strong>Job #{{ j.id }}</strong> · <span class="badge badge-success">{{ j.status }}</span>
+            <span style="margin-left: 8px; font-size: 0.82rem; color: var(--text-secondary)">{{ j.message }}</span>
+          </div>
+          <button
+            v-if="j.downloadReady"
+            class="btn btn-outline btn-sm"
+            @click="goalsStore.downloadBlob(`/goals/export/jobs/${j.id}/download`, `sankalp_export_${j.id}.csv`)"
+          >
+            <HeritageIcon name="download" :size="14" /> Download
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toolbar: Search, Filters & View Toggle -->
+    <div class="surface-card filter-bar no-print">
+      <div class="search-wrap">
+        <HeritageIcon name="search" :size="16" />
+        <input
+          v-model="goalsStore.filters.search"
+          class="search-input"
+          placeholder="Search titles, intentions, or tags..."
+        />
+      </div>
+
+      <select v-model="goalsStore.filters.pillar" class="select f-sel">
+        <option value="">All Pillars</option>
+        <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
+      </select>
+
+      <select v-model="goalsStore.filters.category" class="select f-sel">
+        <option value="">All Categories</option>
+        <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c.charAt(0).toUpperCase() + c.slice(1) }}</option>
+      </select>
+
+      <select v-model="goalsStore.filters.priority" class="select f-sel">
+        <option value="">All Priorities</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+
+      <select v-model="goalsStore.filters.sort" class="select f-sel">
+        <option value="newest">Recently Updated</option>
+        <option value="deadline">Nearest Deadline</option>
+        <option value="priority">Highest Priority</option>
+        <option value="progress_desc">Progress: High → Low</option>
+        <option value="progress_asc">Progress: Low → High</option>
+      </select>
+
+      <div class="view-switch">
+        <button :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'" title="Grid View">
+          <HeritageIcon name="grid" :size="15" />
+        </button>
+        <button :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" title="List View">
+          <HeritageIcon name="list" :size="15" />
+        </button>
+        <button :class="{ active: viewMode === 'kanban' }" @click="viewMode = 'kanban'" title="Kanban Board">
+          <HeritageIcon name="kanban" :size="15" />
+        </button>
+      </div>
+    </div>
+
+    <div v-if="goalsStore.loading" class="loading-state">
+      <div class="spinner"></div>
+      <span>Loading your Sankalp Patra...</span>
+    </div>
+
+    <EmptyState
+      v-else-if="!goalsStore.goals.length"
+      icon="target"
+      title="No Sankalps Match"
+      subtitle="Begin a fresh intention or adjust your filters to reveal your goals."
+    >
+      <button class="btn btn-primary" @click="openCreate">Create First Sankalp</button>
+      <button class="btn btn-outline" @click="clearFilters">Clear Filters</button>
+    </EmptyState>
+
+    <!-- Grid View -->
+    <div v-else-if="viewMode === 'grid'" class="goals-grid">
+      <GoalCard
+        v-for="g in goalsStore.goals"
+        :key="g.id"
+        :goal="g"
+        @open="selectedGoalId = $event.id"
+        @edit="openEdit"
+        @delete="handleDelete"
+        @duplicate="handleDuplicate"
+        @complete="handleComplete"
+      />
+    </div>
+
+    <!-- Table List View -->
+    <div v-else-if="viewMode === 'list'" class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Sankalp</th>
+            <th>Pillar</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Progress</th>
+            <th>Deadline</th>
+            <th class="no-print">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="g in goalsStore.goals" :key="g.id">
+            <td>
+              <strong style="cursor: pointer" @click="selectedGoalId = g.id">{{ g.title }}</strong>
+              <div style="font-size: 0.78rem; color: var(--text-muted)">{{ g.category }}</div>
+            </td>
+            <td><span class="badge" :class="`badge-${g.pillar}`">{{ g.pillar }}</span></td>
+            <td><span class="badge" :class="`badge-${g.priority}`">{{ g.priority }}</span></td>
+            <td style="text-transform: capitalize">{{ g.status.replace('_', ' ') }}</td>
+            <td style="min-width: 120px">
+              <div style="display: flex; align-items: center; gap: 8px">
+                <div class="progress-track" style="flex: 1"><div class="progress-fill" :class="{ done: g.status === 'completed' }" :style="{ width: g.progress + '%' }"></div></div>
+                <span style="font-size: 0.8rem; font-weight: 700">{{ g.progress }}%</span>
+              </div>
+            </td>
+            <td style="white-space: nowrap">{{ g.targetDate || '—' }}</td>
+            <td class="no-print">
+              <div style="display: flex; gap: 4px">
+                <button class="icon-btn" style="width: 30px; height: 30px" @click="openEdit(g)"><HeritageIcon name="edit" :size="14" /></button>
+                <button class="icon-btn" style="width: 30px; height: 30px" @click="handleDelete(g)"><HeritageIcon name="trash" :size="14" /></button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Kanban Board View -->
+    <div v-else class="kanban-grid">
+      <div v-for="col in kanbanColumns" :key="col.key" class="kanban-col">
+        <div class="kanban-head">
+          <strong>{{ col.label }}</strong>
+          <span class="badge badge-neutral">{{ col.items.length }}</span>
+        </div>
+        <div v-for="g in col.items" :key="g.id" class="kanban-card surface-card" @click="selectedGoalId = g.id">
+          <div style="display: flex; justify-content: space-between; gap: 6px; margin-bottom: 6px">
+            <span class="badge" :class="`badge-${g.pillar}`">{{ g.pillar }}</span>
+            <span class="badge" :class="`badge-${g.priority}`">{{ g.priority }}</span>
+          </div>
+          <strong style="font-size: 0.92rem; display: block; margin-bottom: 8px">{{ g.title }}</strong>
+          <div class="progress-track" style="height: 6px; margin-bottom: 10px">
+            <div class="progress-fill" :class="{ done: g.status === 'completed' }" :style="{ width: g.progress + '%' }"></div>
+          </div>
+          <div class="kanban-move" @click.stop>
+            <button v-if="col.key !== 'active'" @click="handleStatusChange(g, 'active')">← Active</button>
+            <button v-if="col.key !== 'in_progress'" @click="handleStatusChange(g, 'in_progress')">In Sadhana</button>
+            <button v-if="col.key !== 'completed'" @click="handleStatusChange(g, 'completed')">Done ✓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <GoalFormModal :open="showForm" :goal="editingGoal" @close="showForm = false" @save="handleSave" />
+
+    <GoalDetailDrawer
+      :goal="selectedGoal"
+      @close="selectedGoalId = null"
+      @edit="openEdit"
+      @delete="handleDelete"
+      @toggle-milestone="handleToggleMs"
+      @add-milestone="handleAddMs"
+      @delete-milestone="handleDeleteMs"
+      @status-change="handleStatusChange"
+    />
+  </div>
+</template>
+
+<style scoped>
+.export-panel {
+  margin-bottom: 16px;
+}
+.export-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.export-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--bg-inset);
+  border-radius: 10px;
+  font-size: 0.86rem;
+}
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+.search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 210px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  color: var(--text-muted);
+}
+.search-input {
+  border: none;
+  background: transparent;
+  padding: 9px 0;
+  width: 100%;
+  outline: none;
+  color: var(--text-primary);
+}
+.f-sel {
+  width: auto;
+  min-width: 132px;
+  padding: 9px 10px;
+  font-size: 0.86rem;
+}
+.view-switch {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--bg-inset);
+}
+.view-switch button {
+  border: none;
+  background: transparent;
+  padding: 8px 11px;
+  color: var(--text-muted);
+  display: inline-flex;
+}
+.view-switch button.active {
+  background: var(--sindoor);
+  color: #fff;
+}
+.goals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.kanban-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.kanban-col {
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 260px;
+}
+.kanban-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 4px;
+}
+.kanban-card {
+  padding: 14px;
+  cursor: pointer;
+}
+.kanban-move {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kanban-move button {
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.kanban-move button:hover {
+  border-color: var(--gold);
+  color: var(--sindoor);
+}
+@media (max-width: 1120px) {
+  .goals-grid,
+  .kanban-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .goals-grid,
+  .kanban-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

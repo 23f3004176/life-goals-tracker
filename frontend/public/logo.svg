@@ -1,0 +1,49 @@
+<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sankalp Life Goals Tracker Crest">
+  <defs>
+    <linearGradient id="goldRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D9AA4E"/>
+      <stop offset="50%" stop-color="#B68A2D"/>
+      <stop offset="100%" stop-color="#8C651C"/>
+    </linearGradient>
+    <linearGradient id="sindoorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B53B2F"/>
+      <stop offset="100%" stop-color="#7E1E1A"/>
+    </linearGradient>
+    <linearGradient id="peacockGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1D595C"/>
+      <stop offset="100%" stop-color="#103235"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="94" fill="#FAF4E8" stroke="url(#goldRing)" stroke-width="4"/>
+  <circle cx="100" cy="100" r="84" fill="none" stroke="url(#peacockGrad)" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <circle cx="100" cy="100" r="72" fill="url(#peacockGrad)"/>
+  <circle cx="100" cy="100" r="66" fill="none" stroke="#D9AA4E" stroke-width="1.2" opacity="0.8"/>
+
+  <!-- Eight-petal sacred lotus -->
+  <g transform="translate(100,100)">
+    <g fill="url(#goldRing)" opacity="0.92">
+      <path d="M0,-54 C12,-34 12,-14 0,0 C-12,-14 -12,-34 0,-54 Z" transform="rotate(0)"/>
+      <path d="M0,-54 C12,-34 12,-14 0,0 C-12,-14 -12,-34 0,-54 Z" transform="rotate(45)"/>
+      <path d="M0,-54 C12,-34 12,-14 0,0 C-12,-14 -12,-34 0,-54 Z" transform="rotate(90)"/>
+      <path d="M0,-54 C12,-34 12,-14 0,0 C-12,-14 -12,-34 0,-54 Z" transform="rotate(135)"/>
+      <path d="M0,-54 C12,-34 12,-14 0,0 C-12,-14 -12,-34 0,-54 Z" transform="rotate(180)"/>
+      <path d="M0,-54 C12,-34 12,-14 0,0 C-12,-14 -12,-34 0,-54 Z" transform="rotate(225)"/>
+      <path d="M0,-54 C12,-34 12,-14 0,0 C-12,-14 -12,-34 0,-54 Z" transform="rotate(270)"/>
+      <path d="M0,-54 C12,-34 12,-14 0,0 C-12,-14 -12,-34 0,-54 Z" transform="rotate(315)"/>
+    </g>
+    <g fill="#FAF4E8" opacity="0.95">
+      <path d="M0,-38 C9,-24 9,-10 0,0 C-9,-10 -9,-24 0,-38 Z" transform="rotate(22.5)"/>
+      <path d="M0,-38 C9,-24 9,-10 0,0 C-9,-10 -9,-24 0,-38 Z" transform="rotate(67.5)"/>
+      <path d="M0,-38 C9,-24 9,-10 0,0 C-9,-10 -9,-24 0,-38 Z" transform="rotate(112.5)"/>
+      <path d="M0,-38 C9,-24 9,-10 0,0 C-9,-10 -9,-24 0,-38 Z" transform="rotate(157.5)"/>
+      <path d="M0,-38 C9,-24 9,-10 0,0 C-9,-10 -9,-24 0,-38 Z" transform="rotate(202.5)"/>
+      <path d="M0,-38 C9,-24 9,-10 0,0 C-9,-10 -9,-24 0,-38 Z" transform="rotate(247.5)"/>
+      <path d="M0,-38 C9,-24 9,-10 0,0 C-9,-10 -9,-24 0,-38 Z" transform="rotate(292.5)"/>
+      <path d="M0,-38 C9,-24 9,-10 0,0 C-9,-10 -9,-24 0,-38 Z" transform="rotate(337.5)"/>
+    </g>
+    <!-- Bindu & target core -->
+    <circle cx="0" cy="0" r="18" fill="url(#sindoorGrad)" stroke="#F6EEDC" stroke-width="2"/>
+    <circle cx="0" cy="0" r="8" fill="#FAF4E8"/>
+    <circle cx="0" cy="0" r="3.5" fill="#B68A2D"/>
+  </g>
+</svg>
