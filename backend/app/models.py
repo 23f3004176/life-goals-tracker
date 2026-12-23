@@ -1,0 +1,422 @@
+from datetime import datetime, date, timezone
+from werkzeug.security import generate_password_hash, check_password_hash
+from .extensions import db
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+PURUSHARTHAS = ("dharma", "artha", "kama", "moksha")
+GOAL_PRIORITIES = ("high", "medium", "low")
+GOAL_STATUSES = ("active", "in_progress", "paused", "completed")
+GOAL_CATEGORIES = (
+    "career",
+    "education",
+    "health",
+    "financial",
+    "personal",
+    "relationships",
+    "spiritual",
+    "creative",
+)
+
+
+class User(db.Model):
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(180), unique=True, nullable=False, index=True)
+    password_hash = db.Column(db.String(256), nullable=False)
+    role = db.Column(db.String(20), nullable=False, default="user")  # 'user' | 'admin'
+    status = db.Column(db.String(20), nullable=False, default="active")  # 'active' | 'suspended'
+    title = db.Column(db.String(120), nullable=False, default="Aspirant")
+    motto = db.Column(
+        db.String(260),
+        nullable=False,
+        default="Steady effort transforms noble intention into living reality.",
+    )
+    preferred_theme = db.Column(db.String(20), nullable=False, default="light")
+    daily_focus_time = db.Column(db.String(40), nullable=False, default="05:30 AM (Brahma Muhurta)")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    goals = db.relationship("Goal", backref="owner", lazy="dynamic", cascade="all, delete-orphan")
+    habits = db.relationship("Habit", backref="owner", lazy="dynamic", cascade="all, delete-orphan")
+    journal_entries = db.relationship(
+        "JournalEntry", backref="owner", lazy="dynamic", cascade="all, delete-orphan"
+    )
+    notifications = db.relationship(
+        "Notification", backref="owner", lazy="dynamic", cascade="all, delete-orphan"
+    )
+
+    def set_password(self, raw_password: str):
+        self.password_hash = generate_password_hash(raw_password)
+
+    def check_password(self, raw_password: str) -> bool:
+        return check_password_hash(self.password_hash, raw_password)
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
+
+    def to_dict(self, include_stats: bool = False):
+        data = {
+            "id": self.id,
+            "name": self.name,
+            "email": self.email,
+            "role": self.role,
+            "isAdmin": self.is_admin,
+            "status": self.status,
+            "title": self.title,
+            "motto": self.motto,
+            "preferredTheme": self.preferred_theme,
+            "dailyFocusTime": self.daily_focus_time,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+            "lastLoginAt": self.last_login_at.isoformat() if self.last_login_at else None,
+        }
+        if include_stats:
+            total_goals = self.goals.count()
+            completed_goals = self.goals.filter_by(status="completed").count()
+            avg_progress = 0
+            if total_goals > 0:
+                avg_progress = round(
+                    sum(g.progress for g in self.goals.all()) / total_goals
+                )
+            data["stats"] = {
+                "totalGoals": total_goals,
+                "completedGoals": completed_goals,
+                "avgProgress": avg_progress,
+                "habitsCount": self.habits.count(),
+                "journalCount": self.journal_entries.count(),
+            }
+        return data
+
+
+class Goal(db.Model):
+    __tablename__ = "goals"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    intention = db.Column(db.Text, nullable=False, default="")  # The "Why" / Sankalp
+    pillar = db.Column(db.String(20), nullable=False, default="dharma", index=True)
+    category = db.Column(db.String(40), nullable=False, default="personal", index=True)
+    priority = db.Column(db.String(20), nullable=False, default="medium")
+    status = db.Column(db.String(20), nullable=False, default="active", index=True)
+    progress = db.Column(db.Integer, nullable=False, default=0)
+    target_date = db.Column(db.String(20), nullable=True)  # YYYY-MM-DD
+    tags = db.Column(db.String(300), nullable=False, default="")
+    notes = db.Column(db.Text, nullable=False, default="")
+    flagged = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = db.Column(
+        db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    milestones = db.relationship(
+        "Milestone",
+        backref="goal",
+        lazy="joined",
+        cascade="all, delete-orphan",
+        order_by="Milestone.position, Milestone.id",
+    )
+
+    def recalc_progress_from_milestones(self):
+        items = list(self.milestones)
+        if not items:
+            return
+        done = sum(1 for m in items if m.completed)
+        pct = round((done / len(items)) * 100)
+        self.progress = pct
+        if pct == 100:
+            self.status = "completed"
+        elif pct > 0 and self.status == "active":
+            self.status = "in_progress"
+        elif pct < 100 and self.status == "completed":
+            self.status = "in_progress"
+
+    @property
+    def is_overdue(self) -> bool:
+        if not self.target_date or self.status == "completed":
+            return False
+        try:
+            return date.fromisoformat(self.target_date) < date.today()
+        except ValueError:
+            return False
+
+    def to_dict(self, include_owner: bool = False):
+        data = {
+            "id": self.id,
+            "userId": self.user_id,
+            "title": self.title,
+            "description": self.description,
+            "intention": self.intention,
+            "pillar": self.pillar,
+            "category": self.category,
+            "priority": self.priority,
+            "status": self.status,
+            "progress": self.progress,
+            "targetDate": self.target_date,
+            "tags": [t.strip() for t in self.tags.split(",") if t.strip()],
+            "notes": self.notes,
+            "flagged": self.flagged,
+            "isOverdue": self.is_overdue,
+            "milestones": [m.to_dict() for m in self.milestones],
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+            "updatedAt": self.updated_at.isoformat() if self.updated_at else None,
+        }
+        if include_owner and self.owner:
+            data["ownerName"] = self.owner.name
+            data["ownerEmail"] = self.owner.email
+        return data
+
+
+class Milestone(db.Model):
+    __tablename__ = "milestones"
+
+    id = db.Column(db.Integer, primary_key=True)
+    goal_id = db.Column(db.Integer, db.ForeignKey("goals.id"), nullable=False, index=True)
+    title = db.Column(db.String(220), nullable=False)
+    completed = db.Column(db.Boolean, nullable=False, default=False)
+    position = db.Column(db.Integer, nullable=False, default=0)
+    completed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "goalId": self.goal_id,
+            "title": self.title,
+            "completed": self.completed,
+            "position": self.position,
+            "completedAt": self.completed_at.isoformat() if self.completed_at else None,
+        }
+
+
+class Habit(db.Model):
+    __tablename__ = "habits"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    sanskrit_name = db.Column(db.String(120), nullable=False, default="")
+    pillar = db.Column(db.String(20), nullable=False, default="dharma")
+    time_of_day = db.Column(db.String(40), nullable=False, default="Morning")
+    target_per_week = db.Column(db.Integer, nullable=False, default=7)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    logs = db.relationship("HabitLog", backref="habit", lazy="dynamic", cascade="all, delete-orphan")
+
+    def completed_dates(self) -> set[str]:
+        return {log.log_date for log in self.logs.all() if log.completed}
+
+    def calculate_streak(self) -> int:
+        from datetime import timedelta
+
+        dates = self.completed_dates()
+        if not dates:
+            return 0
+        streak = 0
+        cursor = date.today()
+        if cursor.isoformat() not in dates:
+            cursor = cursor - timedelta(days=1)
+        while cursor.isoformat() in dates:
+            streak += 1
+            cursor = cursor - timedelta(days=1)
+        return streak
+
+    def to_dict(self, last_days: list[str] | None = None):
+        dates = self.completed_dates()
+        return {
+            "id": self.id,
+            "title": self.title,
+            "sanskritName": self.sanskrit_name,
+            "pillar": self.pillar,
+            "timeOfDay": self.time_of_day,
+            "targetPerWeek": self.target_per_week,
+            "streak": self.calculate_streak(),
+            "completedDates": sorted(dates),
+            "weekStatus": (
+                {d: d in dates for d in last_days} if last_days is not None else {}
+            ),
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class HabitLog(db.Model):
+    __tablename__ = "habit_logs"
+    __table_args__ = (db.UniqueConstraint("habit_id", "log_date", name="uq_habit_log_date"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    habit_id = db.Column(db.Integer, db.ForeignKey("habits.id"), nullable=False, index=True)
+    log_date = db.Column(db.String(20), nullable=False)  # YYYY-MM-DD
+    completed = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class JournalEntry(db.Model):
+    __tablename__ = "journal_entries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    entry_date = db.Column(db.String(20), nullable=False, default=lambda: date.today().isoformat())
+    title = db.Column(db.String(200), nullable=False)
+    mood = db.Column(db.String(30), nullable=False, default="determined")
+    gratitude = db.Column(db.Text, nullable=False, default="")
+    wins = db.Column(db.Text, nullable=False, default="")
+    lessons = db.Column(db.Text, nullable=False, default="")
+    goal_id = db.Column(db.Integer, db.ForeignKey("goals.id"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = db.Column(
+        db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "entryDate": self.entry_date,
+            "title": self.title,
+            "mood": self.mood,
+            "gratitude": self.gratitude,
+            "wins": self.wins,
+            "lessons": self.lessons,
+            "goalId": self.goal_id,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+            "updatedAt": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class WisdomQuote(db.Model):
+    __tablename__ = "wisdom_quotes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    sanskrit = db.Column(db.Text, nullable=False)
+    transliteration = db.Column(db.Text, nullable=False)
+    meaning = db.Column(db.Text, nullable=False)
+    source = db.Column(db.String(120), nullable=False, default="Subhashita")
+    pillar = db.Column(db.String(20), nullable=False, default="dharma")
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "sanskrit": self.sanskrit,
+            "transliteration": self.transliteration,
+            "meaning": self.meaning,
+            "source": self.source,
+            "pillar": self.pillar,
+            "isActive": self.is_active,
+        }
+
+
+class GoalTemplate(db.Model):
+    __tablename__ = "goal_templates"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    subtitle = db.Column(db.String(240), nullable=False, default="")
+    description = db.Column(db.Text, nullable=False, default="")
+    intention = db.Column(db.Text, nullable=False, default="")
+    pillar = db.Column(db.String(20), nullable=False, default="dharma")
+    category = db.Column(db.String(40), nullable=False, default="personal")
+    priority = db.Column(db.String(20), nullable=False, default="high")
+    duration_days = db.Column(db.Integer, nullable=False, default=90)
+    milestones_json = db.Column(db.Text, nullable=False, default="[]")
+    featured = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    def to_dict(self):
+        import json
+
+        try:
+            ms = json.loads(self.milestones_json or "[]")
+        except Exception:
+            ms = []
+        return {
+            "id": self.id,
+            "title": self.title,
+            "subtitle": self.subtitle,
+            "description": self.description,
+            "intention": self.intention,
+            "pillar": self.pillar,
+            "category": self.category,
+            "priority": self.priority,
+            "durationDays": self.duration_days,
+            "milestones": ms,
+            "featured": self.featured,
+        }
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    kind = db.Column(db.String(30), nullable=False, default="info")  # info|success|warning|wisdom
+    read = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "title": self.title,
+            "message": self.message,
+            "kind": self.kind,
+            "read": self.read,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class ActivityLog(db.Model):
+    __tablename__ = "activity_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    actor_email = db.Column(db.String(180), nullable=False, default="system")
+    action = db.Column(db.String(80), nullable=False, index=True)
+    details = db.Column(db.Text, nullable=False, default="")
+    level = db.Column(db.String(20), nullable=False, default="info")  # info|success|warning|admin
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "userId": self.user_id,
+            "actorEmail": self.actor_email,
+            "action": self.action,
+            "details": self.details,
+            "level": self.level,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class ExportJob(db.Model):
+    __tablename__ = "export_jobs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    celery_task_id = db.Column(db.String(120), nullable=True)
+    job_type = db.Column(db.String(40), nullable=False, default="goals_csv")
+    status = db.Column(db.String(20), nullable=False, default="pending")  # pending|completed|failed
+    file_path = db.Column(db.String(300), nullable=True)
+    rows_count = db.Column(db.Integer, nullable=False, default=0)
+    message = db.Column(db.Text, nullable=False, default="")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    completed_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "celeryTaskId": self.celery_task_id,
+            "jobType": self.job_type,
+            "status": self.status,
+            "rowsCount": self.rows_count,
+            "message": self.message,
+            "downloadReady": self.status == "completed" and bool(self.file_path),
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+            "completedAt": self.completed_at.isoformat() if self.completed_at else None,
+        }

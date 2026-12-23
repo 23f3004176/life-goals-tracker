@@ -1,0 +1,44 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Sankalp — Life Goals Tracker
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **Sankalp (संकल्प)**. Please include as much detail as possible.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Frontend (Vue 3 UI)
+        - Backend (Flask API)
+        - Redis / Celery Background Jobs
+        - Admin Sabha Console
+        - Docker / Deployment
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the Bug
+      placeholder: What happened, and what did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Navigate to ...
+        2. Click on ...
+        3. See error ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: e.g., Ubuntu 24.04 / Chrome 131 / Docker Compose

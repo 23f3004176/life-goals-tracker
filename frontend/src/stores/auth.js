@@ -1,0 +1,96 @@
+import { defineStore } from 'pinia'
+import api, { extractError } from '@/services/api'
+
+export const useAuthStore = defineStore('auth', {
+  state: () => ({
+    user: null,
+    accessToken: localStorage.getItem('sankalp_access_token') || '',
+    initialized: false,
+    loading: false
+  }),
+  getters: {
+    isAuthenticated: (state) => Boolean(state.user && state.accessToken),
+    isAdmin: (state) => state.user?.role === 'admin'
+  },
+  actions: {
+    _setSession(data) {
+      this.accessToken = data.accessToken
+      this.user = data.user
+      localStorage.setItem('sankalp_access_token', data.accessToken)
+      if (data.refreshToken) {
+        localStorage.setItem('sankalp_refresh_token', data.refreshToken)
+      }
+    },
+    async init() {
+      if (this.initialized) return
+      if (!this.accessToken) {
+        this.initialized = true
+        return
+      }
+      try {
+        const res = await api.get('/auth/me')
+        this.user = res.data.user
+      } catch {
+        this.logout()
+      } finally {
+        this.initialized = true
+      }
+    },
+    async login(email, password) {
+      this.loading = true
+      try {
+        const res = await api.post('/auth/login', { email, password })
+        this._setSession(res.data)
+        return res.data.user
+      } catch (err) {
+        throw new Error(extractError(err, 'Login failed.'))
+      } finally {
+        this.loading = false
+      }
+    },
+    async register(payload) {
+      this.loading = true
+      try {
+        const res = await api.post('/auth/register', payload)
+        this._setSession(res.data)
+        return res.data.user
+      } catch (err) {
+        throw new Error(extractError(err, 'Registration failed.'))
+      } finally {
+        this.loading = false
+      }
+    },
+    async demoLogin(role = 'user') {
+      this.loading = true
+      try {
+        const res = await api.post('/auth/demo-login', { role })
+        this._setSession(res.data)
+        return res.data.user
+      } catch (err) {
+        throw new Error(extractError(err, 'Could not enter demo mode.'))
+      } finally {
+        this.loading = false
+      }
+    },
+    async refreshMe() {
+      const res = await api.get('/auth/me')
+      this.user = res.data.user
+      return this.user
+    },
+    async updateProfile(payload) {
+      const res = await api.put('/auth/profile', payload)
+      this.user = res.data.user
+      return this.user
+    },
+    async changePassword(currentPassword, newPassword) {
+      const res = await api.put('/auth/password', { currentPassword, newPassword })
+      return res.data
+    },
+    logout() {
+      this.user = null
+      this.accessToken = ''
+      localStorage.removeItem('sankalp_access_token')
+      localStorage.removeItem('sankalp_refresh_token')
+    }
+  }
+})

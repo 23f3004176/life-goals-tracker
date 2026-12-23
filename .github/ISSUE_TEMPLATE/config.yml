@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/23f3004176/life-goals-tracker/security/advisories/new
+    about: Please report security issues privately rather than in a public issue.
+  - name: Contributing Guide
+    url: https://github.com/23f3004176/life-goals-tracker/blob/main/CONTRIBUTING.md
+    about: Setup instructions and pull request guidelines.

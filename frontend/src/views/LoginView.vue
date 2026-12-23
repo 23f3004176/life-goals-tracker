@@ -1,0 +1,267 @@
+<script setup>
+import { ref } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
+import BrandCrest from '@/components/Common/BrandCrest.vue'
+import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import LotusDivider from '@/components/Common/LotusDivider.vue'
+
+const router = useRouter()
+const route = useRoute()
+const auth = useAuthStore()
+const app = useAppStore()
+
+const email = ref('')
+const password = ref('')
+const showPw = ref(false)
+const error = ref('')
+
+async function handleLogin() {
+  error.value = ''
+  try {
+    const user = await auth.login(email.value, password.value)
+    app.toast(`Namaste, ${user.name}!`, 'success')
+    const next = route.query.next
+    if (next && typeof next === 'string') return router.push(next)
+    router.push(user.role === 'admin' ? '/app/admin' : '/app/dashboard')
+  } catch (err) {
+    error.value = err.message
+  }
+}
+
+async function handleDemo(role) {
+  error.value = ''
+  try {
+    const user = await auth.demoLogin(role)
+    app.toast(`Entered ${role === 'admin' ? 'Admin Sabha' : 'Aspirant'} Demo as ${user.name}`, 'success')
+    router.push(role === 'admin' ? '/app/admin' : '/app/dashboard')
+  } catch (err) {
+    error.value = err.message
+  }
+}
+</script>
+
+<template>
+  <div class="auth-page">
+    <div class="auth-art">
+      <img src="/images/auth-courtyard.jpg" alt="Classical Indian gurukul library courtyard bathed in warm brass lanterns" />
+      <div class="auth-art-overlay">
+        <router-link to="/"><BrandCrest :size="42" light /></router-link>
+        <div class="auth-quote">
+          <p class="sanskrit quote-sk">उत्तिष्ठत जाग्रत प्राप्य वरान्निबोधत</p>
+          <p class="editorial-serif quote-en">“Arise, awake, and stop not until the highest goal is realized.”</p>
+          <span>— Katha Upanishad</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-form-side">
+      <div class="auth-card">
+        <div class="auth-head-row">
+          <router-link to="/" class="btn btn-ghost btn-sm">← Back Home</router-link>
+          <button class="icon-btn" @click="app.toggleTheme()" aria-label="Toggle theme">
+            <HeritageIcon :name="app.theme === 'dark' ? 'sun' : 'moon'" :size="17" />
+          </button>
+        </div>
+
+        <h1>Welcome Back</h1>
+        <p class="auth-sub">Sign in to continue your Sankalp, Sadhana &amp; Swadhyaya.</p>
+
+        <form @submit.prevent="handleLogin" class="auth-form">
+          <div v-if="error" class="form-error">{{ error }}</div>
+
+          <div class="field">
+            <label for="login-email">Email Address</label>
+            <input
+              id="login-email"
+              v-model="email"
+              type="email"
+              class="input"
+              placeholder="aarav@sankalp.in"
+              required
+              autocomplete="email"
+            />
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password</label>
+            <div class="pw-wrap">
+              <input
+                id="login-password"
+                v-model="password"
+                :type="showPw ? 'text' : 'password'"
+                class="input"
+                placeholder="Enter your password"
+                required
+                autocomplete="current-password"
+              />
+              <button type="button" class="pw-toggle" @click="showPw = !showPw">
+                {{ showPw ? 'Hide' : 'Show' }}
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" :disabled="auth.loading" style="width: 100%">
+            {{ auth.loading ? 'Signing In...' : 'Sign In' }}
+          </button>
+        </form>
+
+        <LotusDivider label="Quick Demo Access" />
+
+        <div class="demo-grid">
+          <button class="btn btn-outline" @click="handleDemo('user')" :disabled="auth.loading">
+            <HeritageIcon name="sparkles" :size="16" /> Aspirant Demo
+          </button>
+          <button class="btn btn-peacock" @click="handleDemo('admin')" :disabled="auth.loading">
+            <HeritageIcon name="shield" :size="16" /> Admin Sabha Demo
+          </button>
+        </div>
+
+        <p class="auth-cred-hint">
+          Demo credentials: <code>aarav@sankalp.in</code> / <code>Aspirant@123</code> ·
+          <code>admin@sankalp.in</code> / <code>Admin@123</code>
+        </p>
+
+        <p class="auth-switch">
+          New to Sankalp? <router-link to="/register">Begin your journey →</router-link>
+        </p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+}
+.auth-art {
+  position: relative;
+  overflow: hidden;
+  background: #143b40;
+}
+.auth-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.auth-art-overlay {
+  position: absolute;
+  inset: 0;
+  padding: 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(14, 36, 39, 0.72) 0%, rgba(14, 36, 39, 0.18) 45%, rgba(14, 36, 39, 0.88) 100%);
+  color: #fff6e5;
+}
+.quote-sk {
+  font-size: 1.25rem;
+  color: #f0ca72;
+  margin-bottom: 6px;
+}
+.quote-en {
+  font-size: 1.55rem;
+  font-style: italic;
+  line-height: 1.3;
+  max-width: 460px;
+}
+.auth-quote span {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: #d6c5a7;
+}
+.auth-form-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 24px;
+  background: var(--bg-page);
+}
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+}
+.auth-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 22px;
+}
+.auth-card h1 {
+  font-size: 2rem;
+}
+.auth-sub {
+  color: var(--text-secondary);
+  margin: 6px 0 24px;
+  font-size: 0.94rem;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pw-wrap {
+  position: relative;
+}
+.pw-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+.demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.auth-cred-hint {
+  margin-top: 14px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+.auth-cred-hint code {
+  background: var(--bg-inset);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.auth-switch {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+.auth-switch a {
+  color: var(--sindoor);
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .auth-page {
+    grid-template-columns: 1fr;
+  }
+  .auth-art {
+    min-height: 220px;
+  }
+  .auth-art-overlay {
+    padding: 20px;
+  }
+  .quote-en {
+    font-size: 1.15rem;
+  }
+  .demo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

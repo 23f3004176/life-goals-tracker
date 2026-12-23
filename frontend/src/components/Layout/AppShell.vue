@@ -1,0 +1,549 @@
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
+import BrandCrest from '@/components/Common/BrandCrest.vue'
+import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const app = useAppStore()
+
+const showNotifs = ref(false)
+
+const navItems = computed(() => {
+  const items = [
+    { to: '/app/dashboard', label: 'Samiksha', sub: 'Dashboard', icon: 'home' },
+    { to: '/app/goals', label: 'Sankalp Patra', sub: 'My Goals', icon: 'target' },
+    { to: '/app/sadhana', label: 'Daily Sadhana', sub: 'Habits', icon: 'flame' },
+    { to: '/app/journal', label: 'Swadhyaya', sub: 'Journal', icon: 'book' },
+    { to: '/app/templates', label: 'Blueprints', sub: 'Templates', icon: 'scroll' },
+    { to: '/app/analytics', label: 'Drishti', sub: 'Insights', icon: 'chart' },
+    { to: '/app/settings', label: 'Settings', sub: 'Profile', icon: 'settings' }
+  ]
+  if (auth.isAdmin) {
+    items.unshift({ to: '/app/admin', label: 'Sabha Console', sub: 'Admin', icon: 'shield' })
+  }
+  return items
+})
+
+const initials = computed(() => {
+  const name = auth.user?.name || 'A'
+  return name
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+})
+
+const serviceLabel = computed(() => {
+  const s = app.health?.services
+  if (!s) return 'API Connected'
+  if (s.redis === 'connected') return 'Redis + Celery Live'
+  return 'Flask API Live'
+})
+
+async function handleLogout() {
+  auth.logout()
+  app.toast('Signed out gracefully. Shubh Din!', 'info')
+  router.push('/login')
+}
+
+async function openNotifs() {
+  showNotifs.value = !showNotifs.value
+  if (showNotifs.value) {
+    await app.fetchNotifications()
+  }
+}
+
+async function markAllRead() {
+  await app.markAllNotificationsRead()
+  app.toast('All notifications marked read.', 'success')
+}
+
+onMounted(() => {
+  app.fetchNotifications()
+  app.fetchHealth()
+})
+</script>
+
+<template>
+  <div class="app-shell">
+    <!-- Mobile backdrop -->
+    <div
+      v-if="app.sidebarOpen"
+      class="sidebar-backdrop"
+      @click="app.sidebarOpen = false"
+    ></div>
+
+    <!-- Royal Peacock Sidebar -->
+    <aside class="sidebar" :class="{ open: app.sidebarOpen }">
+      <div class="sidebar-top">
+        <router-link to="/app/dashboard" @click="app.sidebarOpen = false">
+          <BrandCrest :size="38" light />
+        </router-link>
+        <button class="sidebar-close" @click="app.sidebarOpen = false" aria-label="Close navigation">
+          <HeritageIcon name="x" :size="18" />
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <router-link
+          v-for="item in navItems"
+          :key="item.to"
+          :to="item.to"
+          class="nav-item"
+          :class="{ active: route.path === item.to }"
+          @click="app.sidebarOpen = false"
+        >
+          <HeritageIcon :name="item.icon" :size="18" />
+          <div class="nav-label">
+            <span class="nav-main">{{ item.label }}</span>
+            <span class="nav-sub">{{ item.sub }}</span>
+          </div>
+        </router-link>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="stack-status">
+          <span class="status-dot" :class="{ live: app.health?.status === 'ok' }"></span>
+          <span>{{ serviceLabel }}</span>
+        </div>
+        <div class="user-chip">
+          <div class="avatar">{{ initials }}</div>
+          <div class="user-chip-info">
+            <strong>{{ auth.user?.name }}</strong>
+            <span>{{ auth.isAdmin ? 'Sabha Admin' : auth.user?.title || 'Aspirant' }}</span>
+          </div>
+        </div>
+        <button class="logout-btn" @click="handleLogout">
+          <HeritageIcon name="logout" :size="16" />
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <div class="shell-right">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            class="mobile-menu-btn icon-btn"
+            @click="app.sidebarOpen = true"
+            aria-label="Open menu"
+          >
+            <HeritageIcon name="menu" :size="18" />
+          </button>
+          <div class="topbar-greeting">
+            <span class="topbar-brand sanskrit">ॐ संकल्प</span>
+            <span class="topbar-sep">·</span>
+            <span class="topbar-route">{{ route.meta?.title?.split('—')[0]?.trim() || 'Workspace' }}</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <router-link to="/" class="btn btn-ghost btn-sm hide-sm">Home Page</router-link>
+          <button
+            class="icon-btn"
+            @click="app.toggleTheme()"
+            :title="app.theme === 'dark' ? 'Switch to Royal Parchment' : 'Switch to Night Darbar'"
+            aria-label="Toggle theme"
+          >
+            <HeritageIcon :name="app.theme === 'dark' ? 'sun' : 'moon'" :size="17" />
+          </button>
+
+          <div class="notif-anchor">
+            <button class="icon-btn" @click="openNotifs" aria-label="Notifications">
+              <HeritageIcon name="bell" :size="17" />
+              <span v-if="app.unreadCount > 0" class="notif-badge">{{ app.unreadCount }}</span>
+            </button>
+            <div v-if="showNotifs" class="notif-dropdown surface-card">
+              <div class="notif-head">
+                <strong>Sandesh (Notifications)</strong>
+                <button
+                  v-if="app.unreadCount > 0"
+                  class="btn btn-ghost btn-sm"
+                  @click="markAllRead"
+                >
+                  Mark all read
+                </button>
+              </div>
+              <div v-if="!app.notifications.length" class="notif-empty">
+                All quiet in your courtyard.
+              </div>
+              <div v-else class="notif-list">
+                <div
+                  v-for="n in app.notifications.slice(0, 8)"
+                  :key="n.id"
+                  class="notif-row"
+                  :class="{ unread: !n.read }"
+                >
+                  <strong>{{ n.title }}</strong>
+                  <p>{{ n.message }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="app-main" @click="showNotifs = false">
+        <router-view />
+      </main>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+}
+
+.sidebar {
+  width: 268px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, var(--bg-hero-deep) 0%, var(--bg-hero-deep-2) 100%);
+  color: var(--text-on-dark);
+  border-right: 1px solid var(--border-on-dark);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 60;
+  padding: 20px 14px;
+  transition: transform var(--t-base);
+}
+
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 18px;
+  border-bottom: 1px solid rgba(217, 170, 78, 0.22);
+}
+
+.sidebar-close {
+  display: none;
+  border: 1px solid rgba(217, 170, 78, 0.35);
+  background: transparent;
+  color: #f7f0e2;
+  border-radius: 8px;
+  padding: 5px;
+}
+
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: #d6ccba;
+  border: 1px solid transparent;
+  transition: all var(--t-fast);
+}
+
+.nav-item:hover {
+  background: rgba(255, 250, 240, 0.08);
+  color: #fff8ed;
+}
+
+.nav-item.active {
+  background: linear-gradient(90deg, rgba(181, 59, 47, 0.85), rgba(155, 44, 44, 0.65));
+  color: #fffaf0;
+  border-color: rgba(217, 170, 78, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.nav-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.nav-main {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.nav-sub {
+  font-size: 0.7rem;
+  opacity: 0.75;
+}
+
+.sidebar-footer {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(217, 170, 78, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stack-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 99px;
+  font-size: 0.74rem;
+  background: rgba(255, 250, 240, 0.07);
+  color: #d6ccba;
+  border: 1px solid rgba(217, 170, 78, 0.2);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d9aa4e;
+}
+.status-dot.live {
+  background: #4cc38a;
+  box-shadow: 0 0 8px rgba(76, 195, 138, 0.75);
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 250, 240, 0.06);
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #d9aa4e, #9b2c2c);
+  color: #fff8ed;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.user-chip-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.user-chip-info strong {
+  font-size: 0.86rem;
+  color: #fff8ed;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-chip-info span {
+  font-size: 0.72rem;
+  color: #cbbda6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid rgba(217, 170, 78, 0.28);
+  color: #e6d7be;
+  font-weight: 600;
+  font-size: 0.84rem;
+  transition: all var(--t-fast);
+}
+
+.logout-btn:hover {
+  background: rgba(155, 44, 44, 0.35);
+  border-color: rgba(217, 170, 78, 0.55);
+  color: #fff;
+}
+
+.shell-right {
+  flex: 1;
+  margin-left: 268px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  height: 64px;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-menu-btn {
+  display: none;
+}
+
+.topbar-greeting {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.92rem;
+}
+
+.topbar-brand {
+  color: var(--sindoor);
+  font-weight: 700;
+}
+.topbar-sep {
+  color: var(--gold);
+}
+.topbar-route {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.notif-anchor {
+  position: relative;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--sindoor);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notif-dropdown {
+  position: absolute;
+  right: 0;
+  top: 46px;
+  width: 320px;
+  z-index: 90;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.notif-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.notif-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.notif-row {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+.notif-row.unread {
+  background: var(--gold-soft);
+}
+.notif-row strong {
+  display: block;
+  margin-bottom: 2px;
+}
+.notif-row p {
+  color: var(--text-secondary);
+}
+.notif-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.app-main {
+  flex: 1;
+  padding: 26px 28px 48px;
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .sidebar {
+    transform: translateX(-100%);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .sidebar-close,
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 50;
+  }
+  .shell-right {
+    margin-left: 0;
+  }
+  .topbar {
+    padding: 0 16px;
+  }
+  .app-main {
+    padding: 18px 16px 40px;
+  }
+  .hide-sm {
+    display: none;
+  }
+}
+</style>

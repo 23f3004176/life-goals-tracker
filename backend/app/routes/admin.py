@@ -1,0 +1,337 @@
+import csv
+import io
+import json
+from flask import Blueprint, request, jsonify, Response, current_app
+from ..extensions import db, cache, check_redis_connection
+from ..models import (
+    User,
+    Goal,
+    Habit,
+    JournalEntry,
+    WisdomQuote,
+    GoalTemplate,
+    ActivityLog,
+    ExportJob,
+    PURUSHARTHAS,
+    utcnow,
+)
+from ..auth_utils import admin_required, current_user, log_activity
+from ..tasks import (
+    execute_overdue_sweep,
+    execute_sadhana_digest,
+    execute_platform_analytics_refresh,
+)
+
+admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
+
+
+def _clear_content_cache():
+    cache.delete("public_wisdom_quotes")
+    cache.delete("public_goal_templates")
+    cache.delete("admin_overview_stats")
+
+
+@admin_bp.get("/overview")
+@admin_required
+def overview():
+    total_users = User.query.count()
+    active_users = User.query.filter_by(status="active").count()
+    admin_users = User.query.filter_by(role="admin").count()
+    goals = Goal.query.all()
+    total_goals = len(goals)
+    completed_goals = sum(1 for g in goals if g.status == "completed")
+    avg_completion = round(sum(g.progress for g in goals) / total_goals) if total_goals else 0
+    flagged_goals = sum(1 for g in goals if g.flagged)
+
+    pillar_distribution = {p: 0 for p in PURUSHARTHAS}
+    for g in goals:
+        pillar_distribution[g.pillar] = pillar_distribution.get(g.pillar, 0) + 1
+
+    redis_ok, redis_msg = check_redis_connection(current_app.config["REDIS_URL"])
+    return jsonify(
+        {
+            "metrics": {
+                "totalUsers": total_users,
+                "activeUsers": active_users,
+                "adminUsers": admin_users,
+                "totalGoals": total_goals,
+                "completedGoals": completed_goals,
+                "avgCompletion": avg_completion,
+                "flaggedGoals": flagged_goals,
+                "habitsCount": Habit.query.count(),
+                "journalCount": JournalEntry.query.count(),
+                "quotesCount": WisdomQuote.query.count(),
+                "templatesCount": GoalTemplate.query.count(),
+                "exportJobsCount": ExportJob.query.count(),
+            },
+            "pillarDistribution": pillar_distribution,
+            "system": {
+                "redis": "connected" if redis_ok else "fallback",
+                "redisDetail": redis_msg,
+                "celeryMode": (
+                    "eager"
+                    if current_app.config.get("CELERY_TASK_ALWAYS_EAGER")
+                    else ("redis-broker" if redis_ok else "sync-fallback")
+                ),
+                "cacheType": current_app.config["CACHE_TYPE"],
+                "database": current_app.config["SQLALCHEMY_DATABASE_URI"].split("://")[0],
+            },
+        }
+    )
+
+
+@admin_bp.get("/users")
+@admin_required
+def list_users():
+    search = (request.args.get("search") or "").strip().lower()
+    users = User.query.order_by(User.created_at.desc()).all()
+    if search:
+        users = [u for u in users if search in u.name.lower() or search in u.email.lower()]
+    return jsonify({"users": [u.to_dict(include_stats=True) for u in users]})
+
+
+@admin_bp.patch("/users/<int:user_id>")
+@admin_required
+def update_user(user_id: int):
+    actor = current_user()
+    target = db.session.get(User, user_id)
+    if not target:
+        return jsonify({"error": "User not found."}), 404
+    data = request.get_json(silent=True) or {}
+
+    if target.id == actor.id and data.get("status") == "suspended":
+        return jsonify({"error": "You cannot suspend your own admin account."}), 400
+    if target.id == actor.id and data.get("role") == "user":
+        return jsonify({"error": "You cannot demote your own admin account."}), 400
+
+    changes = []
+    if data.get("role") in ("user", "admin") and data["role"] != target.role:
+        target.role = data["role"]
+        changes.append(f"role -> {target.role}")
+    if data.get("status") in ("active", "suspended") and data["status"] != target.status:
+        target.status = data["status"]
+        changes.append(f"status -> {target.status}")
+    db.session.commit()
+    cache.delete("admin_overview_stats")
+    if changes:
+        log_activity(
+            "ADMIN_USER_UPDATED",
+            f"Updated {target.email}: {', '.join(changes)}",
+            actor,
+            "admin",
+        )
+    return jsonify({"user": target.to_dict(include_stats=True)})
+
+
+@admin_bp.delete("/users/<int:user_id>")
+@admin_required
+def delete_user(user_id: int):
+    actor = current_user()
+    target = db.session.get(User, user_id)
+    if not target:
+        return jsonify({"error": "User not found."}), 404
+    if target.id == actor.id:
+        return jsonify({"error": "You cannot delete your own active admin account."}), 400
+    email = target.email
+    db.session.delete(target)
+    db.session.commit()
+    cache.delete("admin_overview_stats")
+    log_activity("ADMIN_USER_DELETED", f"Removed user account: {email}", actor, "warning")
+    return jsonify({"message": f"User {email} removed."})
+
+
+@admin_bp.get("/goals")
+@admin_required
+def list_all_goals():
+    search = (request.args.get("search") or "").strip().lower()
+    pillar = (request.args.get("pillar") or "").strip().lower()
+    flagged = request.args.get("flagged")
+
+    query = Goal.query
+    if pillar in PURUSHARTHAS:
+        query = query.filter_by(pillar=pillar)
+    if flagged == "true":
+        query = query.filter_by(flagged=True)
+    goals = query.order_by(Goal.updated_at.desc()).all()
+    if search:
+        goals = [
+            g
+            for g in goals
+            if search in g.title.lower() or (g.owner and search in g.owner.email.lower())
+        ]
+    return jsonify({"goals": [g.to_dict(include_owner=True) for g in goals]})
+
+
+@admin_bp.patch("/goals/<int:goal_id>/flag")
+@admin_required
+def toggle_goal_flag(goal_id: int):
+    actor = current_user()
+    goal = db.session.get(Goal, goal_id)
+    if not goal:
+        return jsonify({"error": "Goal not found."}), 404
+    goal.flagged = not goal.flagged
+    db.session.commit()
+    log_activity(
+        "ADMIN_GOAL_FLAGGED",
+        f"{'Flagged' if goal.flagged else 'Unflagged'} goal #{goal.id} ('{goal.title}')",
+        actor,
+        "admin",
+    )
+    return jsonify({"goal": goal.to_dict(include_owner=True)})
+
+
+@admin_bp.delete("/goals/<int:goal_id>")
+@admin_required
+def admin_delete_goal(goal_id: int):
+    actor = current_user()
+    goal = db.session.get(Goal, goal_id)
+    if not goal:
+        return jsonify({"error": "Goal not found."}), 404
+    title = goal.title
+    db.session.delete(goal)
+    db.session.commit()
+    cache.delete("admin_overview_stats")
+    log_activity("ADMIN_GOAL_REMOVED", f"Removed goal '{title}'", actor, "warning")
+    return jsonify({"message": "Goal removed."})
+
+
+@admin_bp.get("/quotes")
+@admin_required
+def admin_list_quotes():
+    quotes = WisdomQuote.query.order_by(WisdomQuote.id.desc()).all()
+    return jsonify({"quotes": [q.to_dict() for q in quotes]})
+
+
+@admin_bp.post("/quotes")
+@admin_required
+def admin_create_quote():
+    actor = current_user()
+    data = request.get_json(silent=True) or {}
+    if not (data.get("sanskrit") or "").strip() or not (data.get("meaning") or "").strip():
+        return jsonify({"error": "Sanskrit verse and English meaning are required."}), 400
+    quote = WisdomQuote(
+        sanskrit=data["sanskrit"].strip(),
+        transliteration=(data.get("transliteration") or "").strip(),
+        meaning=data["meaning"].strip(),
+        source=(data.get("source") or "Subhashita").strip(),
+        pillar=data.get("pillar", "dharma") if data.get("pillar") in PURUSHARTHAS else "dharma",
+        is_active=True,
+    )
+    db.session.add(quote)
+    db.session.commit()
+    _clear_content_cache()
+    log_activity("QUOTE_ADDED", f"Added Subhashita from {quote.source}", actor, "admin")
+    return jsonify({"quote": quote.to_dict()}), 201
+
+
+@admin_bp.delete("/quotes/<int:quote_id>")
+@admin_required
+def admin_delete_quote(quote_id: int):
+    actor = current_user()
+    q = db.session.get(WisdomQuote, quote_id)
+    if not q:
+        return jsonify({"error": "Quote not found."}), 404
+    db.session.delete(q)
+    db.session.commit()
+    _clear_content_cache()
+    log_activity("QUOTE_DELETED", f"Removed quote #{quote_id}", actor, "warning")
+    return jsonify({"message": "Quote deleted."})
+
+
+@admin_bp.post("/templates")
+@admin_required
+def admin_create_template():
+    actor = current_user()
+    data = request.get_json(silent=True) or {}
+    title = (data.get("title") or "").strip()
+    if not title:
+        return jsonify({"error": "Template title is required."}), 400
+    milestones = data.get("milestones") or []
+    if isinstance(milestones, str):
+        milestones = [m.strip() for m in milestones.splitlines() if m.strip()]
+    tpl = GoalTemplate(
+        title=title[:200],
+        subtitle=(data.get("subtitle") or "").strip()[:240],
+        description=(data.get("description") or "").strip(),
+        intention=(data.get("intention") or "").strip(),
+        pillar=data.get("pillar", "dharma") if data.get("pillar") in PURUSHARTHAS else "dharma",
+        category=(data.get("category") or "personal").strip(),
+        priority=(data.get("priority") or "medium").strip(),
+        duration_days=max(7, int(data.get("durationDays") or 90)),
+        milestones_json=json.dumps(milestones),
+        featured=True,
+    )
+    db.session.add(tpl)
+    db.session.commit()
+    _clear_content_cache()
+    log_activity("TEMPLATE_CREATED", f"Created blueprint '{tpl.title}'", actor, "admin")
+    return jsonify({"template": tpl.to_dict()}), 201
+
+
+@admin_bp.delete("/templates/<int:template_id>")
+@admin_required
+def admin_delete_template(template_id: int):
+    actor = current_user()
+    tpl = db.session.get(GoalTemplate, template_id)
+    if not tpl:
+        return jsonify({"error": "Template not found."}), 404
+    db.session.delete(tpl)
+    db.session.commit()
+    _clear_content_cache()
+    log_activity("TEMPLATE_DELETED", f"Removed blueprint #{template_id}", actor, "warning")
+    return jsonify({"message": "Template deleted."})
+
+
+@admin_bp.get("/logs")
+@admin_required
+def list_logs():
+    level = (request.args.get("level") or "").strip().lower()
+    query = ActivityLog.query
+    if level in ("info", "success", "warning", "admin"):
+        query = query.filter_by(level=level)
+    logs = query.order_by(ActivityLog.created_at.desc()).limit(100).all()
+    return jsonify({"logs": [l.to_dict() for l in logs]})
+
+
+@admin_bp.post("/jobs/run/<string:job_name>")
+@admin_required
+def trigger_job(job_name: str):
+    actor = current_user()
+    if job_name == "overdue_sweep":
+        res = execute_overdue_sweep()
+    elif job_name == "sadhana_digest":
+        res = execute_sadhana_digest()
+    elif job_name == "analytics_refresh":
+        res = execute_platform_analytics_refresh()
+    else:
+        return jsonify({"error": "Unknown background job."}), 400
+    log_activity("ADMIN_JOB_TRIGGERED", f"Ran job '{job_name}' -> {res}", actor, "admin")
+    return jsonify({"job": job_name, "result": res, "executedAt": utcnow().isoformat()})
+
+
+@admin_bp.get("/export/platform-csv")
+@admin_required
+def export_platform_csv():
+    goals = Goal.query.order_by(Goal.created_at.desc()).all()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["ID", "Owner", "Title", "Pillar", "Category", "Priority", "Status", "Progress", "Flagged"])
+    for g in goals:
+        writer.writerow(
+            [
+                g.id,
+                g.owner.email if g.owner else "",
+                g.title,
+                g.pillar,
+                g.category,
+                g.priority,
+                g.status,
+                g.progress,
+                g.flagged,
+            ]
+        )
+    return Response(
+        buf.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=sankalp_platform_goals.csv"},
+    )

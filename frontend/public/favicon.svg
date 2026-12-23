@@ -1,0 +1,17 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="32" cy="32" r="30" fill="#143B40" stroke="#D9AA4E" stroke-width="3"/>
+  <g transform="translate(32,32)">
+    <g fill="#D9AA4E">
+      <path d="M0,-22 C5,-13 5,-5 0,0 C-5,-5 -5,-13 0,-22 Z" transform="rotate(0)"/>
+      <path d="M0,-22 C5,-13 5,-5 0,0 C-5,-5 -5,-13 0,-22 Z" transform="rotate(45)"/>
+      <path d="M0,-22 C5,-13 5,-5 0,0 C-5,-5 -5,-13 0,-22 Z" transform="rotate(90)"/>
+      <path d="M0,-22 C5,-13 5,-5 0,0 C-5,-5 -5,-13 0,-22 Z" transform="rotate(135)"/>
+      <path d="M0,-22 C5,-13 5,-5 0,0 C-5,-5 -5,-13 0,-22 Z" transform="rotate(180)"/>
+      <path d="M0,-22 C5,-13 5,-5 0,0 C-5,-5 -5,-13 0,-22 Z" transform="rotate(225)"/>
+      <path d="M0,-22 C5,-13 5,-5 0,0 C-5,-5 -5,-13 0,-22 Z" transform="rotate(270)"/>
+      <path d="M0,-22 C5,-13 5,-5 0,0 C-5,-5 -5,-13 0,-22 Z" transform="rotate(315)"/>
+    </g>
+    <circle cx="0" cy="0" r="8" fill="#9B2C2C" stroke="#FAF4E8" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="3" fill="#FAF4E8"/>
+  </g>
+</svg>

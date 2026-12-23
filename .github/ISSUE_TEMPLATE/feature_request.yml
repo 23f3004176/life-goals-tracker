@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose a new feature, Purushartha blueprint, or improvement for Sankalp
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: perspective
+    attributes:
+      label: Primary Perspective
+      options:
+        - Customer / Landing Experience
+        - Aspirant / User Workspace
+        - Admin / Sabha Console
+        - Developer / Architecture
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Description
+      placeholder: Describe the feature and how it helps aspirants achieve meaningful goals.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Why is this valuable?
+      placeholder: What problem does it solve?

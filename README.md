@@ -1,347 +1,189 @@
 <div align="center">
-  <img src="public/logo.svg" alt="Life Goals Tracker Logo" width="200"/>
-  <h1>🎯 Life Goals Tracker</h1>
-  <p><strong>Transform your dreams into achievable milestones</strong></p>
-
-  [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](https://choosealicense.com/licenses/mit/)
-  [![React](https://img.shields.io/badge/React-18.x-blue.svg)](https://reactjs.org/)
-  [![Firebase](https://img.shields.io/badge/Firebase-10.x-orange.svg)](https://firebase.google.com/)
-  [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](http://makeapullrequest.com)
-  [![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/23f3004176/life-goals-tracker/graphs/commit-activity)
-  [![GitHub issues](https://img.shields.io/github/issues/23f3004176/life-goals-tracker)](https://github.com/23f3004176/life-goals-tracker/issues)
-  [![GitHub stars](https://img.shields.io/github/stars/23f3004176/life-goals-tracker)](https://github.com/23f3004176/life-goals-tracker/stargazers)
+  <img src="frontend/public/logo.svg" alt="Sankalp Crest" width="112" />
+  <h1>Sankalp (संकल्प) — Life Goals Tracker</h1>
+  <p><strong>उद्यमेन हि सिध्यन्ति कार्याणि न मनोरथैः</strong></p>
+  <p><em>"Through sincere effort alone are noble tasks accomplished, not by mere wishing." — Hitopadesha</em></p>
 
   <p>
+    <a href="https://github.com/23f3004176/life-goals-tracker/actions/workflows/ci.yml">
+      <img src="https://github.com/23f3004176/life-goals-tracker/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
+    </a>
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/License-MIT-b68a2d.svg" alt="MIT License" />
+    </a>
+    <img src="https://img.shields.io/badge/Vue.js-3.5-236b4e.svg?logo=vuedotjs&logoColor=white" alt="Vue 3" />
+    <img src="https://img.shields.io/badge/Flask-3.1-143b40.svg?logo=flask&logoColor=white" alt="Flask 3" />
+    <img src="https://img.shields.io/badge/Python-3.12-c86d1f.svg?logo=python&logoColor=white" alt="Python 3.12" />
+    <img src="https://img.shields.io/badge/Redis-7-9b2c2c.svg?logo=redis&logoColor=white" alt="Redis" />
+    <img src="https://img.shields.io/badge/Celery-5.4-37814a.svg?logo=celery&logoColor=white" alt="Celery" />
+    <img src="https://img.shields.io/badge/Docker-Compose-174e52.svg?logo=docker&logoColor=white" alt="Docker Compose" />
+    <a href="CONTRIBUTING.md">
+      <img src="https://img.shields.io/badge/PRs-welcome-b68a2d.svg" alt="PRs Welcome" />
+    </a>
+  </p>
+
+  <p>
+    <a href="#preview">Preview</a> •
+    <a href="#philosophy">Philosophy</a> •
     <a href="#features">Features</a> •
-    <a href="#demo">Demo</a> •
-    <a href="#installation">Installation</a> •
-    <a href="#usage">Usage</a> •
-    <a href="#roadmap">Roadmap</a> •
-    <a href="#contributing">Contributing</a> •
-    <a href="#license">License</a>
+    <a href="#architecture">Architecture</a> •
+    <a href="#api-reference">API</a> •
+    <a href="#quick-start">Quick Start</a> •
+    <a href="#demo-accounts">Demo</a>
   </p>
 </div>
 
 ---
 
-## 📖 About
+## Preview
 
-**Life Goals Tracker** is a comprehensive, modern web application designed to help you set, track, and achieve your personal and professional goals. Built with cutting-edge technologies, it offers an intuitive interface for managing your aspirations with powerful administrative capabilities.
+<p align="center">
+  <img src="docs/screenshots/landing-hero.png" alt="Sankalp — Royal Parchment Heritage Landing Page" width="900" />
+</p>
 
-Whether you're planning career milestones, fitness objectives, or personal development goals, Life Goals Tracker provides the structure and insights you need to stay on track and motivated.
+> Dual-theme heritage experience: **Royal Parchment** (warm ivory *bhojpatra*, sindoor vermilion, temple gold & Mayura peacock teal) and **Night Darbar** (candlelit palace dark mode).
 
-## ✨ Features
+---
 
-### 🎯 Core Functionality
-- **Goal Creation & Management** - Create, edit, and delete goals with detailed descriptions and deadlines
-- **Progress Tracking** - Visual progress indicators and completion percentages
-- **Category Organization** - Organize goals by life areas (Career, Health, Personal, Finance, etc.)
-- **Milestone Tracking** - Break down large goals into manageable milestones
-- **Priority Levels** - Set and sort goals by priority (High, Medium, Low)
+## Philosophy
 
-### 👥 User Experience
-- **Responsive Design** - Seamless experience across desktop, tablet, and mobile devices
-- **Firebase Authentication** - Secure user authentication with email/password and social login
-- **Real-time Updates** - Instant synchronization across all your devices
-- **Dark Mode Support** - Easy on the eyes during late-night planning sessions
-- **Intuitive Dashboard** - Clean, modern UI with easy navigation
+Most productivity apps focus exclusively on relentless hustle. **Sankalp (संकल्प)** is rooted in classical Indian wisdom — harmonizing life ambitions across the **Four Purusharthas**:
 
-### 🔐 Admin Features
-- **User Management Dashboard** - Comprehensive admin panel for user oversight
-- **Analytics & Insights** - Track user engagement and goal completion rates
-- **Role-based Access Control** - Secure permission system for different user roles
-- **Activity Monitoring** - View user activity logs and system health
+| Pillar | Sanskrit | Meaning | Focus Areas |
+| :--- | :--- | :--- | :--- |
+| **Dharma** | धर्म | Purpose & Duty | Education, mentorship, ethics, contribution |
+| **Artha** | अर्थ | Craft & Prosperity | Career mastery, ventures, financial resilience |
+| **Kama** | काम | Vitality & Joy | Yoga, health, creative arts, loving bonds |
+| **Moksha** | मोक्ष | Wisdom & Stillness | Meditation, *Swadhyaya* reflection, equanimity |
 
-### 🚀 Technical Highlights
-- Built with **React 18** for optimal performance
-- **Firebase** backend for scalability and real-time data
-- Modern **ES6+** JavaScript
-- Responsive **CSS** with mobile-first approach
-- **Progressive Web App (PWA)** capabilities
+---
 
-## 📸 Screenshots
+## Features
 
-<div align="center">
-  <img src="public/og-image.png" alt="Life Goals Tracker Dashboard" width="800"/>
-  <p><em>Dashboard view showing goal overview and progress tracking</em></p>
-</div>
+### Customer / Visitor
+- Grand classical Indian landing page with bespoke *jharokha*, lotus mandala & gurukul courtyard artwork
+- Rotating authentic Sanskrit *Subhashitas* (Devanagari, transliteration, English meaning & source)
+- Interactive live milestone preview right on the home page
+- Aspirant stories, architecture transparency, FAQ accordion & one-click demo access
 
-## 🎥 Demo
+### User / Aspirant (`/app/*`)
+- **Samiksha Dashboard** — Time-aware greeting (*Suprabhat / Namaste / Shubh Sandhya*), Daily *Subhashita*, live KPIs, Purushartha balance SVG bars, 7-day Sadhana momentum & upcoming deadlines
+- **Sankalp Patra (Goals)** — Full CRUD, **Grid / Table / Kanban** views, search/filter/sort, intention (*"Why"*), auto-calculated milestone checklists, duplicate, print report, instant CSV/JSON export & **Celery async CSV exports**
+- **Daily Sadhana (Habits)** — Interactive 7-day ritual tracker with Sanskrit names & automatic streak calculation
+- **Swadhyaya Journal** — Reflection entries with *Bhava* mood filter, search, gratitude, wins & lessons
+- **Sankalp Blueprints** — 8 curated multi-milestone templates adoptable in a single click
+- **Drishti Analytics** — Cached Flask insights, SVG progress donut, category breakdown & 6 unlockable Sanskrit badges
+- **Settings** — Profile, guiding motto, preferred focus hour, Royal Parchment / Night Darbar toggle, password change & live stack health
 
-🌐 **Live Demo**: [View Demo](https://life-goals-tracker.vercel.app)
+### Admin / Sabha Console (`/app/admin`)
+- Live platform KPIs & community Purushartha distribution
+- **User Directory & RBAC** — Search, promote/demote `user` ↔ `admin`, suspend/activate, delete
+- **Global Goals Oversight** — Inspect, flag/unflag, moderate & export platform CSV
+- **Wisdom & Blueprint Curation** — Publish live Sanskrit *Subhashitas* & new templates
+- **Audit Logs** — Filterable trail (`info`, `success`, `warning`, `admin`)
+- **Celery & Health Telemetry** — Live Redis/Celery status and manual triggers for `morning-sadhana-digest`, `overdue-goal-sweep` & `analytics-cache-refresh`
 
-> 💡 **Quick Start**: Sign up with your email or use the guest demo account to explore all features
+---
 
-## 🛠️ Installation
+## Architecture
 
-### Prerequisites
+```mermaid
+flowchart LR
+    User["Aspirant / Admin Browser"] --> Nginx["Nginx / Vue 3 SPA (Vite + Pinia)"]
+    Nginx --> API["Python Flask 3 REST API (Gunicorn + JWT RBAC)"]
+    API --> DB[("SQLAlchemy DB (SQLite / PostgreSQL)")]
+    API --> Redis[("Redis 7 (Cache + Broker)")]
+    Redis --> Worker["Celery Worker (Async CSV Exports)"]
+    Beat["Celery Beat (IST Schedules)"] --> Redis
+    Worker --> DB
+```
 
-Before you begin, ensure you have the following installed:
-- **Node.js** (v16 or higher)
-- **npm** (v8 or higher) or **yarn**
-- A **Firebase** account ([Create one free](https://firebase.google.com/))
+> **Graceful Standalone Mode:** When Redis isn't running locally, Flask automatically falls back to `SimpleCache` and synchronous task execution — so developers can clone and run the full app in seconds. When Redis is started (e.g., via `docker compose up`), it seamlessly upgrades to Redis caching and Celery workers.
 
-### Quick Start
+---
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/23f3004176/life-goals-tracker.git
-   cd life-goals-tracker
-   ```
+## API Reference
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
+| Domain | Endpoints | Auth |
+| :--- | :--- | :--- |
+| **Health** | `GET /api/health` | Public |
+| **Content** | `GET /api/quotes`, `GET /api/templates` | Public (Cached) |
+| **Auth** | `POST /api/auth/register`, `login`, `demo-login`, `refresh` · `GET /me` · `PUT /profile`, `password` | Public / JWT |
+| **Goals** | `GET/POST /api/goals` · `GET/PUT/DELETE /api/goals/:id` · `POST /:id/duplicate` · milestones CRUD · CSV/JSON/Celery async exports | JWT |
+| **Sadhana** | `GET/POST /api/habits` · `PUT/DELETE /api/habits/:id` · `POST /api/habits/:id/toggle` | JWT |
+| **Journal** | `GET/POST /api/journal` · `PUT/DELETE /api/journal/:id` | JWT |
+| **Analytics** | `GET /api/analytics/me` · `POST /api/templates/:id/adopt` · `GET /api/notifications` | JWT |
+| **Admin** | `GET /api/admin/overview`, `users`, `goals`, `quotes`, `logs`, `export/platform-csv` · RBAC updates · `POST /jobs/run/:name` | Admin JWT |
 
-3. **Configure Firebase**
-   
-   Create a `.env` file in the root directory:
-   ```env
-   REACT_APP_FIREBASE_API_KEY=your_api_key
-   REACT_APP_FIREBASE_AUTH_DOMAIN=your_auth_domain
-   REACT_APP_FIREBASE_PROJECT_ID=your_project_id
-   REACT_APP_FIREBASE_STORAGE_BUCKET=your_storage_bucket
-   REACT_APP_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-   REACT_APP_FIREBASE_APP_ID=your_app_id
-   ```
+---
 
-4. **Start the development server**
-   ```bash
-   npm start
-   ```
+## Quick Start
 
-5. **Open your browser**
-   
-   Navigate to `http://localhost:3000`
-
-### 🐳 Docker Installation (Optional)
-
+### Option 1: Docker Compose (Recommended — Includes Redis, Celery Worker & Beat)
 ```bash
-docker build -t life-goals-tracker .
-docker run -p 3000:3000 life-goals-tracker
+cp .env.example .env
+docker compose up --build
+```
+- **Frontend (Vue 3 + Nginx):** `http://localhost:8080`
+- **Backend API & Health:** `http://localhost:5000/api/health`
+
+### Option 2: Local Development
+
+**1. Backend (Python 3.12 + Flask)**
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python run.py
 ```
 
-## 📚 Usage
-
-### Creating Your First Goal
-
-1. **Sign up** or log in to your account
-2. Click the **"New Goal"** button on the dashboard
-3. Fill in the goal details:
-   - Title and description
-   - Category and priority
-   - Target completion date
-   - Optional milestones
-4. Click **"Save"** to create your goal
-
-### Tracking Progress
-
-- Update progress percentage as you work toward your goal
-- Mark milestones as complete
-- Add notes and reflections
-- View analytics on your progress over time
-
-### Admin Functions
-
-For admin users:
-- Access the admin dashboard from the navigation menu
-- View all registered users
-- Monitor system activity and goal completion statistics
-- Manage user permissions and roles
-
-## 🏗️ Tech Stack
-
-| Technology | Purpose |
-|------------|----------|
-| **React** | Frontend framework |
-| **Firebase Authentication** | User authentication |
-| **Firestore** | Real-time database |
-| **Firebase Storage** | File storage |
-| **React Router** | Navigation |
-| **CSS3** | Styling |
-| **Vercel** | Deployment |
-
-## 📁 Project Structure
-
-```
-life-goals-tracker/
-├── public/              # Public assets
-│   ├── index.html       # Main HTML file
-│   ├── logo.svg         # Application logo
-│   ├── favicon.ico      # Favicon
-│   └── og-image.png     # Open Graph image
-├── src/                 # Source code
-│   ├── components/      # React components
-│   ├── services/        # Firebase services
-│   ├── styles/          # CSS styles
-│   └── utils/           # Utility functions
-├── .gitignore           # Git ignore rules
-├── package.json         # Dependencies
-└── README.md            # This file
+**2. Celery Worker & Beat (Optional, requires Redis)**
+```bash
+cd backend && source .venv/bin/activate
+celery -A celery_worker.celery worker --loglevel=info
+celery -A celery_worker.celery beat --loglevel=info
 ```
 
-## 🗺️ Roadmap
-
-### Version 1.1 (Current)
-- [x] Core goal tracking functionality
-- [x] Firebase authentication
-- [x] Admin dashboard
-- [x] Responsive design
-
-### Version 1.2 (Next Release - Q4 2025)
-- [ ] **Goal Templates** - Pre-built templates for common goals
-- [ ] **Collaboration** - Share goals with friends or accountability partners
-- [ ] **Notifications** - Email and push notifications for deadlines
-- [ ] **Data Export** - Export your goals to PDF or CSV
-- [ ] **Goal Visualization** - Charts and graphs for progress insights
-
-### Version 2.0 (Future)
-- [ ] **Mobile Apps** - Native iOS and Android applications
-- [ ] **AI Suggestions** - Smart goal recommendations based on your history
-- [ ] **Habit Tracking** - Integrate daily habit tracking with goals
-- [ ] **Social Features** - Connect with others working on similar goals
-- [ ] **Gamification** - Badges, streaks, and rewards system
-- [ ] **Integration APIs** - Connect with calendar, fitness apps, etc.
-
-[View full roadmap →](https://github.com/23f3004176/life-goals-tracker/projects)
-
-## 📝 Changelog
-
-### [1.1.0] - 2025-10-18
-
-#### Added
-- Professional README with comprehensive documentation
-- Public folder with branding assets
-- Open Graph meta tags for social sharing
-- Responsive navigation improvements
-
-#### Changed
-- Enhanced UI/UX across all pages
-- Improved Firebase configuration handling
-- Updated dependencies to latest stable versions
-
-#### Fixed
-- Mobile menu responsiveness issues
-- Authentication state persistence
-- Minor styling inconsistencies
-
-### [1.0.0] - 2025-09-15
-
-#### Added
-- Initial release
-- Goal creation and management
-- Firebase authentication
-- Admin dashboard
-- Responsive design
-
-[View full changelog →](CHANGELOG.md)
-
-## 🤝 Contributing
-
-We love contributions! Whether it's bug reports, feature requests, or code contributions, all are welcome.
-
-### How to Contribute
-
-1. **Fork the repository**
-2. **Create a feature branch**
-   ```bash
-   git checkout -b feature/AmazingFeature
-   ```
-3. **Commit your changes**
-   ```bash
-   git commit -m 'Add some AmazingFeature'
-   ```
-4. **Push to the branch**
-   ```bash
-   git push origin feature/AmazingFeature
-   ```
-5. **Open a Pull Request**
-
-### Contribution Guidelines
-
-- Follow the existing code style and conventions
-- Write clear commit messages
-- Add tests for new features
-- Update documentation as needed
-- Be respectful and constructive in discussions
-
-Please read our [Contributing Guide](CONTRIBUTING.md) for detailed information.
-
-## 📜 Code of Conduct
-
-We are committed to providing a welcoming and inclusive experience for everyone. Please read and follow our [Code of Conduct](CODE_OF_CONDUCT.md).
-
-### Our Standards
-
-- **Be respectful** - Treat everyone with respect and kindness
-- **Be inclusive** - Welcome diverse perspectives and experiences
-- **Be collaborative** - Work together toward common goals
-- **Be professional** - Maintain professional conduct in all interactions
-
-## 🐛 Bug Reports & Feature Requests
-
-Found a bug or have a feature idea? We'd love to hear from you!
-
-- **Bug Reports**: [Open an issue](https://github.com/23f3004176/life-goals-tracker/issues/new?template=bug_report.md)
-- **Feature Requests**: [Submit a request](https://github.com/23f3004176/life-goals-tracker/issues/new?template=feature_request.md)
-
-## 📄 License
-
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
-
+**3. Frontend (Vue 3 + Vite)**
+```bash
+cd frontend
+npm install
+npm run dev
 ```
-MIT License
+Open `http://localhost:5173`.
 
-Copyright (c) 2025 Life Goals Tracker
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+### Running Tests
+```bash
+cd backend
+source .venv/bin/activate
+pytest -v
 ```
 
-## 👥 Authors & Acknowledgments
+---
 
-**Maintainer**: [@23f3004176](https://github.com/23f3004176)
+## Demo Accounts
 
-### Special Thanks
+Pre-seeded automatically on first launch:
 
-- All contributors who have helped improve this project
-- The React and Firebase teams for excellent documentation
-- The open-source community for inspiration and support
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Aspirant** | `aarav@sankalp.in` | `Aspirant@123` |
+| **Admin (Sabha)** | `admin@sankalp.in` | `Admin@123` |
 
-## 💬 Support & Community
+---
 
-- **Documentation**: [Wiki](https://github.com/23f3004176/life-goals-tracker/wiki)
-- **Issues**: [GitHub Issues](https://github.com/23f3004176/life-goals-tracker/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/23f3004176/life-goals-tracker/discussions)
+## Community & Governance
 
-## 🌟 Show Your Support
-
-If you find this project helpful, please consider:
-- ⭐ **Starring** the repository
-- 🐛 **Reporting bugs** or suggesting features
-- 💻 **Contributing** code or documentation
-- 📢 **Sharing** with others who might benefit
+- [Contributing Guide](CONTRIBUTING.md) — Local setup, conventions & PR checklist
+- [Code of Conduct](CODE_OF_CONDUCT.md) — Community standards
+- [Security Policy](SECURITY.md) — Private vulnerability reporting & hardening guide
+- [Changelog](CHANGELOG.md) — Release history following Keep a Changelog
+- [MIT License](LICENSE) — Free and open-source
 
 ---
 
 <div align="center">
-  <p><strong>Made with ❤️ by developers, for dreamers</strong></p>
-  <p>
-    <a href="https://github.com/23f3004176/life-goals-tracker">GitHub</a> •
-    <a href="https://life-goals-tracker.vercel.app">Live Demo</a> •
-    <a href="https://github.com/23f3004176/life-goals-tracker/issues">Report Bug</a> •
-    <a href="https://github.com/23f3004176/life-goals-tracker/issues">Request Feature</a>
-  </p>
+  <p><strong>सर्वे भवन्तु सुखिनः । सर्वे सन्तु निरामयाः ॥</strong></p>
+  <p>Maintained with craft by <a href="https://github.com/23f3004176">@23f3004176</a></p>
 </div>
