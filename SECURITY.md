@@ -21,8 +21,9 @@ We aim to acknowledge reports within **48 hours** and provide a fix or mitigatio
 ## Production Security Checklist
 
 Before deploying Sankalp publicly:
-- Replace `SECRET_KEY` and `JWT_SECRET_KEY` in `.env` with strong random values (never commit `.env`).
-- Disable or remove `/api/auth/demo-login` if running a private institutional deployment.
+- Replace `SECRET_KEY` and `JWT_SECRET_KEY` in `.env` with strong random values (never commit `.env`); production mode refuses to boot with weak or default placeholders.
+- `ENABLE_DEMO_LOGIN` defaults to `false` in `ProductionConfig`; only enable it deliberately for public showcase deployments.
+- Server-side JWT logout revocation (`POST /api/auth/logout` backed by `revoked_tokens` + Redis/cache blocklist) is enabled out of the box.
 - Restrict `CORS_ORIGINS` strictly to your production domain(s).
 - Use PostgreSQL + TLS-protected Redis and run Flask behind Gunicorn + Nginx/HTTPS.
 - Rotate seeded admin credentials (`admin@sankalp.in`) immediately after first login.

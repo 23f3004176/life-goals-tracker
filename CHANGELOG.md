@@ -4,6 +4,24 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] — 2026-12-24
+
+### Added
+- **Alembic Database Migrations** (`backend/migrations/`) via `Flask-Migrate`, plus `psycopg2-binary` and `postgres://` URI normalization.
+- **Server-Side JWT Logout Revocation** — `RevokedToken` table + cache-backed blocklist loader and `POST /api/auth/logout` wired into the Pinia auth store.
+- **Frontend Tooling & Tests** — ESLint 10 flat config (`eslint-plugin-vue`), Vitest + `@vue/test-utils` + `happy-dom` unit test suite, and `npm ci` lockfile enforcement in CI/Docker.
+- **Zero-Cost Cloud Deployment** — `render.yaml` Blueprint (pre-fork migrations & seeding, `SimpleCache`/sync fallback), hardened `vercel.json` headers, and free GitHub Actions cron workflow (`.github/workflows/scheduled-jobs.yml`) authenticated via constant-time `X-Cron-Secret`.
+
+### Changed
+- **Media Optimization** — Converted hero, auth courtyard, and mandala images from JPEG (`2.71 MB`) to WebP (`485 KB`, 82.1% smaller) with lazy/priority loading hints.
+- **Nginx & Auth Hardening** — Enabled gzip, immutable asset caching, `no-cache` SPA entrypoint, and consistent security headers across all Nginx location blocks; `ENABLE_DEMO_LOGIN` now defaults to `false` in production and suspended demo accounts return `403`.
+- **Docker & CI Reliability** — Added `backend/.dockerignore` and `frontend/.dockerignore`, fail-fast production secret checks, `IntegrityError`-safe pre-fork seeding, grouped Dependabot configs, and upgraded GitHub Actions to `v7` (Node 24 runtime) and Docker images (`node:26-alpine`, `nginx:1.31-alpine`).
+- **Error Handling** — Attached `{ cause: err }` on re-thrown auth errors and skipped refresh interception on `/auth/demo-login` and `/auth/logout`; normalized trailing slashes on `VITE_API_URL`.
+
+### Security
+- Resolved all 21 `pip-audit` advisories (`Flask 3.1.3`, `Flask-CORS 6.0.5`, `Werkzeug 3.1.9`, `python-dotenv 1.2.4`, `pytest 9.2.0`) and the critical `happy-dom 21.0.4` advisory (`npm audit --omit=dev` reports 0 vulnerabilities).
+- Upgraded `vite 8`, `@vitejs/plugin-vue 6`, `vitest 5`, `pinia 4`, `vue-router 5`, `eslint 10`, `globals 17`, `Flask-JWT-Extended 4.7.4`, `Flask-Caching 2.5.1`, and `psycopg2-binary 2.9.13`.
+
 ## [2.0.0] — 2026-12-23
 
 ### Added

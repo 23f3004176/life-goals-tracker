@@ -1,7 +1,9 @@
 import axios from 'axios'
 
+const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: API_BASE,
   timeout: 15000,
   headers: { 'Content-Type': 'application/json' }
 })
@@ -34,6 +36,8 @@ api.interceptors.response.use(
       !original._retry &&
       !original.url?.includes('/auth/login') &&
       !original.url?.includes('/auth/register') &&
+      !original.url?.includes('/auth/demo-login') &&
+      !original.url?.includes('/auth/logout') &&
       !original.url?.includes('/auth/refresh')
     ) {
       const refreshToken = localStorage.getItem('sankalp_refresh_token')
@@ -52,7 +56,7 @@ api.interceptors.response.use(
       isRefreshing = true
       try {
         const res = await axios.post(
-          `${import.meta.env.VITE_API_URL || '/api'}/auth/refresh`,
+          `${API_BASE}/auth/refresh`,
           {},
           { headers: { Authorization: `Bearer ${refreshToken}` } }
         )

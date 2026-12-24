@@ -57,7 +57,7 @@ export const useAuthStore = defineStore('auth', {
         this._setSession(res.data)
         return res.data.user
       } catch (err) {
-        throw new Error(extractError(err, 'Login failed.'))
+        throw new Error(extractError(err, 'Login failed.'), { cause: err })
       } finally {
         this.loading = false
       }
@@ -69,7 +69,7 @@ export const useAuthStore = defineStore('auth', {
         this._setSession(res.data)
         return res.data.user
       } catch (err) {
-        throw new Error(extractError(err, 'Registration failed.'))
+        throw new Error(extractError(err, 'Registration failed.'), { cause: err })
       } finally {
         this.loading = false
       }
@@ -81,7 +81,7 @@ export const useAuthStore = defineStore('auth', {
         this._setSession(res.data)
         return res.data.user
       } catch (err) {
-        throw new Error(extractError(err, 'Could not enter demo mode.'))
+        throw new Error(extractError(err, 'Could not enter demo mode.'), { cause: err })
       } finally {
         this.loading = false
       }
@@ -97,7 +97,7 @@ export const useAuthStore = defineStore('auth', {
         this.user = res.data.user
         return this.user
       } catch (err) {
-        throw new Error(extractError(err, 'Could not update profile.'))
+        throw new Error(extractError(err, 'Could not update profile.'), { cause: err })
       }
     },
     async changePassword(currentPassword, newPassword) {
@@ -105,7 +105,7 @@ export const useAuthStore = defineStore('auth', {
         const res = await api.put('/auth/password', { currentPassword, newPassword })
         return res.data
       } catch (err) {
-        throw new Error(extractError(err, 'Could not change password.'))
+        throw new Error(extractError(err, 'Could not change password.'), { cause: err })
       }
     },
     async signOut() {
