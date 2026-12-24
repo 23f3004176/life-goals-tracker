@@ -23,9 +23,16 @@ from sqlalchemy.exc import IntegrityError
 
 
 def seed_database():
-    """Idempotent rich heritage seed data."""
+    """Idempotent rich heritage seed data (safe under multi-worker startup)."""
     if User.query.first() is not None:
         return
+    try:
+        _seed_database_inner()
+    except IntegrityError:
+        db.session.rollback()
+
+
+def _seed_database_inner():
 
     # 1. Authentic Sanskrit Subhashitas & Classical Wisdom
     quotes = [

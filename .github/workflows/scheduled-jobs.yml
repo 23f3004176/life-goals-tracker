@@ -1,0 +1,49 @@
+name: Scheduled Maintenance Jobs
+
+on:
+  schedule:
+    # 06:00 AM IST (00:30 UTC) — Daily Sadhana Digest
+    - cron: "30 0 * * *"
+    # 08:30 AM IST (03:00 UTC) — Overdue Goal Sweep
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Job to trigger (sadhana_digest | overdue_sweep | analytics_refresh)"
+        required: true
+        default: "analytics_refresh"
+
+permissions:
+  contents: read
+
+jobs:
+  trigger-job:
+    name: Trigger Sankalp Cron Job
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call backend cron endpoint if configured
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_JOB_SECRET: ${{ secrets.CRON_JOB_SECRET }}
+          DISPATCH_JOB: ${{ github.event.inputs.job }}
+          SCHEDULE_EXPR: ${{ github.event.schedule }}
+        run: |
+          if [ -z "$BACKEND_URL" ] || [ -z "$CRON_JOB_SECRET" ]; then
+            echo "Skipping: configure BACKEND_URL and CRON_JOB_SECRET repository secrets after deploying."
+            exit 0
+          fi
+
+          JOB="$DISPATCH_JOB"
+          if [ -z "$JOB" ]; then
+            if [ "$SCHEDULE_EXPR" = "30 0 * * *" ]; then
+              JOB="sadhana_digest"
+            else
+              JOB="overdue_sweep"
+            fi
+          fi
+
+          curl -fsSL -X POST "${BACKEND_URL%/}/api/admin/jobs/run/${JOB}" \
+            -H "X-Cron-Secret: ${CRON_JOB_SECRET}" \
+            -H "Content-Type: application/json"
+          echo ""
+          echo "Triggered job: ${JOB}"

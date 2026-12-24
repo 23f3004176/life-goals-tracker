@@ -270,3 +270,64 @@ def test_habit_update_date_validation_and_milestone_completion_sync(client):
     assert done.status_code == 200
     assert all(m["completed"] for m in done.get_json()["goal"]["milestones"])
 
+
+def test_jwt_logout_revocation_and_demo_suspension_guard(client):
+    login = client.post("/api/auth/login", json={"email": "aarav@sankalp.in", "password": "Aspirant@123"})
+    assert login.status_code == 200
+    access = login.get_json()["accessToken"]
+    refresh = login.get_json()["refreshToken"]
+    headers = {"Authorization": f"Bearer {access}"}
+
+    # Token works before logout
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+
+    # Logout revokes both access and refresh tokens
+    out = client.post("/api/auth/logout", headers=headers, json={"refreshToken": refresh})
+    assert out.status_code == 200
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+    assert client.post("/api/auth/refresh", headers={"Authorization": f"Bearer {refresh}"}).status_code == 401
+
+    # Suspending demo user prevents demo-login from auto-unsuspending them
+    admin_headers = _login(client, "admin@sankalp.in", "Admin@123")
+    users = client.get("/api/admin/users", headers=admin_headers).get_json()["users"]
+    aarav = next(u for u in users if u["email"] == "aarav@sankalp.in")
+    susp = client.patch(f"/api/admin/users/{aarav['id']}", headers=admin_headers, json={"status": "suspended"})
+    assert susp.status_code == 200
+
+    blocked_demo = client.post("/api/auth/demo-login", json={"role": "user"})
+    assert blocked_demo.status_code == 403
+
+
+def test_production_secret_guard_cron_secret_and_postgres_uri(monkeypatch):
+    from app.config import _database_uri
+
+    monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@host:5432/db")
+    assert _database_uri() == "postgresql://user:pass@host:5432/db"
+
+    # Production refuses default secrets
+    monkeypatch.setenv("SECRET_KEY", "change-this-secret-in-production")
+    monkeypatch.setenv("JWT_SECRET_KEY", "change-this-jwt-secret-in-production")
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        create_app("production")
+
+    # X-Cron-Secret authorizes scheduled jobs cleanly
+    app = create_app("testing")
+    app.config["CRON_JOB_SECRET"] = "test-cron-secret-value"
+    with app.app_context():
+        db.create_all()
+        seed_database()
+        tc = app.test_client()
+        assert tc.post("/api/admin/jobs/run/overdue_sweep").status_code == 401
+        assert tc.post(
+            "/api/admin/jobs/run/overdue_sweep",
+            headers={"X-Cron-Secret": "wrong-secret"},
+        ).status_code == 401
+        ok = tc.post(
+            "/api/admin/jobs/run/overdue_sweep",
+            headers={"X-Cron-Secret": "test-cron-secret-value"},
+        )
+        assert ok.status_code == 200
+        db.session.remove()
+        db.drop_all()
+
+

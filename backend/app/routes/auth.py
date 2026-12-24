@@ -1,16 +1,29 @@
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
     jwt_required,
+    get_jwt,
     get_jwt_identity,
+    decode_token,
 )
-from ..extensions import db, limiter
-from ..models import User, Notification, utcnow
+from ..extensions import db, cache, limiter
+from ..models import User, Notification, RevokedToken, utcnow
 from ..auth_utils import active_user_required, current_user, log_activity
 from ..validators import is_valid_email
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
+
+
+def _revoke_jti(jti: str, token_type: str, exp_ts: int | float | None = None):
+    if not jti:
+        return
+    expires_at = datetime.fromtimestamp(exp_ts, tz=timezone.utc) if exp_ts else None
+    if not RevokedToken.query.filter_by(jti=jti).first():
+        db.session.add(RevokedToken(jti=jti, token_type=token_type, expires_at=expires_at))
+        db.session.commit()
+    cache.set(f"revoked_jti_{jti}", True, timeout=3600)
 
 
 def _issue_tokens(user: User):
@@ -96,12 +109,29 @@ def demo_login():
     if not user:
         return jsonify({"error": "Demo account not seeded yet."}), 404
     if user.status != "active":
-        user.status = "active"
+        return jsonify({"error": "This demo account is currently suspended."}), 403
     user.last_login_at = utcnow()
     db.session.commit()
     log_activity("DEMO_LOGIN", f"Entered demo mode as {role}.", user, "info")
     access, refresh = _issue_tokens(user)
     return jsonify({"accessToken": access, "refreshToken": refresh, "user": user.to_dict()})
+
+
+@auth_bp.post("/logout")
+@jwt_required()
+def logout():
+    claims = get_jwt()
+    _revoke_jti(claims.get("jti"), claims.get("type", "access"), claims.get("exp"))
+    data = request.get_json(silent=True) or {}
+    raw_refresh = (data.get("refreshToken") or "").strip()
+    if raw_refresh:
+        try:
+            ref_claims = decode_token(raw_refresh)
+            if ref_claims.get("type") == "refresh":
+                _revoke_jti(ref_claims.get("jti"), "refresh", ref_claims.get("exp"))
+        except Exception:
+            pass
+    return jsonify({"message": "Signed out and session token revoked."})
 
 
 @auth_bp.post("/refresh")

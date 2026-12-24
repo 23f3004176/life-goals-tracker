@@ -31,13 +31,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Verify Alembic migration applies cleanly
+        env:
+          FLASK_APP: run.py
+          DATABASE_URL: sqlite:////tmp/sankalp_ci_migrate.db
+          AUTO_CREATE_TABLES: "false"
+          AUTO_SEED: "false"
+        run: |
+          flask db upgrade
+          rm -f /tmp/sankalp_ci_migrate.db
+
       - name: Run pytest API suite
         env:
           FLASK_ENV: testing
         run: pytest -v
 
   frontend-build:
-    name: Frontend Build (Vue 3 + Vite)
+    name: Frontend Lint, Test & Build (Vue 3 + Vite)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -54,6 +64,12 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Lint source files
+        run: npm run lint
+
+      - name: Run Vitest unit tests
+        run: npm run test
 
       - name: Build production bundle
         run: npm run build

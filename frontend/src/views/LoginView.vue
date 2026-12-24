@@ -45,7 +45,7 @@ async function handleDemo(role) {
 <template>
   <div class="auth-page">
     <div class="auth-art">
-      <img src="/images/auth-courtyard.jpg" alt="Classical Indian gurukul library courtyard bathed in warm brass lanterns" />
+      <img src="/images/auth-courtyard.webp" alt="Classical Indian gurukul library courtyard bathed in warm brass lanterns" />
       <div class="auth-art-overlay">
         <router-link to="/"><BrandCrest :size="42" light /></router-link>
         <div class="auth-quote">

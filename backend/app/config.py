@@ -13,6 +13,15 @@ def _bool_env(name: str, default: bool = False) -> bool:
     return val.strip().lower() in ("1", "true", "yes", "on")
 
 
+def _database_uri() -> str:
+    raw = os.getenv("DATABASE_URL", "").strip()
+    if not raw:
+        return f"sqlite:///{os.path.join(INSTANCE_DIR, 'sankalp.db')}"
+    if raw.startswith("postgres://"):
+        return raw.replace("postgres://", "postgresql://", 1)
+    return raw
+
+
 class Config:
     APP_NAME = "Sankalp — Life Goals Tracker"
     SECRET_KEY = os.getenv("SECRET_KEY", "sankalp-dev-secret-change-in-production")
@@ -20,9 +29,7 @@ class Config:
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=int(os.getenv("JWT_ACCESS_HOURS", "6")))
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=int(os.getenv("JWT_REFRESH_DAYS", "14")))
 
-    SQLALCHEMY_DATABASE_URI = os.getenv(
-        "DATABASE_URL", f"sqlite:///{os.path.join(INSTANCE_DIR, 'sankalp.db')}"
-    )
+    SQLALCHEMY_DATABASE_URI = _database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
@@ -48,7 +55,9 @@ class Config:
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
 
     AUTO_SEED = _bool_env("AUTO_SEED", True)
+    AUTO_CREATE_TABLES = _bool_env("AUTO_CREATE_TABLES", True)
     ENABLE_DEMO_LOGIN = _bool_env("ENABLE_DEMO_LOGIN", True)
+    CRON_JOB_SECRET = os.getenv("CRON_JOB_SECRET", "").strip()
     EXPORTS_DIR = os.path.join(INSTANCE_DIR, "exports")
     os.makedirs(EXPORTS_DIR, exist_ok=True)
 
@@ -64,10 +73,12 @@ class TestingConfig(Config):
     CELERY_TASK_ALWAYS_EAGER = True
     RATELIMIT_ENABLED = False
     AUTO_SEED = False
+    ENABLE_DEMO_LOGIN = True
 
 
 class ProductionConfig(Config):
     DEBUG = False
+    ENABLE_DEMO_LOGIN = _bool_env("ENABLE_DEMO_LOGIN", False)
 
 
 CONFIG_MAP = {

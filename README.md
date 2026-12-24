@@ -153,11 +153,24 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
-### Running Tests
+### Option 3: Zero-Cost Cloud Deployment (Vercel + Render + Neon + GitHub Actions)
+- **Database:** Create a free PostgreSQL database on **Neon** (no credit card, no 30-day expiry).
+- **Backend:** Deploy via the included [`render.yaml`](render.yaml) Blueprint on **Render** (free Web Service). Set `DATABASE_URL` (Neon URL) and `CORS_ORIGINS` (your Vercel URL). Render automatically runs `flask --app run.py db upgrade` on startup and uses graceful `SimpleCache` / sync exports at zero cost.
+- **Frontend:** Import the repo on **Vercel** ([`vercel.json`](vercel.json) is preconfigured with security headers & caching) and set `VITE_API_URL=https://<your-render-service>.onrender.com/api`.
+- **Daily Cron Jobs (Free):** Add `BACKEND_URL` and `CRON_JOB_SECRET` (copied from Render) to GitHub **Settings → Secrets → Actions** so [`.github/workflows/scheduled-jobs.yml`](.github/workflows/scheduled-jobs.yml) triggers daily digests and overdue sweeps.
+
+### Running Tests & Checks
 ```bash
+# Backend (pytest + Alembic migration check)
 cd backend
 source .venv/bin/activate
 pytest -v
+
+# Frontend (ESLint + Vitest + Vite production build)
+cd frontend
+npm run lint
+npm run test
+npm run build
 ```
 
 ---

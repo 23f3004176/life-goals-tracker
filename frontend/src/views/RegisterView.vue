@@ -51,7 +51,7 @@ async function handleRegister() {
 <template>
   <div class="auth-page">
     <div class="auth-art">
-      <img src="/images/auth-courtyard.jpg" alt="Classical Indian gurukul library courtyard" />
+      <img src="/images/auth-courtyard.webp" alt="Classical Indian gurukul library courtyard" />
       <div class="auth-art-overlay">
         <router-link to="/"><BrandCrest :size="42" light /></router-link>
         <div class="auth-quote">

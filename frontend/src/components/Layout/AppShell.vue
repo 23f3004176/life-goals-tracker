@@ -49,7 +49,7 @@ const serviceLabel = computed(() => {
 })
 
 async function handleLogout() {
-  auth.logout()
+  await auth.signOut()
   app.toast('Signed out gracefully. Shubh Din!', 'info')
   router.push('/login')
 }

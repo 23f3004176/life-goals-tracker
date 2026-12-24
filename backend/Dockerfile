@@ -12,4 +12,4 @@ COPY . .
 
 EXPOSE 5000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "run:app"]
+CMD ["sh", "-c", "AUTO_SEED=false AUTO_CREATE_TABLES=false flask --app run.py db upgrade && python -c 'from app import create_app; create_app()' && AUTO_SEED=false exec gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 2 run:app"]

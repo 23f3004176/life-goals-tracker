@@ -1,0 +1,10 @@
+.venv/
+venv/
+instance/
+*.db
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+celerybeat-schedule*
+.env

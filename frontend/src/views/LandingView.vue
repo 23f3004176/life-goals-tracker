@@ -152,8 +152,9 @@ async function enterDemo(role = 'user') {
         <div class="hero-art-frame">
           <div class="jharokha-card">
             <img
-              src="/images/hero-heritage.jpg"
+              src="/images/hero-heritage.webp"
               alt="Classical Indian sandstone jharokha overlooking a tranquil lotus pond at sunrise with brass diya and scroll"
+              fetchpriority="high"
             />
             <div class="art-caption">
               <span class="sanskrit">शुभ संकल्प</span>
@@ -255,9 +256,10 @@ async function enterDemo(role = 'user') {
       <div class="container preview-grid">
         <div class="preview-visual">
           <img
-            src="/images/lotus-mandala.jpg"
+            src="/images/lotus-mandala.webp"
             alt="Classical Indian lotus mandala medallion"
             class="mandala-art spin-slow"
+            loading="lazy"
           />
           <div class="preview-stat">
             <strong>{{ previewProgress }}%</strong>

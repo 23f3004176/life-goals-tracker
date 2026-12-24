@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: sankalp-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: singapore
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: AUTO_SEED=false AUTO_CREATE_TABLES=false flask --app run.py db upgrade && python -c 'from app import create_app; create_app()' && AUTO_SEED=false exec gunicorn --bind 0.0.0.0:$PORT --workers 2 run:app
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: FLASK_ENV
+        value: production
+      - key: AUTO_CREATE_TABLES
+        value: "false"
+      - key: AUTO_SEED
+        value: "true"
+      - key: CACHE_TYPE
+        value: SimpleCache
+      - key: USE_REDIS_CACHE
+        value: "false"
+      - key: ENABLE_DEMO_LOGIN
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: CRON_JOB_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

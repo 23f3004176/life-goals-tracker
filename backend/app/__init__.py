@@ -1,7 +1,7 @@
 import os
 from flask import Flask, jsonify, send_from_directory
 from .config import CONFIG_MAP
-from .extensions import db, jwt, cache, cors, limiter, check_redis_connection
+from .extensions import db, migrate, jwt, cache, cors, limiter, check_redis_connection
 from .celery_app import make_celery
 from .seed import seed_database
 
@@ -20,6 +20,21 @@ def create_app(config_name: str | None = None) -> Flask:
     )
     app.config.from_object(cfg_cls)
 
+    if env_name == "production":
+        secret_key = app.config.get("SECRET_KEY", "")
+        jwt_secret = app.config.get("JWT_SECRET_KEY", "")
+        insecure_markers = ("change-in-production", "change-this")
+        if any(m in secret_key for m in insecure_markers) or len(secret_key) < 16:
+            raise RuntimeError(
+                "Refusing to start in production with default or weak SECRET_KEY. "
+                "Set a strong random SECRET_KEY environment variable."
+            )
+        if any(m in jwt_secret for m in insecure_markers) or len(jwt_secret) < 16:
+            raise RuntimeError(
+                "Refusing to start in production with default or weak JWT_SECRET_KEY. "
+                "Set a strong random JWT_SECRET_KEY environment variable."
+            )
+
     # Automatically upgrade Flask-Caching (and limiter) to Redis when Redis is reachable
     if app.config.get("CACHE_TYPE") == "RedisCache" or os.getenv("USE_REDIS_CACHE") == "true":
         ok, _ = check_redis_connection(app.config["REDIS_URL"])
@@ -31,13 +46,8 @@ def create_app(config_name: str | None = None) -> Flask:
         else:
             app.config["CACHE_TYPE"] = "SimpleCache"
 
-    if env_name == "production":
-        if "change-in-production" in app.config.get("SECRET_KEY", "") or "change-this" in app.config.get("SECRET_KEY", ""):
-            app.logger.warning("SECURITY WARNING: Default SECRET_KEY is active in production mode.")
-        if "change-in-production" in app.config.get("JWT_SECRET_KEY", "") or "change-this" in app.config.get("JWT_SECRET_KEY", ""):
-            app.logger.warning("SECURITY WARNING: Default JWT_SECRET_KEY is active in production mode.")
-
     db.init_app(app)
+    migrate.init_app(app, db)
     jwt.init_app(app)
     cache.init_app(app)
     cors.init_app(
@@ -69,7 +79,25 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(analytics_bp)
     app.register_blueprint(admin_bp)
 
-    # JWT error handlers
+    # JWT blocklist & error handlers
+    @jwt.token_in_blocklist_loader
+    def check_if_token_revoked(_jwt_header, jwt_payload):
+        jti = jwt_payload.get("jti")
+        if not jti:
+            return False
+        if cache.get(f"revoked_jti_{jti}"):
+            return True
+        from .models import RevokedToken
+
+        hit = RevokedToken.query.filter_by(jti=jti).first() is not None
+        if hit:
+            cache.set(f"revoked_jti_{jti}", True, timeout=3600)
+        return hit
+
+    @jwt.revoked_token_loader
+    def revoked_token(_jwt_header, _jwt_payload):
+        return jsonify({"error": "This session has been signed out. Please sign in again."}), 401
+
     @jwt.expired_token_loader
     def expired_token(_jwt_header, _jwt_payload):
         return jsonify({"error": "Session expired. Please sign in again."}), 401
@@ -126,9 +154,13 @@ def create_app(config_name: str | None = None) -> Flask:
             return send_from_directory(app.static_folder, "index.html")
 
     with app.app_context():
-        db.create_all()
+        if app.config.get("AUTO_CREATE_TABLES", True):
+            db.create_all()
         if app.config.get("AUTO_SEED"):
-            seed_database()
+            from sqlalchemy import inspect
+
+            if inspect(db.engine).has_table("users"):
+                seed_database()
 
     return app
 

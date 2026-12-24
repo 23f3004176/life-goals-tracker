@@ -14,15 +14,17 @@ services:
     build: ./backend
     restart: unless-stopped
     env_file:
-      - .env.example
+      - path: .env
+        required: false
     environment:
-      FLASK_ENV: production
+      FLASK_ENV: ${FLASK_ENV:-production}
+      AUTO_CREATE_TABLES: "false"
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
       USE_REDIS_CACHE: "true"
       CACHE_TYPE: RedisCache
-      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
     volumes:
       - backend_instance:/app/instance
     ports:
@@ -40,10 +42,12 @@ services:
     build: ./backend
     restart: unless-stopped
     env_file:
-      - .env.example
+      - path: .env
+        required: false
     command: celery -A celery_worker.celery worker --loglevel=info
     environment:
-      FLASK_ENV: production
+      FLASK_ENV: ${FLASK_ENV:-production}
+      AUTO_CREATE_TABLES: "false"
       AUTO_SEED: "false"
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
@@ -62,10 +66,12 @@ services:
     build: ./backend
     restart: unless-stopped
     env_file:
-      - .env.example
+      - path: .env
+        required: false
     command: celery -A celery_worker.celery beat --loglevel=info
     environment:
-      FLASK_ENV: production
+      FLASK_ENV: ${FLASK_ENV:-production}
+      AUTO_CREATE_TABLES: "false"
       AUTO_SEED: "false"
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0

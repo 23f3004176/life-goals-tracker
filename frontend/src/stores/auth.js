@@ -108,6 +108,17 @@ export const useAuthStore = defineStore('auth', {
         throw new Error(extractError(err, 'Could not change password.'))
       }
     },
+    async signOut() {
+      const refreshToken = localStorage.getItem('sankalp_refresh_token') || ''
+      if (this.accessToken) {
+        try {
+          await api.post('/auth/logout', refreshToken ? { refreshToken } : {})
+        } catch {
+          // Proceed with local logout even if token is already expired or server unreachable
+        }
+      }
+      this.logout()
+    },
     logout() {
       this.user = null
       this.accessToken = ''

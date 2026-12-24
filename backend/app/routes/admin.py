@@ -327,9 +327,29 @@ def list_logs():
 
 
 @admin_bp.post("/jobs/run/<string:job_name>")
-@admin_required
 def trigger_job(job_name: str):
-    actor = current_user()
+    import hmac
+    from flask_jwt_extended import verify_jwt_in_request
+
+    expected_secret = current_app.config.get("CRON_JOB_SECRET") or ""
+    provided_secret = (request.headers.get("X-Cron-Secret") or "").strip()
+    cron_authed = bool(
+        expected_secret
+        and provided_secret
+        and hmac.compare_digest(expected_secret, provided_secret)
+    )
+
+    actor = None
+    if not cron_authed:
+        verify_jwt_in_request()
+        actor = current_user()
+        if not actor:
+            return jsonify({"error": "Authentication required."}), 401
+        if actor.status != "active":
+            return jsonify({"error": "Account is suspended."}), 403
+        if not actor.is_admin:
+            return jsonify({"error": "Admin privileges required."}), 403
+
     if job_name == "overdue_sweep":
         res = execute_overdue_sweep()
     elif job_name == "sadhana_digest":
@@ -338,7 +358,9 @@ def trigger_job(job_name: str):
         res = execute_platform_analytics_refresh()
     else:
         return jsonify({"error": "Unknown background job."}), 400
-    log_activity("ADMIN_JOB_TRIGGERED", f"Ran job '{job_name}' -> {res}", actor, "admin")
+
+    source_label = "cron" if cron_authed else "admin"
+    log_activity("ADMIN_JOB_TRIGGERED", f"Ran job '{job_name}' ({source_label}) -> {res}", actor, "admin")
     return jsonify({"job": job_name, "result": res, "executedAt": utcnow().isoformat()})
 
 
