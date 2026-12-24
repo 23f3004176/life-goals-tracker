@@ -5,6 +5,7 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useAppStore, PILLARS } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
+import SadhanaHeatmap from '@/components/Common/SadhanaHeatmap.vue'
 
 const ws = useWorkspaceStore()
 const app = useAppStore()
@@ -17,7 +18,8 @@ const form = ref({
   sanskritName: '',
   pillar: 'dharma',
   timeOfDay: 'Morning',
-  targetPerWeek: 7
+  targetPerWeek: 7,
+  graceDaysPerWeek: 1
 })
 
 const todayIso = computed(() => ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
@@ -40,7 +42,7 @@ function weekDoneCount(habit) {
 
 function openCreate() {
   editingHabit.value = null
-  form.value = { title: '', sanskritName: '', pillar: 'dharma', timeOfDay: 'Morning', targetPerWeek: 7 }
+  form.value = { title: '', sanskritName: '', pillar: 'dharma', timeOfDay: 'Morning', targetPerWeek: 7, graceDaysPerWeek: 1 }
   showForm.value = true
 }
 
@@ -51,7 +53,8 @@ function openEdit(habit) {
     sanskritName: habit.sanskritName || '',
     pillar: habit.pillar || 'dharma',
     timeOfDay: habit.timeOfDay || 'Morning',
-    targetPerWeek: habit.targetPerWeek || 7
+    targetPerWeek: habit.targetPerWeek || 7,
+    graceDaysPerWeek: habit.graceDaysPerWeek ?? 1
   }
   showForm.value = true
 }
@@ -100,6 +103,7 @@ async function removeHabit(habit) {
 onMounted(async () => {
   try {
     await ws.fetchHabits()
+    await ws.fetchHeatmap()
   } catch (err) {
     app.toast(extractError(err, 'Could not load Daily Sadhana.'), 'error')
   }
@@ -164,6 +168,14 @@ onMounted(async () => {
           <label for="habit-target">Weekly Target</label>
           <select id="habit-target" v-model.number="form.targetPerWeek" class="select">
             <option v-for="n in 7" :key="n" :value="n">{{ n }} {{ n === 1 ? 'day' : 'days' }} / week</option>
+          </select>
+        </div>
+        <div class="field" style="min-width: 160px">
+          <label for="habit-grace">Streak Grace Days</label>
+          <select id="habit-grace" v-model.number="form.graceDaysPerWeek" class="select">
+            <option :value="0">Strict (0 grace)</option>
+            <option :value="1">Gentle (1 grace day)</option>
+            <option :value="2">Flexible (2 grace days)</option>
           </select>
         </div>
         <button type="submit" class="btn btn-primary">{{ editingHabit ? 'Save Changes' : 'Save Sadhana' }}</button>
@@ -243,6 +255,14 @@ onMounted(async () => {
         </tbody>
       </table>
     </div>
+
+    <SadhanaHeatmap
+      v-if="ws.heatmap.days?.length"
+      :days="ws.heatmap.days"
+      :max-count="ws.heatmap.maxCount"
+      :total-checkins="ws.heatmap.totalCheckins"
+      :active-days="ws.heatmap.activeDays"
+    />
   </div>
 </template>
 

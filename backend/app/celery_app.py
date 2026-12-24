@@ -32,6 +32,10 @@ def make_celery(app) -> Celery:
                 "task": "app.tasks.refresh_platform_analytics",
                 "schedule": crontab(minute="*/30"),
             },
+            "purge-expired-tokens": {
+                "task": "app.tasks.purge_expired_tokens",
+                "schedule": crontab(hour=3, minute=30),
+            },
         },
     )
     celery.set_default()

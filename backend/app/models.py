@@ -39,6 +39,9 @@ class User(db.Model):
     )
     preferred_theme = db.Column(db.String(20), nullable=False, default="light")
     daily_focus_time = db.Column(db.String(40), nullable=False, default="05:30 AM (Brahma Muhurta)")
+    token_version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    email_verified = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    digest_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
@@ -49,6 +52,12 @@ class User(db.Model):
     )
     notifications = db.relationship(
         "Notification", backref="owner", lazy="dynamic", cascade="all, delete-orphan"
+    )
+    export_jobs = db.relationship(
+        "ExportJob", backref="owner", lazy="dynamic", cascade="all, delete-orphan"
+    )
+    action_tokens = db.relationship(
+        "ActionToken", backref="owner", lazy="dynamic", cascade="all, delete-orphan"
     )
 
     def set_password(self, raw_password: str):
@@ -73,6 +82,8 @@ class User(db.Model):
             "motto": self.motto,
             "preferredTheme": self.preferred_theme,
             "dailyFocusTime": self.daily_focus_time,
+            "emailVerified": bool(self.email_verified),
+            "digestEnabled": bool(self.digest_enabled),
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "lastLoginAt": self.last_login_at.isoformat() if self.last_login_at else None,
         }
@@ -124,6 +135,7 @@ class Goal(db.Model):
     tags = db.Column(db.String(300), nullable=False, default="")
     notes = db.Column(db.Text, nullable=False, default="")
     flagged = db.Column(db.Boolean, nullable=False, default=False)
+    share_token = db.Column(db.String(64), unique=True, nullable=True, index=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = db.Column(
         db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
@@ -176,6 +188,7 @@ class Goal(db.Model):
             "tags": [t.strip() for t in self.tags.split(",") if t.strip()],
             "notes": self.notes,
             "flagged": self.flagged,
+            "shareToken": self.share_token,
             "isOverdue": self.is_overdue,
             "milestones": [m.to_dict() for m in self.milestones],
             "createdAt": self.created_at.isoformat() if self.created_at else None,
@@ -185,6 +198,25 @@ class Goal(db.Model):
             data["ownerName"] = self.owner.name
             data["ownerEmail"] = self.owner.email
         return data
+
+    def to_public_dict(self):
+        """Read-only snapshot safe for public Sangha share links (no email or private notes)."""
+        return {
+            "title": self.title,
+            "description": self.description,
+            "intention": self.intention,
+            "pillar": self.pillar,
+            "category": self.category,
+            "priority": self.priority,
+            "status": self.status,
+            "progress": self.progress,
+            "targetDate": self.target_date,
+            "ownerName": self.owner.name if self.owner else "Aspirant",
+            "milestones": [
+                {"title": m.title, "completed": m.completed} for m in self.milestones
+            ],
+            "updatedAt": self.updated_at.isoformat() if self.updated_at else None,
+        }
 
 
 class Milestone(db.Model):
@@ -218,6 +250,7 @@ class Habit(db.Model):
     pillar = db.Column(db.String(20), nullable=False, default="dharma")
     time_of_day = db.Column(db.String(40), nullable=False, default="Morning")
     target_per_week = db.Column(db.Integer, nullable=False, default=7)
+    grace_days_per_week = db.Column(db.Integer, nullable=False, default=1, server_default="1")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     logs = db.relationship("HabitLog", backref="habit", lazy="dynamic", cascade="all, delete-orphan")
@@ -232,12 +265,19 @@ class Habit(db.Model):
         if not dates:
             return 0
         streak = 0
+        misses_remaining = max(0, int(self.grace_days_per_week or 0))
         cursor = date.today()
         if cursor.isoformat() not in dates:
             cursor = cursor - timedelta(days=1)
-        while cursor.isoformat() in dates:
-            streak += 1
-            cursor = cursor - timedelta(days=1)
+        while True:
+            if cursor.isoformat() in dates:
+                streak += 1
+                cursor = cursor - timedelta(days=1)
+            elif misses_remaining > 0 and (cursor - timedelta(days=1)).isoformat() in dates:
+                misses_remaining -= 1
+                cursor = cursor - timedelta(days=1)
+            else:
+                break
         return streak
 
     def to_dict(self, last_days: list[str] | None = None):
@@ -249,6 +289,7 @@ class Habit(db.Model):
             "pillar": self.pillar,
             "timeOfDay": self.time_of_day,
             "targetPerWeek": self.target_per_week,
+            "graceDaysPerWeek": int(self.grace_days_per_week or 0),
             "streak": self.calculate_streak(dates),
             "completedDates": sorted(dates),
             "weekStatus": (
@@ -374,6 +415,7 @@ class Notification(db.Model):
     message = db.Column(db.Text, nullable=False)
     kind = db.Column(db.String(30), nullable=False, default="info")  # info|success|warning|wisdom
     read = db.Column(db.Boolean, nullable=False, default=False)
+    dedupe_key = db.Column(db.String(120), nullable=True, index=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     def to_dict(self):
@@ -391,7 +433,7 @@ class ActivityLog(db.Model):
     __tablename__ = "activity_logs"
 
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     actor_email = db.Column(db.String(180), nullable=False, default="system")
     action = db.Column(db.String(80), nullable=False, index=True)
     details = db.Column(db.Text, nullable=False, default="")
@@ -419,6 +461,7 @@ class ExportJob(db.Model):
     job_type = db.Column(db.String(40), nullable=False, default="goals_csv")
     status = db.Column(db.String(20), nullable=False, default="pending")  # pending|completed|failed
     file_path = db.Column(db.String(300), nullable=True)
+    csv_content = db.Column(db.Text, nullable=True)
     rows_count = db.Column(db.Integer, nullable=False, default=0)
     message = db.Column(db.Text, nullable=False, default="")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
@@ -432,7 +475,7 @@ class ExportJob(db.Model):
             "status": self.status,
             "rowsCount": self.rows_count,
             "message": self.message,
-            "downloadReady": self.status == "completed" and bool(self.file_path),
+            "downloadReady": self.status == "completed" and (bool(self.csv_content) or bool(self.file_path)),
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "completedAt": self.completed_at.isoformat() if self.completed_at else None,
         }
@@ -446,3 +489,17 @@ class RevokedToken(db.Model):
     token_type = db.Column(db.String(20), nullable=False, default="access")
     revoked_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+
+class ActionToken(db.Model):
+    """Hashed single-use tokens for password reset and email verification."""
+
+    __tablename__ = "action_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    purpose = db.Column(db.String(30), nullable=False)  # 'password_reset' | 'email_verify'
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    used_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)

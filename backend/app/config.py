@@ -63,6 +63,10 @@ class Config:
     AUTO_CREATE_TABLES = _bool_env("AUTO_CREATE_TABLES", True)
     ENABLE_DEMO_LOGIN = _bool_env("ENABLE_DEMO_LOGIN", True)
     CRON_JOB_SECRET = os.getenv("CRON_JOB_SECRET", "").strip()
+    RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+    EMAIL_FROM = os.getenv("EMAIL_FROM", "").strip()
+    APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:5173").strip().rstrip("/")
+    SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
     EXPORTS_DIR = os.path.join(INSTANCE_DIR, "exports")
     os.makedirs(EXPORTS_DIR, exist_ok=True)
 

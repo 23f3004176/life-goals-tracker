@@ -47,3 +47,45 @@ def sanitize_csv_cell(value) -> str:
     if text and text[0] in CSV_FORMULA_PREFIXES:
         return f"'{text}"
     return text
+
+
+def parse_pagination(args, default_per_page: int = 20, max_per_page: int = 100) -> tuple[bool, int, int]:
+    """Return (requested, page, per_page) from Flask request.args.
+
+    Backward-compatible: when neither page nor per_page is provided, requested is False.
+    """
+    raw_page = args.get("page")
+    raw_per = args.get("per_page") or args.get("perPage")
+    requested = raw_page is not None or raw_per is not None
+    page = parse_int(raw_page, 1, min_val=1)
+    per_page = parse_int(raw_per, default_per_page, min_val=1, max_val=max_per_page)
+    return requested, page, per_page
+
+
+def paginate_list(items: list, args, default_per_page: int = 20, max_per_page: int = 100) -> tuple[list, dict]:
+    """Slice a list according to ?page=&per_page= and return (slice, pagination_meta)."""
+    import math
+
+    requested, page, per_page = parse_pagination(args, default_per_page, max_per_page)
+    total = len(items)
+    if not requested:
+        return items, {
+            "page": 1,
+            "perPage": max(total, 1),
+            "total": total,
+            "totalPages": 1,
+            "hasNext": False,
+            "hasPrev": False,
+        }
+    total_pages = max(1, math.ceil(total / per_page))
+    safe_page = min(page, total_pages)
+    start = (safe_page - 1) * per_page
+    end = start + per_page
+    return items[start:end], {
+        "page": safe_page,
+        "perPage": per_page,
+        "total": total,
+        "totalPages": total_pages,
+        "hasNext": safe_page < total_pages,
+        "hasPrev": safe_page > 1,
+    }

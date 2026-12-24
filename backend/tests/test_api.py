@@ -337,3 +337,161 @@ def test_production_secret_guard_cron_secret_and_postgres_uri(monkeypatch):
         db.drop_all()
 
 
+def test_reliability_pagination_exports_dedupe_and_token_cleanup(client):
+    headers = _login(client, "aarav@sankalp.in", "Aspirant@123")
+    admin_headers = _login(client, "admin@sankalp.in", "Admin@123")
+
+    # Request ID header echoed
+    h_resp = client.get("/api/health", headers={"X-Request-ID": "req-test-123"})
+    assert h_resp.headers.get("X-Request-ID") == "req-test-123"
+
+    # Server-side pagination on goals & logs
+    paged = client.get("/api/goals?page=1&per_page=2", headers=headers)
+    assert paged.status_code == 200
+    assert len(paged.get_json()["goals"]) == 2
+    assert paged.get_json()["pagination"]["total"] >= 4
+    assert paged.get_json()["pagination"]["hasNext"] is True
+
+    logs_p = client.get("/api/admin/logs?page=1&per_page=3", headers=admin_headers)
+    assert logs_p.status_code == 200
+    assert len(logs_p.get_json()["logs"]) <= 3
+    assert "pagination" in logs_p.get_json()
+
+    # Persistent CSV export stored in DB (survives disk wipe)
+    exp = client.post("/api/goals/export/async", headers=headers)
+    assert exp.status_code == 202
+    job_id = exp.get_json()["job"]["id"]
+    with client.application.app_context():
+        from app.models import ExportJob
+
+        j = db.session.get(ExportJob, job_id)
+        assert j.csv_content and "Title" in j.csv_content
+        j.file_path = None
+        db.session.commit()
+    dl = client.get(f"/api/goals/export/jobs/{job_id}/download", headers=headers)
+    assert dl.status_code == 200
+    assert b"Launch Open-Source Heritage" in dl.data
+
+    # Daily digest notification deduplication
+    first = client.post("/api/admin/jobs/run/sadhana_digest", headers=admin_headers).get_json()["result"]
+    second = client.post("/api/admin/jobs/run/sadhana_digest", headers=admin_headers).get_json()["result"]
+    assert first["digestsSent"] >= 1
+    assert second["digestsSent"] == 0
+
+    # Expired token cleanup task works
+    with client.application.app_context():
+        from datetime import timedelta
+        from app.models import RevokedToken, utcnow
+
+        db.session.add(
+            RevokedToken(
+                jti="expired-test-jti",
+                token_type="access",
+                expires_at=utcnow() - timedelta(days=2),
+            )
+        )
+        db.session.commit()
+    purge = client.post("/api/admin/jobs/run/purge_expired_tokens", headers=admin_headers)
+    assert purge.status_code == 200
+    assert purge.get_json()["result"]["revokedTokensPurged"] >= 1
+
+
+def test_auth_lifecycle_import_share_heatmap_and_grace_streak(client):
+    from datetime import date, timedelta
+    from app.models import ActionToken, Habit, HabitLog, User
+    from app.routes.auth import _hash_token
+
+    # Register fresh user
+    reg = client.post(
+        "/api/auth/register",
+        json={"name": "Kavya Rao", "email": "kavya@test.local", "password": "Password@1"},
+    )
+    assert reg.status_code == 201
+    old_access = reg.get_json()["accessToken"]
+    old_headers = {"Authorization": f"Bearer {old_access}"}
+    assert reg.get_json()["user"]["emailVerified"] is False
+
+    # Change password revokes old session & issues fresh valid tokens
+    pw = client.put(
+        "/api/auth/password",
+        headers=old_headers,
+        json={"currentPassword": "Password@1", "newPassword": "Password@2"},
+    )
+    assert pw.status_code == 200
+    assert client.get("/api/auth/me", headers=old_headers).status_code == 401
+    new_headers = {"Authorization": f"Bearer {pw.get_json()['accessToken']}"}
+    assert client.get("/api/auth/me", headers=new_headers).status_code == 200
+
+    # Forgot/reset password flow via single-use hashed ActionToken
+    fp = client.post("/api/auth/forgot-password", json={"email": "kavya@test.local"})
+    assert fp.status_code == 200
+    with client.application.app_context():
+        raw_reset = "unit-test-reset-token-123456"
+        u = User.query.filter_by(email="kavya@test.local").first()
+        from app.models import utcnow
+
+        db.session.add(
+            ActionToken(
+                user_id=u.id,
+                token_hash=_hash_token(raw_reset),
+                purpose="password_reset",
+                expires_at=utcnow() + timedelta(minutes=30),
+            )
+        )
+        db.session.commit()
+    rp = client.post("/api/auth/reset-password", json={"token": raw_reset, "newPassword": "Password@3"})
+    assert rp.status_code == 200
+    # Reusing same token fails
+    assert client.post("/api/auth/reset-password", json={"token": raw_reset, "newPassword": "Password@4"}).status_code == 400
+    # Old token invalidated after reset
+    assert client.get("/api/auth/me", headers=new_headers).status_code == 401
+
+    login3 = client.post("/api/auth/login", json={"email": "kavya@test.local", "password": "Password@3"})
+    assert login3.status_code == 200
+    h3 = {"Authorization": f"Bearer {login3.get_json()['accessToken']}"}
+
+    # Bulk JSON import
+    imp = client.post(
+        "/api/goals/import",
+        headers=h3,
+        json={"goals": [{"title": "Imported Sankalp", "pillar": "artha", "milestones": ["M1", "M2"]}]},
+    )
+    assert imp.status_code == 201
+    assert imp.get_json()["importedCount"] == 1
+    gid = client.get("/api/goals", headers=h3).get_json()["goals"][0]["id"]
+
+    # Public read-only Sangha share link (no email exposed)
+    sh = client.post(f"/api/goals/{gid}/share", headers=h3)
+    assert sh.status_code == 200
+    token = sh.get_json()["shareToken"]
+    pub = client.get(f"/api/public/goals/{token}")
+    assert pub.status_code == 200
+    assert pub.get_json()["goal"]["title"] == "Imported Sankalp"
+    assert "ownerEmail" not in pub.get_json()["goal"]
+    assert client.delete(f"/api/goals/{gid}/share", headers=h3).status_code == 200
+    assert client.get(f"/api/public/goals/{token}").status_code == 404
+
+    # 365-day heatmap & 1-day grace streak
+    h_create = client.post("/api/habits", headers=h3, json={"title": "Dhyana", "graceDaysPerWeek": 1})
+    hid = h_create.get_json()["habit"]["id"]
+    today = date.today()
+    with client.application.app_context():
+        # Completed today & 2 days ago (1 missed day bridged by grace day!)
+        db.session.add(HabitLog(habit_id=hid, log_date=today.isoformat(), completed=True))
+        db.session.add(HabitLog(habit_id=hid, log_date=(today - timedelta(days=2)).isoformat(), completed=True))
+        db.session.commit()
+        h_obj = db.session.get(Habit, hid)
+        assert h_obj.calculate_streak() == 2
+
+    hm = client.get("/api/habits/heatmap", headers=h3)
+    assert hm.status_code == 200
+    assert len(hm.get_json()["days"]) == 365
+    assert hm.get_json()["totalCheckins"] == 2
+
+    # Self-serve account deletion (wrong password rejected, right password deletes cleanly)
+    assert client.delete("/api/auth/me", headers=h3, json={"password": "wrong"}).status_code == 400
+    assert client.delete("/api/auth/me", headers=h3, json={"password": "Password@3"}).status_code == 200
+    assert client.post("/api/auth/login", json={"email": "kavya@test.local", "password": "Password@3"}).status_code == 401
+
+
+

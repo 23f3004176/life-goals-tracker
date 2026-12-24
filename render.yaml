@@ -6,7 +6,7 @@ services:
     plan: free
     region: singapore
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
-    startCommand: AUTO_SEED=false AUTO_CREATE_TABLES=false flask --app run.py db upgrade && python -c 'from app import create_app; create_app()' && AUTO_SEED=false exec gunicorn --bind 0.0.0.0:$PORT --workers 2 run:app
+    startCommand: AUTO_SEED=false AUTO_CREATE_TABLES=false flask --app run.py db upgrade && python -c 'from app import create_app; create_app()' && AUTO_SEED=false exec gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 run:app
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:

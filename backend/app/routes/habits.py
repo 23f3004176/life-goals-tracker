@@ -22,6 +22,55 @@ def list_habits():
     return jsonify({"days": days, "habits": [h.to_dict(last_days=days) for h in habits]})
 
 
+@habits_bp.get("/heatmap")
+@active_user_required
+def habit_heatmap():
+    """Return 365-day aggregate Sadhana completion counts in a single grouped query."""
+    from sqlalchemy import func
+
+    user = current_user()
+    today = date.today()
+    start = today - timedelta(days=364)
+    start_iso = start.isoformat()
+    end_iso = today.isoformat()
+
+    rows = (
+        db.session.query(HabitLog.log_date, func.count(HabitLog.id))
+        .join(Habit, Habit.id == HabitLog.habit_id)
+        .filter(
+            Habit.user_id == user.id,
+            HabitLog.completed.is_(True),
+            HabitLog.log_date >= start_iso,
+            HabitLog.log_date <= end_iso,
+        )
+        .group_by(HabitLog.log_date)
+        .all()
+    )
+    counts_map = {d: int(c) for d, c in rows}
+    days = []
+    max_count = 0
+    total_checkins = 0
+    active_days = 0
+    for i in range(364, -1, -1):
+        d = (today - timedelta(days=i)).isoformat()
+        cnt = counts_map.get(d, 0)
+        if cnt > 0:
+            active_days += 1
+            total_checkins += cnt
+            if cnt > max_count:
+                max_count = cnt
+        days.append({"date": d, "count": cnt})
+
+    return jsonify(
+        {
+            "days": days,
+            "maxCount": max_count,
+            "totalCheckins": total_checkins,
+            "activeDays": active_days,
+        }
+    )
+
+
 @habits_bp.post("")
 @active_user_required
 def create_habit():
@@ -35,6 +84,7 @@ def create_habit():
         pillar = "dharma"
     try:
         target_per_week = parse_int(data.get("targetPerWeek"), 7, min_val=1, max_val=7)
+        grace_days = parse_int(data.get("graceDaysPerWeek"), 1, min_val=0, max_val=2)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -45,6 +95,7 @@ def create_habit():
         pillar=pillar,
         time_of_day=(data.get("timeOfDay") or "Morning").strip()[:40] or "Morning",
         target_per_week=target_per_week,
+        grace_days_per_week=grace_days,
     )
     db.session.add(habit)
     db.session.commit()
@@ -75,6 +126,11 @@ def update_habit(habit_id: int):
     if "targetPerWeek" in data:
         try:
             habit.target_per_week = parse_int(data["targetPerWeek"], min_val=1, max_val=7)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+    if "graceDaysPerWeek" in data:
+        try:
+            habit.grace_days_per_week = parse_int(data["graceDaysPerWeek"], min_val=0, max_val=2)
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
     db.session.commit()

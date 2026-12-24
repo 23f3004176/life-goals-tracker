@@ -6,7 +6,7 @@ import LotusDivider from '@/components/Common/LotusDivider.vue'
 const props = defineProps({
   goal: { type: Object, default: null }
 })
-const emit = defineEmits(['close', 'edit', 'delete', 'toggle-milestone', 'add-milestone', 'delete-milestone', 'status-change'])
+const emit = defineEmits(['close', 'edit', 'delete', 'toggle-milestone', 'add-milestone', 'delete-milestone', 'status-change', 'enable-share', 'disable-share'])
 
 const newMs = ref('')
 
@@ -15,6 +15,18 @@ function submitMs(goalId) {
   if (!t) return
   emit('add-milestone', goalId, t)
   newMs.value = ''
+}
+
+function shareUrl(token) {
+  return `${window.location.origin}/share/${token}`
+}
+
+async function copyShareLink(token) {
+  try {
+    await navigator.clipboard.writeText(shareUrl(token))
+  } catch {
+    // ignore clipboard restrictions
+  }
 }
 
 function onKeydown(e) {
@@ -136,6 +148,38 @@ onUnmounted(() => {
 
         <div v-if="goal.tags?.length" style="display: flex; gap: 6px; flex-wrap: wrap">
           <span v-for="t in goal.tags" :key="t" class="badge badge-gold">#{{ t }}</span>
+        </div>
+
+        <div class="notes-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+            <strong>Sangha Share Link (Read-Only)</strong>
+            <button
+              v-if="!goal.shareToken"
+              type="button"
+              class="btn btn-outline btn-sm"
+              @click="emit('enable-share', goal)"
+            >
+              Enable Share Link
+            </button>
+            <button
+              v-else
+              type="button"
+              class="btn btn-ghost btn-sm"
+              @click="emit('disable-share', goal)"
+            >
+              Revoke Link
+            </button>
+          </div>
+          <div v-if="goal.shareToken" style="display: flex; gap: 8px; margin-top: 8px; align-items: center">
+            <input class="input" :value="shareUrl(goal.shareToken)" readonly style="font-size: 0.78rem; padding: 6px 8px" />
+            <button type="button" class="btn btn-outline btn-sm" @click="copyShareLink(goal.shareToken)">
+              Copy
+            </button>
+            <a :href="shareUrl(goal.shareToken)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Open</a>
+          </div>
+          <p v-else style="margin-top: 4px; font-size: 0.8rem">
+            Share progress safely without exposing your email or private notes.
+          </p>
         </div>
       </div>
 

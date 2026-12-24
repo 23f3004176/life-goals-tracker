@@ -23,8 +23,9 @@ from ..tasks import (
     execute_overdue_sweep,
     execute_sadhana_digest,
     execute_platform_analytics_refresh,
+    execute_purge_expired_tokens,
 )
-from ..validators import parse_int, sanitize_csv_cell
+from ..validators import parse_int, sanitize_csv_cell, paginate_list
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -93,7 +94,11 @@ def list_users():
     users = User.query.order_by(User.created_at.desc()).all()
     if search:
         users = [u for u in users if search in u.name.lower() or search in u.email.lower()]
-    return jsonify({"users": [u.to_dict(include_stats=True) for u in users]})
+    try:
+        page_items, meta = paginate_list(users, request.args, default_per_page=25)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"users": [u.to_dict(include_stats=True) for u in page_items], "pagination": meta})
 
 
 @admin_bp.patch("/users/<int:user_id>")
@@ -140,6 +145,7 @@ def delete_user(user_id: int):
         return jsonify({"error": "You cannot delete your own active admin account."}), 400
     email = target.email
     target_id = target.id
+    ActivityLog.query.filter_by(user_id=target_id).update({"user_id": None})
     db.session.delete(target)
     db.session.commit()
     cache.delete(f"analytics_user_{target_id}")
@@ -167,7 +173,11 @@ def list_all_goals():
             for g in goals
             if search in g.title.lower() or (g.owner and search in g.owner.email.lower())
         ]
-    return jsonify({"goals": [g.to_dict(include_owner=True) for g in goals]})
+    try:
+        page_items, meta = paginate_list(goals, request.args, default_per_page=25)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"goals": [g.to_dict(include_owner=True) for g in page_items], "pagination": meta})
 
 
 @admin_bp.patch("/goals/<int:goal_id>/flag")
@@ -322,8 +332,12 @@ def list_logs():
     query = ActivityLog.query
     if level in ("info", "success", "warning", "admin"):
         query = query.filter_by(level=level)
-    logs = query.order_by(ActivityLog.created_at.desc()).limit(100).all()
-    return jsonify({"logs": [l.to_dict() for l in logs]})
+    try:
+        logs_all = query.order_by(ActivityLog.created_at.desc()).limit(500).all()
+        page_items, meta = paginate_list(logs_all, request.args, default_per_page=50)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"logs": [l.to_dict() for l in page_items], "pagination": meta})
 
 
 @admin_bp.post("/jobs/run/<string:job_name>")
@@ -356,6 +370,8 @@ def trigger_job(job_name: str):
         res = execute_sadhana_digest()
     elif job_name == "analytics_refresh":
         res = execute_platform_analytics_refresh()
+    elif job_name == "purge_expired_tokens":
+        res = execute_purge_expired_tokens()
     else:
         return jsonify({"error": "Unknown background job."}), 400
 

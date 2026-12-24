@@ -108,10 +108,11 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Health** | `GET /api/health` | Public |
 | **Content** | `GET /api/quotes`, `GET /api/templates` | Public (Cached) |
-| **Auth** | `POST /api/auth/register`, `login`, `demo-login`, `refresh`, `logout` · `GET /me` · `PUT /profile`, `password` | Public / JWT |
-| **Goals** | `GET/POST /api/goals` · `GET/PUT/DELETE /api/goals/:id` · `POST /:id/duplicate` · milestones CRUD · CSV/JSON/Celery async exports | JWT |
-| **Sadhana** | `GET/POST /api/habits` · `PUT/DELETE /api/habits/:id` · `POST /api/habits/:id/toggle` | JWT |
-| **Journal** | `GET/POST /api/journal` · `PUT/DELETE /api/journal/:id` | JWT |
+| **Auth** | `POST /api/auth/register`, `login`, `demo-login`, `refresh`, `logout`, `forgot-password`, `reset-password`, `verify-email/*` · `GET/DELETE /me` · `PUT /profile`, `password` | Public / JWT |
+| **Goals** | `GET/POST /api/goals` (paginated) · `GET/PUT/DELETE /api/goals/:id` · `POST /:id/duplicate`, `/import`, `/:id/share` · milestones CRUD · CSV/JSON/Celery exports | JWT |
+| **Sadhana** | `GET/POST /api/habits` · `GET /api/habits/heatmap` (365d) · `PUT/DELETE /api/habits/:id` · `POST /api/habits/:id/toggle` | JWT |
+| **Journal** | `GET/POST /api/journal` (paginated) · `PUT/DELETE /api/journal/:id` | JWT |
+| **Public Share** | `GET /api/public/goals/:token` (read-only, no PII) | Public |
 | **Analytics** | `GET /api/analytics/me` · `POST /api/templates/:id/adopt` · `GET /api/notifications` | JWT |
 | **Admin** | `GET /api/admin/overview`, `users`, `goals`, `quotes`, `logs`, `export/platform-csv` · RBAC updates · `POST /jobs/run/:name` | Admin JWT / `X-Cron-Secret` |
 
@@ -159,7 +160,7 @@ Open `http://localhost:5173`.
 - **Database:** Create a free PostgreSQL database on **Neon** (no credit card, no 30-day expiry).
 - **Backend:** Deploy via the included [`render.yaml`](render.yaml) Blueprint on **Render** (free Web Service). Set `DATABASE_URL` (Neon URL) and `CORS_ORIGINS` (your Vercel URL, without trailing slash). Render automatically runs `flask --app run.py db upgrade` on startup and uses graceful `SimpleCache` / sync exports at zero cost.
 - **Frontend:** Import the repo on **Vercel** ([`vercel.json`](vercel.json) is preconfigured with security headers & caching) and set `VITE_API_URL=https://<your-render-service>.onrender.com/api` (include `/api`).
-- **Daily Cron Jobs (Free):** Add `BACKEND_URL` and `CRON_JOB_SECRET` (copied from Render) to GitHub **Settings → Secrets → Actions** so [`.github/workflows/scheduled-jobs.yml`](.github/workflows/scheduled-jobs.yml) triggers daily digests and overdue sweeps.
+- **Daily Cron Jobs (Free):** Add `BACKEND_URL` and `CRON_JOB_SECRET` (copied from Render) to GitHub **Settings → Secrets → Actions** so [`.github/workflows/scheduled-jobs.yml`](.github/workflows/scheduled-jobs.yml) triggers daily digests, overdue sweeps, and expired-token cleanup.
 
 ### Running Tests & Checks
 ```bash
@@ -173,6 +174,9 @@ cd frontend
 npm run lint
 npm run test
 npm run build
+
+# End-to-end Playwright smoke test (after building frontend)
+python3 scripts/e2e_smoke.py
 ```
 
 ---

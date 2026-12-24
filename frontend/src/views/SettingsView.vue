@@ -1,11 +1,14 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { extractError } from '@/services/api'
+import { useRoute, useRouter } from 'vue-router'
+import api, { extractError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useGoalsStore } from '@/stores/goals'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 
+const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const app = useAppStore()
 const goalsStore = useGoalsStore()
@@ -32,12 +35,18 @@ const profile = ref({
   name: '',
   title: '',
   motto: '',
-  dailyFocusTime: '05:30 AM (Brahma Muhurta)'
+  dailyFocusTime: '05:30 AM (Brahma Muhurta)',
+  digestEnabled: true
 })
 
 const pwForm = ref({ currentPassword: '', newPassword: '' })
+const deletePw = ref('')
 const saving = ref(false)
 const savingPw = ref(false)
+const importing = ref(false)
+const deleting = ref(false)
+const verifying = ref(false)
+const importInputRef = ref(null)
 
 async function saveProfile() {
   saving.value = true
@@ -60,12 +69,24 @@ async function selectTheme(mode) {
   }
 }
 
+async function requestVerifyEmail() {
+  verifying.value = true
+  try {
+    const res = await api.post('/auth/verify-email/request')
+    app.toast(res.data.message || 'Verification requested.', res.data.sent ? 'success' : 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not request verification email.'), 'error')
+  } finally {
+    verifying.value = false
+  }
+}
+
 async function updatePassword() {
   savingPw.value = true
   try {
-    await auth.changePassword(pwForm.value.currentPassword, pwForm.value.newPassword)
+    const res = await auth.changePassword(pwForm.value.currentPassword, pwForm.value.newPassword)
     pwForm.value = { currentPassword: '', newPassword: '' }
-    app.toast('Password updated securely.', 'success')
+    app.toast(res?.message || 'Password updated securely.', 'success')
   } catch (err) {
     app.toast(extractError(err, 'Could not change password.'), 'error')
   } finally {
@@ -82,14 +103,66 @@ async function exportFile(fmt) {
   }
 }
 
+function triggerImport() {
+  importInputRef.value?.click()
+}
+
+async function handleImportFile(e) {
+  const file = e.target.files?.[0]
+  if (!file) return
+  importing.value = true
+  try {
+    const res = await goalsStore.importGoalsFile(file)
+    app.toast(res.message || `Imported ${res.importedCount} goals!`, 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Import failed.'), 'error')
+  } finally {
+    importing.value = false
+    e.target.value = ''
+  }
+}
+
+async function handleDeleteAccount() {
+  if (!deletePw.value) return
+  const ok = await app.confirm({
+    title: 'Permanently delete your account?',
+    message: 'All your Sankalp goals, milestones, Sadhana logs, and journal entries will be removed permanently.',
+    confirmText: 'Delete Account',
+    danger: true
+  })
+  if (!ok) return
+  deleting.value = true
+  try {
+    await auth.deleteAccount(deletePw.value)
+    app.toast('Your account has been permanently deleted.', 'info')
+    router.push('/')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not delete account.'), 'error')
+  } finally {
+    deleting.value = false
+  }
+}
+
 onMounted(async () => {
+  const verifyToken = typeof route.query.verify === 'string' ? route.query.verify : ''
+  if (verifyToken) {
+    try {
+      await api.post('/auth/verify-email/confirm', { token: verifyToken })
+      app.toast('Email address verified!', 'success')
+    } catch (err) {
+      app.toast(extractError(err, 'Verification link invalid or expired.'), 'error')
+    } finally {
+      router.replace({ path: '/app/settings', query: {} })
+    }
+  }
   try {
     const u = await auth.refreshMe()
     profile.value = {
       name: u.name || '',
       title: u.title || '',
       motto: u.motto || '',
-      dailyFocusTime: u.dailyFocusTime || '05:30 AM (Brahma Muhurta)'
+      dailyFocusTime: u.dailyFocusTime || '05:30 AM (Brahma Muhurta)',
+      digestEnabled: u.digestEnabled !== false
     }
   } catch (err) {
     app.toast(extractError(err, 'Could not load profile details.'), 'error')
@@ -108,30 +181,73 @@ onMounted(async () => {
     </div>
 
     <div class="set-grid">
-      <form @submit.prevent="saveProfile" class="surface-card card-pad set-card">
-        <h3>Personal Identity</h3>
-        <div class="field">
-          <label for="set-name">Full Name</label>
-          <input id="set-name" v-model="profile.name" class="input" required minlength="2" />
-        </div>
-        <div class="field">
-          <label for="set-title">Calling / Title</label>
-          <input id="set-title" v-model="profile.title" class="input" placeholder="e.g., Engineer & Learner" />
-        </div>
-        <div class="field">
-          <label for="set-motto">Guiding Motto</label>
-          <textarea id="set-motto" v-model="profile.motto" class="textarea" rows="2"></textarea>
-        </div>
-        <div class="field">
-          <label for="set-focus">Preferred Daily Focus Hour</label>
-          <select id="set-focus" v-model="profile.dailyFocusTime" class="select">
-            <option v-for="opt in focusOptions" :key="opt" :value="opt">{{ opt }}</option>
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary" :disabled="saving">
-          {{ saving ? 'Saving...' : 'Save Profile' }}
-        </button>
-      </form>
+      <div class="set-col">
+        <form @submit.prevent="saveProfile" class="surface-card card-pad set-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+            <h3>Personal Identity</h3>
+            <span class="badge" :class="auth.user?.emailVerified ? 'badge-success' : 'badge-neutral'">
+              {{ auth.user?.emailVerified ? 'Email Verified' : 'Unverified' }}
+            </span>
+          </div>
+          <div class="field">
+            <label for="set-name">Full Name</label>
+            <input id="set-name" v-model="profile.name" class="input" required minlength="2" />
+          </div>
+          <div class="field">
+            <label for="set-title">Calling / Title</label>
+            <input id="set-title" v-model="profile.title" class="input" placeholder="e.g., Engineer & Learner" />
+          </div>
+          <div class="field">
+            <label for="set-motto">Guiding Motto</label>
+            <textarea id="set-motto" v-model="profile.motto" class="textarea" rows="2"></textarea>
+          </div>
+          <div class="field">
+            <label for="set-focus">Preferred Daily Focus Hour</label>
+            <select id="set-focus" v-model="profile.dailyFocusTime" class="select">
+              <option v-for="opt in focusOptions" :key="opt" :value="opt">{{ opt }}</option>
+            </select>
+          </div>
+          <label class="digest-check">
+            <input type="checkbox" v-model="profile.digestEnabled" />
+            <span>Receive daily Sadhana morning digest notifications &amp; emails</span>
+          </label>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <button type="submit" class="btn btn-primary" :disabled="saving">
+              {{ saving ? 'Saving...' : 'Save Profile' }}
+            </button>
+            <button
+              v-if="!auth.user?.emailVerified"
+              type="button"
+              class="btn btn-outline btn-sm"
+              :disabled="verifying"
+              @click="requestVerifyEmail"
+            >
+              {{ verifying ? 'Sending...' : 'Send Verification Email' }}
+            </button>
+          </div>
+        </form>
+
+        <form @submit.prevent="handleDeleteAccount" class="surface-card card-pad set-card danger-zone">
+          <h3 style="color: var(--danger)">Danger Zone — Delete Account</h3>
+          <p style="font-size: 0.84rem; color: var(--text-secondary)">
+            Permanently remove your profile, goals, habits, and journal entries. Enter your current password to confirm.
+          </p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <input
+              v-model="deletePw"
+              type="password"
+              class="input"
+              placeholder="Current password"
+              autocomplete="current-password"
+              style="flex: 1; min-width: 180px"
+              required
+            />
+            <button type="submit" class="btn btn-danger btn-sm" :disabled="deleting">
+              {{ deleting ? 'Deleting...' : 'Delete My Account' }}
+            </button>
+          </div>
+        </form>
+      </div>
 
       <div class="set-col">
         <div class="surface-card card-pad set-card">
@@ -169,6 +285,9 @@ onMounted(async () => {
           <button type="submit" class="btn btn-outline" :disabled="savingPw">
             {{ savingPw ? 'Updating...' : 'Update Password' }}
           </button>
+          <p style="font-size: 0.78rem; color: var(--text-muted)">
+            Updating your password automatically signs out other active devices.
+          </p>
         </form>
 
         <div class="surface-card card-pad set-card">
@@ -180,6 +299,10 @@ onMounted(async () => {
             <button type="button" class="btn btn-outline btn-sm" @click="exportFile('json')">
               <HeritageIcon name="download" :size="14" /> Export JSON
             </button>
+            <button type="button" class="btn btn-peacock btn-sm" :disabled="importing" @click="triggerImport">
+              <HeritageIcon name="plus" :size="14" /> {{ importing ? 'Importing...' : 'Import JSON / CSV' }}
+            </button>
+            <input ref="importInputRef" type="file" accept=".json,.csv,application/json,text/csv" style="display: none" @change="handleImportFile" />
           </div>
           <div v-if="app.health" class="health-grid">
             <div><span>Backend</span><strong>{{ app.health.stack?.backend }}</strong></div>
@@ -209,6 +332,17 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.digest-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.danger-zone {
+  border-color: rgba(155, 44, 44, 0.35);
 }
 .health-grid {
   display: grid;

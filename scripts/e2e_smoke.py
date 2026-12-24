@@ -1,0 +1,173 @@
+"""End-to-end Playwright smoke test verifying the built Vue 3 SPA against Flask.
+
+Runs against an isolated temp SQLite database on 127.0.0.1:5055 using system Chrome
+or Playwright's bundled Chromium.
+
+Usage:
+    python scripts/e2e_smoke.py
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+BACKEND = os.path.join(ROOT, "backend")
+PORT = 5055
+BASE = f"http://127.0.0.1:{PORT}"
+
+
+def wait_for_server(url: str, timeout: float = 20.0):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=2) as resp:
+                if resp.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.3)
+    raise RuntimeError(f"Server did not start at {url}")
+
+
+def main():
+    tmp_dir = tempfile.mkdtemp(prefix="sankalp_e2e_")
+    db_path = os.path.join(tmp_dir, "e2e.db")
+    env = os.environ.copy()
+    env.update(
+        {
+            "FLASK_ENV": "development",
+            "DATABASE_URL": f"sqlite:///{db_path}",
+            "AUTO_CREATE_TABLES": "true",
+            "AUTO_SEED": "true",
+            "ENABLE_DEMO_LOGIN": "true",
+            "USE_REDIS_CACHE": "false",
+            "CACHE_TYPE": "SimpleCache",
+            "PORT": str(PORT),
+        }
+    )
+
+    py = os.path.join(BACKEND, ".venv", "bin", "python")
+    if not os.path.exists(py):
+        py = sys.executable
+
+    proc = subprocess.Popen(
+        [py, "run.py"],
+        cwd=BACKEND,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    console_errors = []
+    page_errors = []
+
+    try:
+        wait_for_server(f"{BASE}/api/health")
+        chrome_path = shutil.which("google-chrome") or shutil.which("chromium")
+        with sync_playwright() as p:
+            launch_kwargs = {"headless": True}
+            if chrome_path:
+                launch_kwargs["executable_path"] = chrome_path
+            browser = p.chromium.launch(**launch_kwargs)
+            page = browser.new_page(viewport={"width": 1280, "height": 860})
+            page.on(
+                "console",
+                lambda msg: console_errors.append(msg.text)
+                if msg.type == "error"
+                else None,
+            )
+            page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+            # 1. Landing page & themed 404 route
+            page.goto(f"{BASE}/", wait_until="networkidle")
+            assert "Sankalp" in page.title()
+            page.goto(f"{BASE}/this-route-does-not-exist", wait_until="networkidle")
+            assert "Path Not Found" in page.content()
+            print("[OK] Landing & themed 404")
+
+            # 2. Forgot password view reachable
+            page.goto(f"{BASE}/forgot-password", wait_until="networkidle")
+            assert "Reset Password" in page.content()
+            print("[OK] Forgot password view")
+
+            # 3. Aspirant demo login -> Dashboard
+            page.goto(f"{BASE}/login", wait_until="networkidle")
+            page.get_by_role("button", name="Aspirant Demo").click()
+            page.wait_for_url("**/app/dashboard", timeout=15000)
+            page.wait_for_load_state("networkidle")
+            print("[OK] Aspirant demo login -> Dashboard")
+
+            # 4. Cmd+K Command Palette opens & jumps to Sadhana
+            page.keyboard.press("Control+k")
+            page.get_by_placeholder("Jump to a page or run an action...").wait_for(
+                timeout=5000
+            )
+            page.get_by_placeholder("Jump to a page or run an action...").fill("Sadhana")
+            page.keyboard.press("Enter")
+            page.wait_for_url("**/app/sadhana", timeout=10000)
+            page.wait_for_selector(".hm-card", timeout=10000)
+            assert "365-Day Sadhana Consistency" in page.content()
+            print("[OK] Cmd+K palette -> Sadhana 365-day heatmap")
+
+            # 5. Toggle first habit dot
+            first_dot = page.locator(".habit-dot").first
+            prev_pressed = first_dot.get_attribute("aria-pressed")
+            first_dot.click()
+            page.wait_for_timeout(400)
+            assert first_dot.get_attribute("aria-pressed") != prev_pressed
+            print("[OK] Habit toggle persisted")
+
+            # 6. Goals page: create goal, Kanban view, enable share link -> view public page
+            page.goto(f"{BASE}/app/goals", wait_until="networkidle")
+            page.get_by_role("button", name="New Sankalp").click()
+            page.locator("#goal-title").fill("E2E Heritage Goal")
+            page.get_by_role("button", name="Create Sankalp").click()
+            page.wait_for_timeout(600)
+            assert "E2E Heritage Goal" in page.content()
+            page.get_by_label("Kanban Board").click()
+            page.wait_for_selector(".kanban-col", timeout=5000)
+            page.locator(".kanban-card", has_text="E2E Heritage Goal").first.click()
+            page.get_by_role("button", name="Enable Share Link").click()
+            page.wait_for_timeout(500)
+            share_val = page.locator(".drawer-panel input[readonly]").input_value()
+            assert "/share/" in share_val
+            print("[OK] Goal create, Kanban board & share link enabled")
+
+            # 7. Visit read-only public share link in fresh context (no auth)
+            ctx2 = browser.new_context()
+            p2 = ctx2.new_page()
+            p2.goto(share_val, wait_until="networkidle")
+            assert "E2E Heritage Goal" in p2.content()
+            assert "aarav@sankalp.in" not in p2.content()
+            ctx2.close()
+            print("[OK] Public Sangha share page (no PII leaked)")
+
+            # 8. Logout & verify admin demo login -> Sabha Console
+            page.get_by_role("button", name="Done", exact=True).click()
+            page.get_by_role("button", name="Sign Out").click()
+            page.wait_for_url("**/login", timeout=10000)
+            page.get_by_role("button", name="Admin Sabha Demo").click()
+            page.wait_for_url("**/app/admin", timeout=15000)
+            assert "Sabha" in page.content()
+            print("[OK] Logout & Admin Sabha RBAC login")
+
+            browser.close()
+
+        assert not page_errors, f"Page errors: {page_errors}"
+        assert not console_errors, f"Console errors: {console_errors}"
+        print("\nALL E2E CHECKS PASSED WITH 0 CONSOLE / PAGE ERRORS!")
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

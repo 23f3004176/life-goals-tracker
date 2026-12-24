@@ -20,6 +20,8 @@ const showForm = ref(false)
 const editingGoal = ref(null)
 const selectedGoalId = ref(null)
 const showExports = ref(false)
+const draggingGoalId = ref(null)
+const dragOverCol = ref(null)
 
 const selectedGoal = computed(() =>
   goalsStore.goals.find((g) => g.id === selectedGoalId.value) || null
@@ -108,6 +110,54 @@ async function handleStatusChange(goal, status) {
   }
 }
 
+function onDragStart(goal, e) {
+  draggingGoalId.value = goal.id
+  if (e?.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', String(goal.id))
+  }
+}
+
+function onDragEnd() {
+  draggingGoalId.value = null
+  dragOverCol.value = null
+}
+
+function onDragOver(colKey, e) {
+  e.preventDefault()
+  dragOverCol.value = colKey
+}
+
+async function onDrop(colKey, e) {
+  e.preventDefault()
+  const rawId = Number(e?.dataTransfer?.getData('text/plain')) || draggingGoalId.value
+  dragOverCol.value = null
+  draggingGoalId.value = null
+  if (!rawId) return
+  const goal = goalsStore.goals.find((g) => g.id === rawId)
+  if (!goal) return
+  if (goal.status === colKey || (colKey === 'active' && goal.status === 'paused')) return
+  await handleStatusChange(goal, colKey)
+}
+
+async function handleEnableShare(goal) {
+  try {
+    await goalsStore.enableShare(goal.id)
+    app.toast('Sangha read-only share link enabled.', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not enable share link.'), 'error')
+  }
+}
+
+async function handleDisableShare(goal) {
+  try {
+    await goalsStore.disableShare(goal.id)
+    app.toast('Share link revoked.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not revoke share link.'), 'error')
+  }
+}
+
 async function handleToggleMs(goalId, ms) {
   try {
     await goalsStore.toggleMilestone(goalId, ms.id, { completed: !ms.completed })
@@ -185,10 +235,25 @@ watch(
   }
 )
 
+watch(
+  () => route.query.new,
+  (val) => {
+    if (val === '1') {
+      openCreate()
+      router.replace({ path: '/app/goals', query: {} })
+    }
+  }
+)
+
 onMounted(async () => {
   try {
     await goalsStore.fetchGoals()
     await goalsStore.fetchExportJobs()
+    if (route.query.new === '1') {
+      openCreate()
+      router.replace({ path: '/app/goals', query: {} })
+      return
+    }
     const targetId = Number(route.query.goal)
     if (targetId && goalsStore.goals.some((g) => g.id === targetId)) {
       selectedGoalId.value = targetId
@@ -427,14 +492,31 @@ onMounted(async () => {
       </table>
     </div>
 
-    <!-- Kanban Board View -->
+    <!-- Kanban Board View (Drag & Drop + Quick Buttons) -->
     <div v-else class="kanban-grid">
-      <div v-for="col in kanbanColumns" :key="col.key" class="kanban-col">
+      <div
+        v-for="col in kanbanColumns"
+        :key="col.key"
+        class="kanban-col"
+        :class="{ 'drag-over': dragOverCol === col.key }"
+        @dragover="onDragOver(col.key, $event)"
+        @dragleave="dragOverCol === col.key && (dragOverCol = null)"
+        @drop="onDrop(col.key, $event)"
+      >
         <div class="kanban-head">
           <strong>{{ col.label }}</strong>
           <span class="badge badge-neutral">{{ col.items.length }}</span>
         </div>
-        <div v-for="g in col.items" :key="g.id" class="kanban-card surface-card" @click="selectedGoalId = g.id">
+        <div
+          v-for="g in col.items"
+          :key="g.id"
+          class="kanban-card surface-card"
+          :class="{ dragging: draggingGoalId === g.id }"
+          draggable="true"
+          @dragstart="onDragStart(g, $event)"
+          @dragend="onDragEnd"
+          @click="selectedGoalId = g.id"
+        >
           <div style="display: flex; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap">
             <div style="display: flex; gap: 5px; flex-wrap: wrap">
               <span class="badge" :class="`badge-${g.pillar}`">{{ g.pillar }}</span>
@@ -467,6 +549,8 @@ onMounted(async () => {
       @add-milestone="handleAddMs"
       @delete-milestone="handleDeleteMs"
       @status-change="handleStatusChange"
+      @enable-share="handleEnableShare"
+      @disable-share="handleDisableShare"
     />
   </div>
 </template>
@@ -562,6 +646,11 @@ onMounted(async () => {
   flex-direction: column;
   gap: 12px;
   min-height: 260px;
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+.kanban-col.drag-over {
+  border-color: var(--gold);
+  background: var(--gold-soft);
 }
 .kanban-head {
   display: flex;
@@ -571,7 +660,13 @@ onMounted(async () => {
 }
 .kanban-card {
   padding: 14px;
-  cursor: pointer;
+  cursor: grab;
+  transition: opacity var(--t-fast), transform var(--t-fast);
+}
+.kanban-card.dragging {
+  opacity: 0.45;
+  transform: scale(0.98);
+  cursor: grabbing;
 }
 .kanban-move {
   display: flex;

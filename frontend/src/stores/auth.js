@@ -103,9 +103,25 @@ export const useAuthStore = defineStore('auth', {
     async changePassword(currentPassword, newPassword) {
       try {
         const res = await api.put('/auth/password', { currentPassword, newPassword })
+        if (res.data?.accessToken) {
+          this.accessToken = res.data.accessToken
+          localStorage.setItem('sankalp_access_token', res.data.accessToken)
+        }
+        if (res.data?.refreshToken) {
+          localStorage.setItem('sankalp_refresh_token', res.data.refreshToken)
+        }
         return res.data
       } catch (err) {
         throw new Error(extractError(err, 'Could not change password.'), { cause: err })
+      }
+    },
+    async deleteAccount(password) {
+      try {
+        const res = await api.delete('/auth/me', { data: { password } })
+        this.logout()
+        return res.data
+      } catch (err) {
+        throw new Error(extractError(err, 'Could not delete account.'), { cause: err })
       }
     },
     async signOut() {

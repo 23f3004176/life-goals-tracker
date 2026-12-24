@@ -85,7 +85,12 @@ async function handleDemo(role) {
           </div>
 
           <div class="field">
-            <label for="login-password">Password</label>
+            <div style="display: flex; justify-content: space-between; align-items: center">
+              <label for="login-password">Password</label>
+              <router-link to="/forgot-password" style="font-size: 0.78rem; color: var(--sindoor); font-weight: 600">
+                Forgot password?
+              </router-link>
+            </div>
             <div class="pw-wrap">
               <input
                 id="login-password"

@@ -4,6 +4,18 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] — 2026-12-24
+
+### Added
+- **Full Account Lifecycle** — `Forgot Password` / `Reset Password` (hashed single-use `ActionToken` with optional Resend email delivery), email verification request/confirm flow, session invalidation across devices on password change (`token_version`), and password-confirmed self-serve account deletion (`DELETE /api/auth/me`).
+- **Retention & Sharing** — 365-day Sadhana contribution heatmap (`GET /api/habits/heatmap` + `SadhanaHeatmap.vue`), configurable streak grace days (`0–2`), opt-in daily digest toggle (`digestEnabled`), shareable PNG achievement honor cards in Drishti Analytics, and read-only Sangha share links (`/share/:token`, `POST/DELETE /api/goals/:id/share`, zero PII exposed).
+- **Power-User UX & PWA** — Installable web manifest (`manifest.webmanifest`), PNG icons (`192`/`512`), offline-ready service worker (`sw.js`), themed `NotFoundView` (404), global `Cmd/Ctrl+K` `CommandPalette`, drag-and-drop Kanban board transitions, and bulk JSON/CSV goal import (`POST /api/goals/import`).
+- **Observability, Pagination & Testing** — `X-Request-ID` correlation headers, structured JSON access logs in production, optional Sentry SDK hook (`SENTRY_DSN`), backward-compatible `?page=&per_page=` pagination across goals/journal/users/admin goals/logs, automated `security-audit` CI job (`pip-audit` + `npm audit --omit=dev`), and Playwright E2E smoke test (`scripts/e2e_smoke.py`).
+
+### Changed
+- **Cold-Start & Render Free-Tier Resilience** — Raised Axios timeout to `60s` with a themed *"Waking up Sankalp server…"* banner and single GET retry; switched `render.yaml` Gunicorn to `--workers 1 --threads 4 --timeout 120` to unify `SimpleCache`/rate limits and cut memory usage.
+- **Persistent Exports & Cleanup** — Stored async CSV exports in Postgres (`export_jobs.csv_content`) so downloads survive container restarts; deduplicated daily digest/overdue notifications (`dedupe_key`); eliminated N+1 queries in `execute_sadhana_digest()`; scheduled daily `purge_expired_tokens` cleanup in both Celery Beat and GitHub Actions.
+
 ## [2.1.0] — 2026-12-24
 
 ### Added

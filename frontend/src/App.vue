@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -9,6 +9,7 @@ import ConfirmModal from '@/components/Common/ConfirmModal.vue'
 const router = useRouter()
 const app = useAppStore()
 const auth = useAuthStore()
+const wakingServer = ref(false)
 
 function onTokenRefreshed(e) {
   if (e?.detail) auth.accessToken = e.detail
@@ -22,6 +23,14 @@ function onAuthExpired() {
   }
 }
 
+function onSlowRequest() {
+  wakingServer.value = true
+}
+
+function onRequestSettled() {
+  wakingServer.value = false
+}
+
 onMounted(() => {
   app.applyTheme(app.theme)
   app.fetchQuotes()
@@ -29,16 +38,71 @@ onMounted(() => {
   app.fetchHealth()
   window.addEventListener('sankalp:token-refreshed', onTokenRefreshed)
   window.addEventListener('sankalp:auth-expired', onAuthExpired)
+  window.addEventListener('sankalp:slow-request', onSlowRequest)
+  window.addEventListener('sankalp:request-settled', onRequestSettled)
 })
 
 onUnmounted(() => {
   window.removeEventListener('sankalp:token-refreshed', onTokenRefreshed)
   window.removeEventListener('sankalp:auth-expired', onAuthExpired)
+  window.removeEventListener('sankalp:slow-request', onSlowRequest)
+  window.removeEventListener('sankalp:request-settled', onRequestSettled)
 })
 </script>
 
 <template>
+  <transition name="wakeup-fade">
+    <div v-if="wakingServer" class="wakeup-banner" role="status" aria-live="polite">
+      <span class="wakeup-spinner"></span>
+      <span>Waking up Sankalp server… first load after rest can take up to 50s.</span>
+    </div>
+  </transition>
   <router-view />
   <ToastStack />
   <ConfirmModal />
 </template>
+
+<style scoped>
+.wakeup-banner {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 99px;
+  background: var(--bg-hero-deep);
+  color: #fff6e5;
+  border: 1px solid rgba(217, 170, 78, 0.55);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.84rem;
+  font-weight: 600;
+  max-width: calc(100vw - 32px);
+}
+.wakeup-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(240, 202, 114, 0.35);
+  border-top-color: #f0ca72;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: wkspin 0.8s linear infinite;
+}
+@keyframes wkspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.wakeup-fade-enter-active,
+.wakeup-fade-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.wakeup-fade-enter-from,
+.wakeup-fade-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 10px);
+}
+</style>

@@ -6,6 +6,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useGoalsStore } from '@/stores/goals'
 import Charts from '@/components/Common/Charts.vue'
 import GoalCard from '@/components/Goals/GoalCard.vue'
+import SadhanaHeatmap from '@/components/Common/SadhanaHeatmap.vue'
+import CommandPalette from '@/components/Common/CommandPalette.vue'
 
 describe('Pinia stores', () => {
   beforeEach(() => {
@@ -94,5 +96,43 @@ describe('Core UI components', () => {
     await wrapper.find('.btn-mark').trigger('click')
     expect(wrapper.emitted('complete')).toHaveLength(1)
     expect(wrapper.emitted('open')).toHaveLength(1)
+  })
+
+  it('renders SadhanaHeatmap intensity levels and summary counts', () => {
+    const wrapper = mount(SadhanaHeatmap, {
+      props: {
+        days: [
+          { date: '2026-12-21', count: 0 },
+          { date: '2026-12-22', count: 2 },
+          { date: '2026-12-23', count: 4 }
+        ],
+        maxCount: 4,
+        totalCheckins: 6,
+        activeDays: 2
+      }
+    })
+    expect(wrapper.text()).toContain('6 check-ins across 2 active days')
+    expect(wrapper.find('.hm-grid .lv-0').exists()).toBe(true)
+    expect(wrapper.find('.hm-grid .lv-2').exists()).toBe(true)
+    expect(wrapper.find('.hm-grid .lv-4').exists()).toBe(true)
+  })
+
+  it('filters commands inside CommandPalette and emits close on Escape', async () => {
+    const { createRouter, createMemoryHistory } = await import('vue-router')
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }]
+    })
+    setActivePinia(createPinia())
+    const wrapper = mount(CommandPalette, {
+      props: { open: true },
+      global: { plugins: [router] }
+    })
+    const input = wrapper.find('.cmd-input')
+    await input.setValue('Sadhana')
+    expect(wrapper.findAll('.cmd-item')).toHaveLength(1)
+    expect(wrapper.text()).toContain('Daily Sadhana')
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })

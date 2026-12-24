@@ -5,6 +5,7 @@ export const useWorkspaceStore = defineStore('workspace', {
   state: () => ({
     days: [],
     habits: [],
+    heatmap: { days: [], maxCount: 0, totalCheckins: 0, activeDays: 0 },
     entries: [],
     loadingHabits: false,
     loadingJournal: false
@@ -19,6 +20,11 @@ export const useWorkspaceStore = defineStore('workspace', {
       } finally {
         this.loadingHabits = false
       }
+    },
+    async fetchHeatmap() {
+      const res = await api.get('/habits/heatmap')
+      this.heatmap = res.data || { days: [], maxCount: 0, totalCheckins: 0, activeDays: 0 }
+      return this.heatmap
     },
     async createHabit(payload) {
       const res = await api.post('/habits', payload)
@@ -39,6 +45,7 @@ export const useWorkspaceStore = defineStore('workspace', {
       const res = await api.post(`/habits/${id}/toggle`, { date: dateStr })
       const idx = this.habits.findIndex((h) => h.id === id)
       if (idx !== -1) this.habits[idx] = res.data.habit
+      this.fetchHeatmap().catch(() => {})
       return res.data.habit
     },
     async fetchJournal(params = {}) {

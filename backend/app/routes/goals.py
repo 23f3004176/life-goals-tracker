@@ -17,7 +17,7 @@ from ..models import (
 )
 from ..auth_utils import active_user_required, current_user, log_activity
 from ..tasks import generate_goals_csv_export, execute_goals_csv_export
-from ..validators import parse_int, parse_iso_date, sanitize_csv_cell
+from ..validators import parse_int, parse_iso_date, sanitize_csv_cell, paginate_list
 
 goals_bp = Blueprint("goals", __name__, url_prefix="/api/goals")
 
@@ -83,7 +83,11 @@ def list_goals():
     else:
         goals.sort(key=lambda g: g.updated_at or g.created_at, reverse=True)
 
-    return jsonify({"goals": [g.to_dict() for g in goals]})
+    try:
+        page_items, meta = paginate_list(goals, request.args, default_per_page=24)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"goals": [g.to_dict() for g in page_items], "pagination": meta})
 
 
 @goals_bp.post("")
@@ -474,11 +478,170 @@ def download_export_job(job_id: int):
     job = db.session.get(ExportJob, job_id)
     if not job or job.user_id != user.id:
         return jsonify({"error": "Export job not found."}), 404
-    if not job.file_path or not os.path.exists(job.file_path):
-        return jsonify({"error": "Export file is not ready."}), 404
-    return send_file(
-        job.file_path,
-        as_attachment=True,
-        download_name=f"sankalp_goals_export_{job.id}.csv",
-        mimetype="text/csv",
-    )
+    if job.csv_content:
+        return Response(
+            job.csv_content,
+            mimetype="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=sankalp_goals_export_{job.id}.csv"},
+        )
+    if job.file_path and os.path.exists(job.file_path):
+        return send_file(
+            job.file_path,
+            as_attachment=True,
+            download_name=f"sankalp_goals_export_{job.id}.csv",
+            mimetype="text/csv",
+        )
+    return jsonify({"error": "Export file is not ready."}), 404
+
+
+@goals_bp.post("/import")
+@active_user_required
+def import_goals():
+    """Bulk-import goals from exported JSON or CSV (capped at 200 goals per request)."""
+    user = current_user()
+    rows: list[dict] = []
+
+    if request.files.get("file"):
+        upload = request.files["file"]
+        raw_text = upload.read().decode("utf-8-sig", errors="replace")
+        filename = (upload.filename or "").lower()
+    else:
+        raw_text = ""
+        filename = ""
+
+    if raw_text and (filename.endswith(".csv") or (not raw_text.lstrip().startswith(("{", "[")))):
+        reader = csv.DictReader(io.StringIO(raw_text))
+        for r in reader:
+            rows.append(
+                {
+                    "title": r.get("Title") or r.get("title") or "",
+                    "description": r.get("Description") or r.get("description") or "",
+                    "intention": r.get("Intention") or r.get("intention") or "",
+                    "pillar": r.get("Pillar (Purushartha)") or r.get("Pillar") or r.get("pillar") or "dharma",
+                    "category": r.get("Category") or r.get("category") or "personal",
+                    "priority": r.get("Priority") or r.get("priority") or "medium",
+                    "status": r.get("Status") or r.get("status") or "active",
+                    "progress": r.get("Progress %") or r.get("Progress") or r.get("progress") or 0,
+                    "targetDate": r.get("Target Date") or r.get("targetDate") or "",
+                    "tags": r.get("Tags") or r.get("tags") or "",
+                }
+            )
+    else:
+        if raw_text:
+            try:
+                parsed = json.loads(raw_text)
+            except ValueError:
+                return jsonify({"error": "Uploaded file is not valid JSON or CSV."}), 400
+        else:
+            parsed = request.get_json(silent=True) or {}
+        if isinstance(parsed, list):
+            rows = parsed
+        elif isinstance(parsed, dict) and isinstance(parsed.get("goals"), list):
+            rows = parsed["goals"]
+        else:
+            return jsonify({"error": "Provide a JSON object with a 'goals' array or a CSV file."}), 400
+
+    if not rows:
+        return jsonify({"error": "No goals found to import."}), 400
+    if len(rows) > 200:
+        return jsonify({"error": "Import is limited to 200 goals per request."}), 400
+
+    created = 0
+    for raw in rows:
+        if not isinstance(raw, dict):
+            continue
+        title = str(raw.get("title") or "").strip()
+        if not title:
+            continue
+        # Strip leading apostrophe added by sanitize_csv_cell only if matching formula chars? Keep safe literal text.
+        pillar = str(raw.get("pillar") or "dharma").strip().lower()
+        if pillar not in PURUSHARTHAS:
+            pillar = "dharma"
+        category = str(raw.get("category") or "personal").strip().lower()
+        if category not in GOAL_CATEGORIES:
+            category = "personal"
+        priority = str(raw.get("priority") or "medium").strip().lower()
+        if priority not in GOAL_PRIORITIES:
+            priority = "medium"
+        status = str(raw.get("status") or "active").strip().lower()
+        if status not in GOAL_STATUSES:
+            status = "active"
+        try:
+            progress = parse_int(raw.get("progress"), 0, min_val=0, max_val=100)
+        except ValueError:
+            progress = 0
+        try:
+            target_date = parse_iso_date(raw.get("targetDate"))
+        except ValueError:
+            target_date = None
+
+        g = Goal(
+            user_id=user.id,
+            title=title[:200],
+            description=str(raw.get("description") or "").strip(),
+            intention=str(raw.get("intention") or "").strip(),
+            pillar=pillar,
+            category=category,
+            priority=priority,
+            status=status,
+            progress=100 if status == "completed" else progress,
+            target_date=target_date,
+            tags=_clean_tags(raw.get("tags", "")),
+            notes=str(raw.get("notes") or "").strip(),
+        )
+        db.session.add(g)
+        db.session.flush()
+        raw_ms = raw.get("milestones")
+        if isinstance(raw_ms, list):
+            for idx, m in enumerate(raw_ms):
+                m_title = (m.get("title") if isinstance(m, dict) else str(m)).strip()
+                if m_title:
+                    m_done = bool(m.get("completed", False)) if isinstance(m, dict) else False
+                    db.session.add(
+                        Milestone(
+                            goal_id=g.id,
+                            title=m_title[:220],
+                            completed=m_done,
+                            position=idx,
+                            completed_at=utcnow() if m_done else None,
+                        )
+                    )
+            db.session.flush()
+            db.session.refresh(g)
+            if g.milestones:
+                g.recalc_progress_from_milestones()
+        created += 1
+
+    db.session.commit()
+    _invalidate_user_cache(user.id)
+    log_activity("GOALS_IMPORTED", f"Imported {created} Sankalps.", user, "success")
+    return jsonify({"importedCount": created, "message": f"Imported {created} Sankalp goals."}), 201
+
+
+@goals_bp.post("/<int:goal_id>/share")
+@active_user_required
+def enable_share_link(goal_id: int):
+    import secrets
+
+    user = current_user()
+    goal = db.session.get(Goal, goal_id)
+    if not goal or goal.user_id != user.id:
+        return jsonify({"error": "Goal not found."}), 404
+    if not goal.share_token:
+        goal.share_token = secrets.token_urlsafe(24)
+        db.session.commit()
+        log_activity("GOAL_SHARED", f"Enabled Sangha share link for '{goal.title}'", user, "info")
+    return jsonify({"shareToken": goal.share_token, "sharePath": f"/share/{goal.share_token}", "goal": goal.to_dict()})
+
+
+@goals_bp.delete("/<int:goal_id>/share")
+@active_user_required
+def disable_share_link(goal_id: int):
+    user = current_user()
+    goal = db.session.get(Goal, goal_id)
+    if not goal or goal.user_id != user.id:
+        return jsonify({"error": "Goal not found."}), 404
+    goal.share_token = None
+    db.session.commit()
+    log_activity("GOAL_UNSHARED", f"Revoked Sangha share link for '{goal.title}'", user, "info")
+    return jsonify({"shareToken": None, "goal": goal.to_dict()})

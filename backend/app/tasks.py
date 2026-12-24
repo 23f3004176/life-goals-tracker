@@ -1,11 +1,14 @@
 import csv
+import io
 import os
-from datetime import date
+from datetime import date, timedelta
 from celery import shared_task
 from flask import current_app
+from sqlalchemy import func
 from .extensions import db, cache
-from .models import ExportJob, Goal, User, Habit, Notification, utcnow
+from .models import ExportJob, Goal, User, Habit, Notification, RevokedToken, ActionToken, utcnow
 from .auth_utils import log_activity
+from .email_service import send_email
 from .validators import sanitize_csv_cell
 
 
@@ -17,51 +20,59 @@ def execute_goals_csv_export(job_id: int) -> dict:
 
     try:
         goals = Goal.query.filter_by(user_id=job.user_id).order_by(Goal.created_at.desc()).all()
-        exports_dir = current_app.config["EXPORTS_DIR"]
-        os.makedirs(exports_dir, exist_ok=True)
-        filename = f"sankalp_goals_u{job.user_id}_job{job.id}.csv"
-        filepath = os.path.join(exports_dir, filename)
-
-        with open(filepath, "w", newline="", encoding="utf-8") as csvfile:
-            writer = csv.writer(csvfile)
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "ID",
+                "Title",
+                "Pillar (Purushartha)",
+                "Category",
+                "Priority",
+                "Status",
+                "Progress %",
+                "Target Date",
+                "Milestones Done",
+                "Milestones Total",
+                "Tags",
+                "Intention",
+                "Description",
+            ]
+        )
+        for g in goals:
+            done = sum(1 for m in g.milestones if m.completed)
             writer.writerow(
                 [
-                    "ID",
-                    "Title",
-                    "Pillar (Purushartha)",
-                    "Category",
-                    "Priority",
-                    "Status",
-                    "Progress %",
-                    "Target Date",
-                    "Milestones Done",
-                    "Milestones Total",
-                    "Tags",
-                    "Intention",
-                    "Description",
+                    g.id,
+                    sanitize_csv_cell(g.title),
+                    g.pillar,
+                    g.category,
+                    g.priority,
+                    g.status,
+                    g.progress,
+                    g.target_date or "",
+                    done,
+                    len(g.milestones),
+                    sanitize_csv_cell(g.tags),
+                    sanitize_csv_cell(g.intention),
+                    sanitize_csv_cell(g.description),
                 ]
             )
-            for g in goals:
-                done = sum(1 for m in g.milestones if m.completed)
-                writer.writerow(
-                    [
-                        g.id,
-                        sanitize_csv_cell(g.title),
-                        g.pillar,
-                        g.category,
-                        g.priority,
-                        g.status,
-                        g.progress,
-                        g.target_date or "",
-                        done,
-                        len(g.milestones),
-                        sanitize_csv_cell(g.tags),
-                        sanitize_csv_cell(g.intention),
-                        sanitize_csv_cell(g.description),
-                    ]
-                )
 
-        job.file_path = filepath
+        csv_text = buf.getvalue()
+        job.csv_content = csv_text
+        # Optional local disk mirror for single-volume Docker deployments
+        try:
+            exports_dir = current_app.config["EXPORTS_DIR"]
+            os.makedirs(exports_dir, exist_ok=True)
+            filename = f"sankalp_goals_u{job.user_id}_job{job.id}.csv"
+            filepath = os.path.join(exports_dir, filename)
+            with open(filepath, "w", newline="", encoding="utf-8") as csvfile:
+                csvfile.write(csv_text)
+            job.file_path = filepath
+        except OSError:
+            job.file_path = None
+
         job.rows_count = len(goals)
         job.status = "completed"
         job.completed_at = utcnow()
@@ -95,6 +106,7 @@ def generate_goals_csv_export(job_id: int):
 
 def execute_overdue_sweep() -> dict:
     today = date.today().isoformat()
+    dedupe_key = f"overdue:{today}"
     overdue_goals = (
         Goal.query.filter(
             Goal.status != "completed",
@@ -103,15 +115,22 @@ def execute_overdue_sweep() -> dict:
             Goal.target_date < today,
         ).all()
     )
+    existing_keys = {
+        uid
+        for (uid,) in db.session.query(Notification.user_id)
+        .filter(Notification.dedupe_key == dedupe_key)
+        .all()
+    }
     notified_users = set()
     for g in overdue_goals:
-        if g.user_id not in notified_users:
+        if g.user_id not in notified_users and g.user_id not in existing_keys:
             db.session.add(
                 Notification(
                     user_id=g.user_id,
                     title="Gentle Sankalp Reminder",
                     message=f"'{g.title}' has passed its target date ({g.target_date}). Renew your pledge or adjust the timeline.",
                     kind="warning",
+                    dedupe_key=dedupe_key,
                 )
             )
             notified_users.add(g.user_id)
@@ -130,26 +149,69 @@ def sweep_overdue_goals():
 
 
 def execute_sadhana_digest() -> dict:
-    users = User.query.filter_by(status="active", role="user").all()
+    today = date.today().isoformat()
+    dedupe_key = f"digest:{today}"
+
+    users = User.query.filter_by(status="active", role="user", digest_enabled=True).all()
+    if not users:
+        return {"digestsSent": 0, "emailsSent": 0}
+
+    # Batch counts with grouped queries to avoid N+1 per user
+    habit_counts = dict(
+        db.session.query(Habit.user_id, func.count(Habit.id)).group_by(Habit.user_id).all()
+    )
+    goal_counts = dict(
+        db.session.query(Goal.user_id, func.count(Goal.id))
+        .filter(Goal.status.in_(["active", "in_progress"]))
+        .group_by(Goal.user_id)
+        .all()
+    )
+    already_sent = {
+        uid
+        for (uid,) in db.session.query(Notification.user_id)
+        .filter(Notification.dedupe_key == dedupe_key)
+        .all()
+    }
+
     count = 0
+    emails_sent = 0
+    app_url = current_app.config.get("APP_BASE_URL", "")
     for u in users:
-        habits_count = Habit.query.filter_by(user_id=u.id).count()
-        active_goals = Goal.query.filter(
-            Goal.user_id == u.id, Goal.status.in_(["active", "in_progress"])
-        ).count()
+        if u.id in already_sent:
+            continue
+        habits_count = habit_counts.get(u.id, 0)
+        active_goals = goal_counts.get(u.id, 0)
         if habits_count > 0 or active_goals > 0:
+            msg = (
+                f"You have {active_goals} active Sankalps and {habits_count} daily Sadhana rituals "
+                f"waiting for your {u.daily_focus_time} window."
+            )
             db.session.add(
                 Notification(
                     user_id=u.id,
                     title="Suprabhat — Daily Sadhana Digest",
-                    message=f"You have {active_goals} active Sankalps and {habits_count} daily Sadhana rituals waiting today.",
+                    message=msg,
                     kind="wisdom",
+                    dedupe_key=dedupe_key,
                 )
             )
             count += 1
+            res = send_email(
+                u.email,
+                "Suprabhat — Your Daily Sadhana Digest",
+                f"<p>Namaste {u.name},</p><p>{msg}</p><p><a href='{app_url}/app/sadhana'>Open Daily Sadhana</a></p>",
+                f"Namaste {u.name},\n\n{msg}\n\n{app_url}/app/sadhana",
+            )
+            if res.get("sent"):
+                emails_sent += 1
+
     db.session.commit()
-    log_activity("SADHANA_DIGEST", f"Dispatched morning digest to {count} aspirants.", level="success")
-    return {"digestsSent": count}
+    log_activity(
+        "SADHANA_DIGEST",
+        f"Dispatched morning digest to {count} aspirants ({emails_sent} emails).",
+        level="success",
+    )
+    return {"digestsSent": count, "emailsSent": emails_sent}
 
 
 @shared_task(name="app.tasks.send_daily_sadhana_digest")
@@ -172,3 +234,33 @@ def execute_platform_analytics_refresh() -> dict:
 @shared_task(name="app.tasks.refresh_platform_analytics")
 def refresh_platform_analytics():
     return execute_platform_analytics_refresh()
+
+
+def execute_purge_expired_tokens() -> dict:
+    """Prune expired JWT blocklist rows, stale action tokens, and old CSV blobs."""
+    now = utcnow()
+    stale_export_cutoff = now - timedelta(days=30)
+
+    revoked_deleted = RevokedToken.query.filter(
+        RevokedToken.expires_at.isnot(None), RevokedToken.expires_at < now
+    ).delete(synchronize_session=False)
+    action_deleted = ActionToken.query.filter(
+        (ActionToken.expires_at < now) | (ActionToken.used_at.isnot(None))
+    ).delete(synchronize_session=False)
+    exports_cleared = ExportJob.query.filter(
+        ExportJob.created_at < stale_export_cutoff,
+        ExportJob.csv_content.isnot(None),
+    ).update({"csv_content": None}, synchronize_session=False)
+    db.session.commit()
+    summary = {
+        "revokedTokensPurged": revoked_deleted,
+        "actionTokensPurged": action_deleted,
+        "exportBlobsCleared": exports_cleared,
+    }
+    log_activity("TOKEN_CLEANUP", f"Maintenance cleanup completed: {summary}", level="info")
+    return summary
+
+
+@shared_task(name="app.tasks.purge_expired_tokens")
+def purge_expired_tokens():
+    return execute_purge_expired_tokens()

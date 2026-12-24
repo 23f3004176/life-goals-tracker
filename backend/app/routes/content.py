@@ -82,3 +82,14 @@ def mark_all_read():
     Notification.query.filter_by(user_id=user.id, read=False).update({"read": True})
     db.session.commit()
     return jsonify({"message": "All notifications marked as read."})
+
+
+@content_bp.get("/public/goals/<string:share_token>")
+def get_public_shared_goal(share_token: str):
+    token = (share_token or "").strip()
+    if not token or len(token) < 16:
+        return jsonify({"error": "Shared Sankalp not found."}), 404
+    goal = Goal.query.filter_by(share_token=token).first()
+    if not goal:
+        return jsonify({"error": "Shared Sankalp not found or link was revoked."}), 404
+    return jsonify({"goal": goal.to_public_dict()})

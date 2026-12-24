@@ -20,6 +20,22 @@ def create_app(config_name: str | None = None) -> Flask:
     )
     app.config.from_object(cfg_cls)
 
+    # Optional error monitoring (Sentry free tier) when SENTRY_DSN is configured
+    sentry_dsn = app.config.get("SENTRY_DSN")
+    if sentry_dsn:
+        try:
+            import sentry_sdk
+            from sentry_sdk.integrations.flask import FlaskIntegration
+
+            sentry_sdk.init(
+                dsn=sentry_dsn,
+                integrations=[FlaskIntegration()],
+                environment=env_name,
+                traces_sample_rate=0.1,
+            )
+        except ImportError:
+            pass
+
     if env_name == "production":
         secret_key = app.config.get("SECRET_KEY", "")
         jwt_secret = app.config.get("JWT_SECRET_KEY", "")
@@ -34,6 +50,47 @@ def create_app(config_name: str | None = None) -> Flask:
                 "Refusing to start in production with default or weak JWT_SECRET_KEY. "
                 "Set a strong random JWT_SECRET_KEY environment variable."
             )
+
+    # Request correlation IDs & structured JSON access logging in production
+    import json as _json
+    import logging
+    import time
+    import uuid
+    from flask import g, request
+
+    access_logger = logging.getLogger("sankalp.access")
+    if not access_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        access_logger.addHandler(handler)
+        access_logger.setLevel(logging.INFO)
+        access_logger.propagate = False
+
+    @app.before_request
+    def _attach_request_context():
+        g.req_start = time.perf_counter()
+        g.request_id = (request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12])[:64]
+
+    @app.after_request
+    def _log_and_tag_response(response):
+        req_id = getattr(g, "request_id", None)
+        if req_id:
+            response.headers["X-Request-ID"] = req_id
+        if env_name == "production" and request.path.startswith("/api/"):
+            elapsed_ms = round((time.perf_counter() - getattr(g, "req_start", time.perf_counter())) * 1000, 1)
+            access_logger.info(
+                _json.dumps(
+                    {
+                        "event": "http_request",
+                        "requestId": req_id,
+                        "method": request.method,
+                        "path": request.path,
+                        "status": response.status_code,
+                        "durationMs": elapsed_ms,
+                    }
+                )
+            )
+        return response
 
     # Automatically upgrade Flask-Caching (and limiter) to Redis when Redis is reachable
     if app.config.get("CACHE_TYPE") == "RedisCache" or os.getenv("USE_REDIS_CACHE") == "true":
@@ -54,6 +111,7 @@ def create_app(config_name: str | None = None) -> Flask:
         app,
         resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
         supports_credentials=True,
+        expose_headers=["X-Request-ID"],
     )
     limiter.init_app(app)
 

@@ -257,6 +257,7 @@ def _seed_database_inner():
         email="admin@sankalp.in",
         role="admin",
         status="active",
+        email_verified=True,
         title="Sabha Administrator",
         motto="Stewardship with clarity, fairness, and grace.",
         daily_focus_time="05:00 AM (Brahma Muhurta)",
@@ -268,6 +269,7 @@ def _seed_database_inner():
         email="aarav@sankalp.in",
         role="user",
         status="active",
+        email_verified=True,
         title="Lifelong Learner & Engineer",
         motto="Small disciplined steps every dawn outlast bursts of intensity.",
         daily_focus_time="05:45 AM (Sunrise)",
@@ -279,6 +281,7 @@ def _seed_database_inner():
         email="ananya@sankalp.in",
         role="user",
         status="active",
+        email_verified=True,
         title="Civil Services Aspirant",
         motto="Satyam eva jayate — consistency is my quiet strength.",
     )
@@ -289,6 +292,7 @@ def _seed_database_inner():
         email="rohan@sankalp.in",
         role="user",
         status="active",
+        email_verified=True,
         title="Classical Flautist & Architect",
         motto="Craft is meditation made visible.",
     )
@@ -299,6 +303,7 @@ def _seed_database_inner():
         email="meera@sankalp.in",
         role="user",
         status="active",
+        email_verified=True,
         title="Physician & Marathoner",
         motto="Compassion in work, endurance in spirit.",
     )

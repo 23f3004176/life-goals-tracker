@@ -54,6 +54,55 @@ async function refresh() {
   }
 }
 
+function downloadAchievementCard(badge) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 960
+  canvas.height = 500
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const grad = ctx.createLinearGradient(0, 0, 960, 500)
+  grad.addColorStop(0, '#143B40')
+  grad.addColorStop(1, '#0F262A')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 960, 500)
+
+  ctx.strokeStyle = '#D9AA4E'
+  ctx.lineWidth = 6
+  ctx.strokeRect(24, 24, 912, 452)
+
+  ctx.fillStyle = '#F0CA72'
+  ctx.font = 'bold 24px Georgia, serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('SANKALP · ACHIEVEMENT HONOR', 480, 110)
+
+  ctx.fillStyle = '#FFF6E5'
+  ctx.font = 'bold 54px Georgia, serif'
+  ctx.fillText(badge.title, 480, 225)
+
+  ctx.fillStyle = '#E6D7BE'
+  ctx.font = '24px sans-serif'
+  ctx.fillText(badge.desc, 480, 290)
+
+  ctx.fillStyle = '#D9AA4E'
+  ctx.font = 'italic 22px Georgia, serif'
+  ctx.fillText(
+    `${summary.value.completedGoals || 0} Goals Completed · ${summary.value.bestStreak || 0}d Best Streak · ${summary.value.avgProgress || 0}% Avg Progress`,
+    480,
+    380
+  )
+
+  ctx.fillStyle = '#CBBDA6'
+  ctx.font = '18px sans-serif'
+  ctx.fillText('sankalp · Purushartha Life Goals Tracker', 480, 435)
+
+  const link = document.createElement('a')
+  link.download = `sankalp-badge-${badge.id}.png`
+  link.href = canvas.toDataURL('image/png')
+  link.click()
+  app.toast(`Downloaded "${badge.title}" share card!`, 'success')
+}
+
 onMounted(refresh)
 </script>
 
@@ -142,12 +191,23 @@ onMounted(refresh)
             <div class="honor-ico">
               <HeritageIcon :name="b.unlocked ? 'award' : 'shield'" :size="22" />
             </div>
-            <div>
+            <div style="flex: 1">
               <strong>{{ b.title }}</strong>
               <p>{{ b.desc }}</p>
-              <span class="badge" :class="b.unlocked ? 'badge-success' : 'badge-neutral'" style="margin-top: 6px">
-                {{ b.unlocked ? 'Earned' : 'In Progress' }}
-              </span>
+              <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap">
+                <span class="badge" :class="b.unlocked ? 'badge-success' : 'badge-neutral'">
+                  {{ b.unlocked ? 'Earned' : 'In Progress' }}
+                </span>
+                <button
+                  v-if="b.unlocked"
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  style="padding: 3px 8px; font-size: 0.72rem"
+                  @click="downloadAchievementCard(b)"
+                >
+                  <HeritageIcon name="download" :size="12" /> Share Card
+                </button>
+              </div>
             </div>
           </div>
         </div>

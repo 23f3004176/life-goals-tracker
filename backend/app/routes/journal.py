@@ -3,7 +3,7 @@ from flask import Blueprint, request, jsonify
 from ..extensions import db, cache
 from ..models import JournalEntry, Goal
 from ..auth_utils import active_user_required, current_user, log_activity
-from ..validators import parse_int, parse_iso_date
+from ..validators import parse_int, parse_iso_date, paginate_list
 
 journal_bp = Blueprint("journal", __name__, url_prefix="/api/journal")
 VALID_MOODS = ("calm", "determined", "grateful", "reflective", "challenged")
@@ -38,7 +38,11 @@ def list_entries():
             or search in e.wins.lower()
             or search in e.lessons.lower()
         ]
-    return jsonify({"entries": [e.to_dict() for e in entries]})
+    try:
+        page_items, meta = paginate_list(entries, request.args, default_per_page=20)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"entries": [e.to_dict() for e in page_items], "pagination": meta})
 
 
 @journal_bp.post("")

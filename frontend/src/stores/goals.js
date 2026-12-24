@@ -4,6 +4,7 @@ import api from '@/services/api'
 export const useGoalsStore = defineStore('goals', {
   state: () => ({
     goals: [],
+    pagination: { page: 1, perPage: 24, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
     loading: false,
     analytics: null,
     exportJobs: [],
@@ -18,16 +19,17 @@ export const useGoalsStore = defineStore('goals', {
     }
   }),
   actions: {
-    async fetchGoals() {
+    async fetchGoals(extraParams = {}) {
       this.loading = true
       try {
-        const params = {}
+        const params = { ...extraParams }
         Object.entries(this.filters).forEach(([k, v]) => {
           if (v === true) params[k] = 'true'
           else if (v) params[k] = v
         })
         const res = await api.get('/goals', { params })
         this.goals = res.data.goals || []
+        if (res.data.pagination) this.pagination = res.data.pagination
         return this.goals
       } finally {
         this.loading = false
@@ -58,6 +60,28 @@ export const useGoalsStore = defineStore('goals', {
       this.analytics = null
       await this.fetchGoals()
       return res.data.goal
+    },
+    async enableShare(id) {
+      const res = await api.post(`/goals/${id}/share`)
+      const idx = this.goals.findIndex((g) => g.id === id)
+      if (idx !== -1) this.goals[idx] = res.data.goal
+      return res.data
+    },
+    async disableShare(id) {
+      const res = await api.delete(`/goals/${id}/share`)
+      const idx = this.goals.findIndex((g) => g.id === id)
+      if (idx !== -1) this.goals[idx] = res.data.goal
+      return res.data
+    },
+    async importGoalsFile(file) {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await api.post('/goals/import', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+      this.analytics = null
+      await this.fetchGoals()
+      return res.data
     },
     async addMilestone(goalId, title) {
       const res = await api.post(`/goals/${goalId}/milestones`, { title })

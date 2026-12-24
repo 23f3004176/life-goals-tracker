@@ -21,6 +21,24 @@ const routes = [
     meta: { guestOnly: true, title: 'Begin Your Sankalp — Register' }
   },
   {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: () => import('@/views/ForgotPasswordView.vue'),
+    meta: { guestOnly: true, title: 'Reset Password — Sankalp' }
+  },
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: () => import('@/views/ResetPasswordView.vue'),
+    meta: { title: 'Set New Password — Sankalp' }
+  },
+  {
+    path: '/share/:token',
+    name: 'shared-goal',
+    component: () => import('@/views/SharedGoalView.vue'),
+    meta: { title: 'Shared Sankalp — Sangha View' }
+  },
+  {
     path: '/app',
     component: () => import('@/components/Layout/AppShell.vue'),
     meta: { requiresAuth: true },
@@ -76,7 +94,12 @@ const routes = [
       }
     ]
   },
-  { path: '/:pathMatch(.*)*', redirect: '/' }
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { title: 'Page Not Found — Sankalp' }
+  }
 ]
 
 const router = createRouter({

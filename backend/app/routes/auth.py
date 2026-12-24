@@ -1,4 +1,6 @@
-from datetime import datetime, timezone
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import (
     create_access_token,
@@ -9,11 +11,30 @@ from flask_jwt_extended import (
     decode_token,
 )
 from ..extensions import db, cache, limiter
-from ..models import User, Notification, RevokedToken, utcnow
+from ..models import User, Notification, RevokedToken, ActionToken, ActivityLog, utcnow
 from ..auth_utils import active_user_required, current_user, log_activity
+from ..email_service import send_email
 from ..validators import is_valid_email
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
+
+
+def _hash_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _create_action_token(user_id: int, purpose: str, ttl_minutes: int = 30) -> str:
+    raw = secrets.token_urlsafe(32)
+    db.session.add(
+        ActionToken(
+            user_id=user_id,
+            token_hash=_hash_token(raw),
+            purpose=purpose,
+            expires_at=utcnow() + timedelta(minutes=ttl_minutes),
+        )
+    )
+    db.session.commit()
+    return raw
 
 
 def _revoke_jti(jti: str, token_type: str, exp_ts: int | float | None = None):
@@ -27,10 +48,12 @@ def _revoke_jti(jti: str, token_type: str, exp_ts: int | float | None = None):
 
 
 def _issue_tokens(user: User):
+    tv = int(user.token_version or 1)
     access = create_access_token(
-        identity=str(user.id), additional_claims={"role": user.role, "email": user.email}
+        identity=str(user.id),
+        additional_claims={"role": user.role, "email": user.email, "tv": tv},
     )
-    refresh = create_refresh_token(identity=str(user.id))
+    refresh = create_refresh_token(identity=str(user.id), additional_claims={"tv": tv})
     return access, refresh
 
 
@@ -66,6 +89,17 @@ def register():
         )
     )
     db.session.commit()
+
+    # Best-effort email verification message when Resend is configured
+    verify_token = _create_action_token(user.id, "email_verify", ttl_minutes=60 * 24)
+    app_url = current_app.config.get("APP_BASE_URL", "")
+    verify_link = f"{app_url}/app/settings?verify={verify_token}"
+    send_email(
+        user.email,
+        "Verify your Sankalp email address",
+        f"<p>Namaste {user.name},</p><p>Confirm your email address by visiting <a href='{verify_link}'>this link</a>.</p>",
+        f"Namaste {user.name},\n\nConfirm your email: {verify_link}",
+    )
 
     log_activity("USER_REGISTERED", f"New aspirant registered: {user.email}", user, "success")
     access, refresh = _issue_tokens(user)
@@ -138,6 +172,7 @@ def logout():
 @jwt_required(refresh=True)
 def refresh():
     ident = get_jwt_identity()
+    claims = get_jwt() or {}
     try:
         user_id = int(ident)
     except (TypeError, ValueError):
@@ -145,8 +180,123 @@ def refresh():
     user = db.session.get(User, user_id)
     if not user or user.status != "active":
         return jsonify({"error": "Invalid session."}), 401
+    if int(claims.get("tv", 1)) != int(user.token_version or 1):
+        return jsonify({"error": "Session invalidated. Please sign in again."}), 401
     access, _ = _issue_tokens(user)
     return jsonify({"accessToken": access})
+
+
+@auth_bp.post("/forgot-password")
+@limiter.limit("10 per minute")
+def forgot_password():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    if not is_valid_email(email):
+        return jsonify({"error": "Please enter a valid email address."}), 400
+
+    user = User.query.filter_by(email=email).first()
+    email_sent = False
+    if user and user.status == "active":
+        raw_token = _create_action_token(user.id, "password_reset", ttl_minutes=30)
+        app_url = current_app.config.get("APP_BASE_URL", "")
+        reset_link = f"{app_url}/reset-password?token={raw_token}"
+        res = send_email(
+            user.email,
+            "Reset your Sankalp password",
+            f"<p>Namaste {user.name},</p><p>Use this link (valid for 30 minutes) to reset your password:</p><p><a href='{reset_link}'>{reset_link}</a></p>",
+            f"Namaste {user.name},\n\nReset your password (valid 30 min): {reset_link}",
+        )
+        email_sent = bool(res.get("sent"))
+        log_activity("PASSWORD_RESET_REQUESTED", f"Reset requested (email_sent={email_sent}).", user, "warning")
+
+    # Generic message avoids leaking whether the email exists
+    payload = {
+        "message": "If an active account matches that email, a password reset link has been sent.",
+        "emailConfigured": bool(current_app.config.get("RESEND_API_KEY") and current_app.config.get("EMAIL_FROM")),
+    }
+    return jsonify(payload)
+
+
+@auth_bp.post("/reset-password")
+@limiter.limit("10 per minute")
+def reset_password():
+    data = request.get_json(silent=True) or {}
+    raw_token = (data.get("token") or "").strip()
+    new_pw = data.get("newPassword") or ""
+    if not raw_token:
+        return jsonify({"error": "Reset token is required."}), 400
+    if len(new_pw) < 6 or len(new_pw) > 128:
+        return jsonify({"error": "New password must be between 6 and 128 characters."}), 400
+
+    rec = ActionToken.query.filter_by(
+        token_hash=_hash_token(raw_token), purpose="password_reset"
+    ).first()
+    now = utcnow()
+    expires = rec.expires_at.replace(tzinfo=timezone.utc) if rec and rec.expires_at and rec.expires_at.tzinfo is None else (rec.expires_at if rec else None)
+    if not rec or rec.used_at is not None or not expires or expires < now:
+        return jsonify({"error": "This reset link is invalid or has expired."}), 400
+
+    user = db.session.get(User, rec.user_id)
+    if not user or user.status != "active":
+        return jsonify({"error": "Account unavailable."}), 400
+
+    user.set_password(new_pw)
+    user.token_version = int(user.token_version or 1) + 1
+    rec.used_at = now
+    db.session.commit()
+    log_activity("PASSWORD_RESET_COMPLETED", "Password reset via single-use token.", user, "warning")
+    return jsonify({"message": "Password reset successfully. Please sign in with your new password."})
+
+
+@auth_bp.post("/verify-email/request")
+@active_user_required
+@limiter.limit("5 per minute")
+def request_email_verification():
+    user = current_user()
+    if user.email_verified:
+        return jsonify({"message": "Your email is already verified.", "emailVerified": True})
+    raw_token = _create_action_token(user.id, "email_verify", ttl_minutes=60 * 24)
+    app_url = current_app.config.get("APP_BASE_URL", "")
+    verify_link = f"{app_url}/app/settings?verify={raw_token}"
+    res = send_email(
+        user.email,
+        "Verify your Sankalp email address",
+        f"<p>Namaste {user.name},</p><p>Confirm your email address by visiting <a href='{verify_link}'>this link</a>.</p>",
+        f"Namaste {user.name},\n\nConfirm your email: {verify_link}",
+    )
+    return jsonify(
+        {
+            "message": (
+                "Verification email sent. Please check your inbox."
+                if res.get("sent")
+                else "Email delivery is not configured on this server (RESEND_API_KEY unset)."
+            ),
+            "sent": bool(res.get("sent")),
+        }
+    )
+
+
+@auth_bp.post("/verify-email/confirm")
+def confirm_email_verification():
+    data = request.get_json(silent=True) or {}
+    raw_token = (data.get("token") or "").strip()
+    if not raw_token:
+        return jsonify({"error": "Verification token is required."}), 400
+    rec = ActionToken.query.filter_by(
+        token_hash=_hash_token(raw_token), purpose="email_verify"
+    ).first()
+    now = utcnow()
+    expires = rec.expires_at.replace(tzinfo=timezone.utc) if rec and rec.expires_at and rec.expires_at.tzinfo is None else (rec.expires_at if rec else None)
+    if not rec or rec.used_at is not None or not expires or expires < now:
+        return jsonify({"error": "Verification link is invalid or has expired."}), 400
+    user = db.session.get(User, rec.user_id)
+    if not user:
+        return jsonify({"error": "Account not found."}), 404
+    user.email_verified = True
+    rec.used_at = now
+    db.session.commit()
+    log_activity("EMAIL_VERIFIED", f"Verified email address: {user.email}", user, "success")
+    return jsonify({"message": "Email verified successfully!", "emailVerified": True})
 
 
 @auth_bp.get("/me")
@@ -176,6 +326,8 @@ def update_profile():
         user.preferred_theme = data["preferredTheme"]
     if "dailyFocusTime" in data:
         user.daily_focus_time = (data["dailyFocusTime"] or "").strip()[:40]
+    if "digestEnabled" in data:
+        user.digest_enabled = bool(data["digestEnabled"])
 
     db.session.commit()
     log_activity("PROFILE_UPDATED", "Updated personal profile & preferences.", user, "info")
@@ -194,6 +346,41 @@ def change_password():
     if len(new_pw) < 6 or len(new_pw) > 128:
         return jsonify({"error": "New password must be between 6 and 128 characters."}), 400
     user.set_password(new_pw)
+    # Invalidate all existing sessions across other devices and reissue fresh tokens here
+    user.token_version = int(user.token_version or 1) + 1
     db.session.commit()
-    log_activity("PASSWORD_CHANGED", "Account password updated.", user, "warning")
-    return jsonify({"message": "Password updated successfully."})
+    log_activity("PASSWORD_CHANGED", "Account password updated; prior sessions invalidated.", user, "warning")
+    access, refresh = _issue_tokens(user)
+    return jsonify(
+        {
+            "message": "Password updated successfully. Other active sessions were signed out.",
+            "accessToken": access,
+            "refreshToken": refresh,
+        }
+    )
+
+
+@auth_bp.delete("/me")
+@active_user_required
+def delete_my_account():
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    password = data.get("password") or ""
+    if not user.check_password(password):
+        return jsonify({"error": "Please confirm your current password to delete your account."}), 400
+    if user.is_admin:
+        other_admins = User.query.filter(User.role == "admin", User.id != user.id).count()
+        if other_admins == 0:
+            return jsonify({"error": "Cannot delete the last admin account."}), 400
+
+    email = user.email
+    uid = user.id
+    claims = get_jwt()
+    _revoke_jti(claims.get("jti"), claims.get("type", "access"), claims.get("exp"))
+    ActivityLog.query.filter_by(user_id=uid).update({"user_id": None})
+    db.session.delete(user)
+    db.session.commit()
+    cache.delete(f"analytics_user_{uid}")
+    cache.delete("admin_overview_stats")
+    log_activity("USER_SELF_DELETED", f"User deleted their own account: {email}", None, "warning")
+    return jsonify({"message": "Your account and personal data have been permanently deleted."})

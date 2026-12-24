@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import CommandPalette from '@/components/Common/CommandPalette.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,6 +13,7 @@ const auth = useAuthStore()
 const app = useAppStore()
 
 const showNotifs = ref(false)
+const cmdOpen = ref(false)
 const notifAnchorRef = ref(null)
 
 const navItems = computed(() => {
@@ -77,8 +79,15 @@ function handleDocumentClick(e) {
 }
 
 function handleKeydown(e) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    cmdOpen.value = !cmdOpen.value
+    showNotifs.value = false
+    return
+  }
   if (e.key === 'Escape') {
     showNotifs.value = false
+    cmdOpen.value = false
     app.sidebarOpen = false
   }
 }
@@ -171,6 +180,16 @@ onUnmounted(() => {
         </div>
 
         <div class="topbar-actions">
+          <button
+            type="button"
+            class="cmd-trigger hide-sm"
+            @click="cmdOpen = true"
+            aria-label="Open quick command palette"
+          >
+            <HeritageIcon name="search" :size="14" />
+            <span>Quick Jump</span>
+            <kbd>⌘K</kbd>
+          </button>
           <router-link to="/" class="btn btn-ghost btn-sm hide-sm">Home Page</router-link>
           <button
             class="icon-btn"
@@ -225,6 +244,8 @@ onUnmounted(() => {
         <router-view />
       </main>
     </div>
+
+    <CommandPalette :open="cmdOpen" @close="cmdOpen = false" />
   </div>
 </template>
 
@@ -465,6 +486,32 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.cmd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: border-color var(--t-fast), color var(--t-fast);
+}
+.cmd-trigger:hover {
+  border-color: var(--gold);
+  color: var(--sindoor);
+}
+.cmd-trigger kbd {
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
 }
 
 .notif-anchor {

@@ -2,13 +2,46 @@ import axios from 'axios'
 
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
+// 60s timeout covers Render free-tier cold starts (50s+) without spurious failures
 const api = axios.create({
   baseURL: API_BASE,
-  timeout: 15000,
+  timeout: 60000,
   headers: { 'Content-Type': 'application/json' }
 })
 
+let activeRequests = 0
+let slowTimer = null
+let slowBannerActive = false
+
+function markRequestStart() {
+  activeRequests += 1
+  if (!slowTimer && !slowBannerActive) {
+    slowTimer = setTimeout(() => {
+      slowTimer = null
+      if (activeRequests > 0) {
+        slowBannerActive = true
+        window.dispatchEvent(new CustomEvent('sankalp:slow-request'))
+      }
+    }, 4500)
+  }
+}
+
+function markRequestEnd() {
+  activeRequests = Math.max(0, activeRequests - 1)
+  if (activeRequests === 0) {
+    if (slowTimer) {
+      clearTimeout(slowTimer)
+      slowTimer = null
+    }
+    if (slowBannerActive) {
+      slowBannerActive = false
+      window.dispatchEvent(new CustomEvent('sankalp:request-settled'))
+    }
+  }
+}
+
 api.interceptors.request.use((config) => {
+  markRequestStart()
   const token = localStorage.getItem('sankalp_access_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -28,9 +61,25 @@ const processQueue = (error, token = null) => {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    markRequestEnd()
+    return response
+  },
   async (error) => {
-    const original = error.config
+    markRequestEnd()
+    const original = error.config || {}
+
+    // Retry once on transient timeout/network error for idempotent GET requests
+    if (
+      original.method?.toLowerCase() === 'get' &&
+      !original._netRetry &&
+      (!error.response || error.code === 'ECONNABORTED')
+    ) {
+      original._netRetry = true
+      await new Promise((r) => setTimeout(r, 1200))
+      return api(original)
+    }
+
     if (
       error.response?.status === 401 &&
       !original._retry &&
@@ -38,7 +87,9 @@ api.interceptors.response.use(
       !original.url?.includes('/auth/register') &&
       !original.url?.includes('/auth/demo-login') &&
       !original.url?.includes('/auth/logout') &&
-      !original.url?.includes('/auth/refresh')
+      !original.url?.includes('/auth/refresh') &&
+      !original.url?.includes('/auth/forgot-password') &&
+      !original.url?.includes('/auth/reset-password')
     ) {
       const refreshToken = localStorage.getItem('sankalp_refresh_token')
       if (!refreshToken) {
@@ -58,7 +109,7 @@ api.interceptors.response.use(
         const res = await axios.post(
           `${API_BASE}/auth/refresh`,
           {},
-          { headers: { Authorization: `Bearer ${refreshToken}` } }
+          { headers: { Authorization: `Bearer ${refreshToken}` }, timeout: 60000 }
         )
         const newToken = res.data.accessToken
         localStorage.setItem('sankalp_access_token', newToken)
