@@ -538,6 +538,29 @@ onMounted(async () => {
       </div>
     </div>
 
+    <div v-if="goalsStore.pagination.totalPages > 1" class="pagination-bar no-print">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        :disabled="!goalsStore.pagination.hasPrev"
+        @click="goalsStore.fetchGoals({ page: goalsStore.pagination.page - 1 })"
+      >
+        ← Previous
+      </button>
+      <span class="pagination-info">
+        Page {{ goalsStore.pagination.page }} of {{ goalsStore.pagination.totalPages }}
+        ({{ goalsStore.pagination.total }} total)
+      </span>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        :disabled="!goalsStore.pagination.hasNext"
+        @click="goalsStore.fetchGoals({ page: goalsStore.pagination.page + 1 })"
+      >
+        Next →
+      </button>
+    </div>
+
     <GoalFormModal :open="showForm" :goal="editingGoal" @close="showForm = false" @save="handleSave" />
 
     <GoalDetailDrawer
@@ -586,9 +609,9 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
-  min-width: 210px;
-  padding: 0 12px;
+  flex: 1 1 200px;
+  min-width: 170px;
+  padding: 0 11px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-surface-elevated);
@@ -597,19 +620,21 @@ onMounted(async () => {
 .search-input {
   border: none;
   background: transparent;
-  padding: 9px 0;
+  padding: 8px 0;
   width: 100%;
   outline: none;
   color: var(--text-primary);
+  font-size: 0.86rem;
 }
 .f-sel {
   width: auto;
-  min-width: 132px;
-  padding: 9px 10px;
-  font-size: 0.86rem;
+  min-width: 112px;
+  padding: 8px 9px;
+  font-size: 0.82rem;
 }
 .view-switch {
   display: inline-flex;
+  margin-left: auto;
   border: 1px solid var(--border-strong);
   border-radius: 9px;
   overflow: hidden;
@@ -685,6 +710,19 @@ onMounted(async () => {
 .kanban-move button:hover {
   border-color: var(--gold);
   color: var(--sindoor);
+}
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.pagination-info {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  font-weight: 600;
 }
 @media (max-width: 1120px) {
   .goals-grid,

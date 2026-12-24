@@ -6,11 +6,19 @@ Thank you for helping aspirants around the world turn noble intentions into endu
 
 ```text
 life-goals-tracker/
-├── backend/       # Python 3.12 + Flask 3 + SQLAlchemy + JWT + Redis + Celery
-├── frontend/      # Vue 3 + Vite 6 + Pinia + Vue Router 4 + Axios
-├── docs/          # Documentation assets & screenshots
-├── .github/       # CI workflows, Dependabot, PR & issue templates
-└── docker-compose.yml
+├── backend/              # Python 3.12 + Flask 3.1 + SQLAlchemy 2.1 + psycopg 3 + Redis + Celery
+│   ├── app/              # App factory, models, routes, tasks, email_service, validators
+│   ├── migrations/       # Flask-Migrate / Alembic schema migrations
+│   └── tests/            # pytest API test suite
+├── frontend/             # Vue 3.5 + Vite 8 + Pinia 4 + Vue Router 5 + Vitest 5 + ESLint 10
+│   ├── public/           # WebP artwork, SVG brand assets, PWA manifest, sw.js & PNG icons
+│   └── src/              # Views, stores, components, styles & unit tests
+├── docs/                 # Architecture guide & screenshots
+├── scripts/              # End-to-end Playwright smoke test (e2e_smoke.py)
+├── .github/              # CI + security-audit + cron workflows, Dependabot, templates
+├── docker-compose.yml    # Full local 5-service stack (Redis, Flask, Worker, Beat, Nginx)
+├── render.yaml           # Free-tier Render Blueprint (Flask API + migrations + pre-fork seed)
+└── vercel.json           # Vercel SPA hosting headers & immutable caching
 ```
 
 ## Local Setup
@@ -26,21 +34,23 @@ life-goals-tracker/
    python3 -m venv .venv
    source .venv/bin/activate   # Windows: .venv\Scripts\activate
    pip install -r requirements.txt
+   AUTO_CREATE_TABLES=false AUTO_SEED=false flask --app run.py db upgrade
    pytest -v
    python run.py
    ```
 3. **Frontend** (new terminal):
    ```bash
    cd frontend
-   npm install
+   npm ci
    npm run dev
    ```
 
 ## Pull Request Checklist
 
-- Branch from `main` using a descriptive name (`feat/...`, `fix/...`, `docs/...`).
-- Keep backend route tests passing (`cd backend && pytest -v`).
-- Ensure the Vue production build succeeds (`cd frontend && npm run build`).
+- Branch from `main` using a descriptive name (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
+- Keep backend tests and migrations clean (`cd backend && flask --app run.py db upgrade && pytest -v`).
+- Ensure frontend lint, unit tests, and build pass (`cd frontend && npm run lint && npm run test && npm run build`).
+- For major UI/flow changes, run `python3 scripts/e2e_smoke.py` after building `frontend/dist`.
 - Follow the Royal Parchment & Night Darbar CSS tokens in `frontend/src/styles/theme.css`.
-- Write clear commit messages (e.g., `feat(goals): add milestone reordering`).
-- Respect our [Code of Conduct](CODE_OF_CONDUCT.md).
+- Update `CHANGELOG.md` and `docs/` when changing user-facing features or environment variables.
+- Respect our [Code of Conduct](CODE_OF_CONDUCT.md) and [Security Policy](SECURITY.md).

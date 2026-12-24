@@ -80,7 +80,7 @@ const maxBar = computed(() => Math.max(1, ...props.items.map((i) => i.total || i
           <strong>{{ p.label }}</strong>
           <span class="sanskrit pillar-dev">{{ p.devanagari }}</span>
         </div>
-        <span class="pillar-meta">{{ p.metaText || `${p.count} goals · ${p.avgProgress}%` }}</span>
+        <span class="pillar-meta">{{ p.metaText || `${p.count} ${p.count === 1 ? 'goal' : 'goals'} · ${p.avgProgress}%` }}</span>
       </div>
       <div class="progress-track">
         <div

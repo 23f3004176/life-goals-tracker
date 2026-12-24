@@ -5,6 +5,15 @@
   <p><em>"Through sincere effort alone are noble tasks accomplished, not by mere wishing." — Hitopadesha</em></p>
 
   <p>
+    <a href="https://life-goals-tracker-gamma.vercel.app">
+      <img src="https://img.shields.io/badge/Live_Demo-Vercel_%2B_Render-9b2c2c.svg?style=for-the-badge" alt="Live Demo" />
+    </a>
+    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v2.2.0">
+      <img src="https://img.shields.io/badge/Release-v2.2.0-b68a2d.svg?style=for-the-badge" alt="Release v2.2.0" />
+    </a>
+  </p>
+
+  <p>
     <a href="https://github.com/23f3004176/life-goals-tracker/actions/workflows/ci.yml">
       <img src="https://github.com/23f3004176/life-goals-tracker/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
     </a>
@@ -12,24 +21,24 @@
       <img src="https://img.shields.io/badge/License-MIT-b68a2d.svg" alt="MIT License" />
     </a>
     <img src="https://img.shields.io/badge/Vue.js-3.5-236b4e.svg?logo=vuedotjs&logoColor=white" alt="Vue 3" />
+    <img src="https://img.shields.io/badge/Vite-8-646cff.svg?logo=vite&logoColor=white" alt="Vite 8" />
     <img src="https://img.shields.io/badge/Flask-3.1-143b40.svg?logo=flask&logoColor=white" alt="Flask 3" />
-    <img src="https://img.shields.io/badge/Python-3.12-c86d1f.svg?logo=python&logoColor=white" alt="Python 3.12" />
+    <img src="https://img.shields.io/badge/PostgreSQL-Neon-336791.svg?logo=postgresql&logoColor=white" alt="PostgreSQL" />
     <img src="https://img.shields.io/badge/Redis-7-9b2c2c.svg?logo=redis&logoColor=white" alt="Redis" />
     <img src="https://img.shields.io/badge/Celery-5.4-37814a.svg?logo=celery&logoColor=white" alt="Celery" />
+    <img src="https://img.shields.io/badge/PWA-Installable-c86d1f.svg" alt="Installable PWA" />
     <img src="https://img.shields.io/badge/Docker-Compose-174e52.svg?logo=docker&logoColor=white" alt="Docker Compose" />
-    <a href="CONTRIBUTING.md">
-      <img src="https://img.shields.io/badge/PRs-welcome-b68a2d.svg" alt="PRs Welcome" />
-    </a>
   </p>
 
   <p>
+    <a href="https://life-goals-tracker-gamma.vercel.app"><strong>Open Live App</strong></a> •
     <a href="#preview">Preview</a> •
-    <a href="#philosophy">Philosophy</a> •
     <a href="#features">Features</a> •
     <a href="#architecture">Architecture</a> •
     <a href="#api-reference">API</a> •
     <a href="#quick-start">Quick Start</a> •
-    <a href="#demo-accounts">Demo</a>
+    <a href="#demo-accounts">Demo</a> •
+    <a href="docs/ARCHITECTURE.md">Docs</a>
   </p>
 </div>
 
@@ -41,7 +50,30 @@
   <img src="docs/screenshots/landing-hero.png" alt="Sankalp — Royal Parchment Heritage Landing Page" width="900" />
 </p>
 
-> Dual-theme heritage experience: **Royal Parchment** (warm ivory *bhojpatra*, sindoor vermilion, temple gold & Mayura peacock teal) and **Night Darbar** (candlelit palace dark mode).
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/dashboard-light.png" alt="Samiksha Dashboard — Royal Parchment Theme" />
+      <br /><sub><strong>Samiksha Dashboard</strong> (Royal Parchment)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/goals-kanban.png" alt="Sankalp Patra — Drag-and-Drop Kanban Board" />
+      <br /><sub><strong>Sankalp Patra</strong> (Drag-and-Drop Kanban)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/sadhana-heatmap.png" alt="Daily Sadhana Tracker and 365-Day Consistency Heatmap" />
+      <br /><sub><strong>Daily Sadhana</strong> (7-Day Rituals + 365-Day Heatmap)</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/analytics-dark.png" alt="Drishti Analytics & Honors — Night Darbar Dark Theme" />
+      <br /><sub><strong>Drishti Analytics</strong> (Night Darbar + Shareable Cards)</sub>
+    </td>
+  </tr>
+</table>
+
+> Dual-theme heritage experience: **Royal Parchment** (warm ivory *bhojpatra*, sindoor vermilion, temple gold & Mayura peacock teal) and **Night Darbar** (candlelit palace dark mode). Installable as a **Progressive Web App (PWA)** on desktop & mobile.
 
 ---
 
@@ -60,42 +92,43 @@ Most productivity apps focus exclusively on relentless hustle. **Sankalp (सं
 
 ## Features
 
-### Customer / Visitor
-- Grand classical Indian landing page with bespoke *jharokha*, lotus mandala & gurukul courtyard artwork
+### Customer / Visitor & Public Sharing
+- Grand classical Indian landing page with WebP-optimized *jharokha*, lotus mandala & gurukul courtyard artwork (82% lighter payloads)
 - Rotating authentic Sanskrit *Subhashitas* (Devanagari, transliteration, English meaning & source)
-- Interactive live milestone preview right on the home page
-- Aspirant stories, architecture transparency, FAQ accordion & one-click demo access
+- **Public Sangha Share Links** (`/share/:token`) — read-only goal progress snapshots with zero PII leaked
+- Complete auth UX: sign in, register, **Forgot / Reset Password** (hashed single-use tokens), themed **404** page, and cold-start wake-up banner
 
 ### User / Aspirant (`/app/*`)
-- **Samiksha Dashboard** — Time-aware greeting (*Suprabhat / Namaste / Shubh Sandhya*), Daily *Subhashita*, live KPIs, Purushartha balance SVG bars, 7-day Sadhana momentum & upcoming deadlines
-- **Sankalp Patra (Goals)** — Full CRUD, **Grid / Table / Kanban** views, search/filter/sort, intention (*"Why"*), auto-calculated milestone checklists, duplicate, print report, instant CSV/JSON export & **Celery async CSV exports**
-- **Daily Sadhana (Habits)** — Interactive 7-day ritual tracker with Sanskrit names & automatic streak calculation
+- **Command Palette (`Cmd/Ctrl+K`)** — Jump between views, launch a new goal, toggle theme, or sign out from anywhere
+- **Samiksha Dashboard** — Time-aware greeting (*Suprabhat / Namaste / Shubh Sandhya*), Daily *Subhashita*, live KPIs, Purushartha balance bars, 7-day Sadhana momentum & upcoming deadlines
+- **Sankalp Patra (Goals)** — Full CRUD, **Grid / Table / Drag-and-Drop Kanban** views, search/filter/sort, server-side pagination, intention (*"Why"*), milestone checklists, duplicate, print report, **JSON/CSV Import**, instant export, **Postgres-backed async CSV exports** & read-only share links
+- **Daily Sadhana (Habits)** — Interactive 7-day ritual tracker with Sanskrit names, configurable **streak grace days (0–2)** & a **365-day consistency heatmap**
 - **Swadhyaya Journal** — Reflection entries with *Bhava* mood filter, search, gratitude, wins & lessons
 - **Sankalp Blueprints** — 8 curated multi-milestone templates adoptable in a single click
-- **Drishti Analytics** — Cached Flask insights, SVG progress donut, category breakdown & 6 unlockable Sanskrit badges
-- **Settings** — Profile, guiding motto, preferred focus hour, Royal Parchment / Night Darbar toggle, password change & live stack health
+- **Drishti Analytics** — Cached insights, SVG progress donut, category breakdown, 6 unlockable Sanskrit badges & **downloadable PNG achievement share cards**
+- **Settings & Account Lifecycle** — Profile, guiding motto, preferred focus hour, opt-in morning digest toggle, email verification, Royal Parchment / Night Darbar toggle, password change (auto-signs out other devices), live stack health & password-confirmed **Delete Account**
 
 ### Admin / Sabha Console (`/app/admin`)
 - Live platform KPIs & community Purushartha distribution
-- **User Directory & RBAC** — Search, promote/demote `user` ↔ `admin`, suspend/activate, delete
-- **Global Goals Oversight** — Inspect, flag/unflag, moderate & export platform CSV
+- **User Directory & RBAC** — Paginated search, promote/demote `user` ↔ `admin`, suspend/activate, delete
+- **Global Goals Oversight** — Paginated inspection, flag/unflag, moderate & export platform CSV
 - **Wisdom & Blueprint Curation** — Publish live Sanskrit *Subhashitas* & new templates
-- **Audit Logs** — Filterable trail (`info`, `success`, `warning`, `admin`)
-- **Celery & Health Telemetry** — Live Redis/Celery status and manual triggers for `morning-sadhana-digest`, `overdue-goal-sweep` & `analytics-cache-refresh`
+- **Audit Logs & Telemetry** — Paginated trail (`info`, `success`, `warning`, `admin`), live Redis/Celery status, `X-Request-ID` structured logs, and triggers for `sadhana_digest`, `overdue_sweep`, `analytics_refresh` & `purge_expired_tokens`
 
 ---
 
 ## Architecture
 
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete ER diagram, authentication/security model, scheduled jobs matrix, and environment variable reference.
+
 ```mermaid
 flowchart LR
-    User["Aspirant / Admin Browser"] --> Nginx["Nginx / Vue 3 SPA (Vite + Pinia)"]
-    Nginx --> API["Python Flask 3 REST API (Gunicorn + JWT RBAC)"]
-    API --> DB[("SQLAlchemy DB (SQLite / PostgreSQL)")]
-    API --> Redis[("Redis 7 (Cache + Broker)")]
-    Redis --> Worker["Celery Worker (Async CSV Exports)"]
-    Beat["Celery Beat (IST Schedules)"] --> Redis
-    Worker --> DB
+    User["Browser / Installable PWA"] --> Edge["Vercel Edge (Vue 3 SPA + SW)"]
+    Edge -->|"HTTPS / CORS + X-Request-ID"| API["Flask 3.1 API (Gunicorn + JWT RBAC)"]
+    API --> DB[("PostgreSQL (Neon) / SQLite")]
+    API -.->|"Docker Compose mode"| Redis[("Redis 7 (Cache + Broker)")]
+    Redis -.-> Worker["Celery Worker & Beat"]
+    GHA["GitHub Actions Cron (IST)"] -->|"X-Cron-Secret"| API
 ```
 
 > **Graceful Standalone Mode:** When Redis isn't running locally, Flask automatically falls back to `SimpleCache` and synchronous task execution — so developers can clone and run the full app in seconds. When Redis is started (e.g., via `docker compose up`), it seamlessly upgrades to Redis caching and Celery workers.

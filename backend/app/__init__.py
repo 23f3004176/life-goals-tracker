@@ -196,6 +196,18 @@ def create_app(config_name: str | None = None) -> Flask:
     @app.errorhandler(500)
     def server_error(e):
         db.session.rollback()
+        orig = getattr(e, "original_exception", e)
+        access_logger.error(
+            _json.dumps(
+                {
+                    "event": "http_500",
+                    "requestId": getattr(g, "request_id", None),
+                    "method": request.method,
+                    "path": request.path,
+                    "error": orig.__class__.__name__,
+                }
+            )
+        )
         return jsonify({"error": "An internal server error occurred."}), 500
 
     # Serve built Vue SPA for production single-service hosting

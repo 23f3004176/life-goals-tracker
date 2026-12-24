@@ -553,7 +553,7 @@ def import_goals():
         title = str(raw.get("title") or "").strip()
         if not title:
             continue
-        # Strip leading apostrophe added by sanitize_csv_cell only if matching formula chars? Keep safe literal text.
+        # Preserve literal title text safely (no formula execution on server side)
         pillar = str(raw.get("pillar") or "dharma").strip().lower()
         if pillar not in PURUSHARTHAS:
             pillar = "dharma"

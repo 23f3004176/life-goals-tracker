@@ -9,6 +9,8 @@ const props = defineProps({
 const emit = defineEmits(['close', 'edit', 'delete', 'toggle-milestone', 'add-milestone', 'delete-milestone', 'status-change', 'enable-share', 'disable-share'])
 
 const newMs = ref('')
+const copied = ref(false)
+let copiedTimer = null
 
 function submitMs(goalId) {
   const t = newMs.value.trim()
@@ -24,6 +26,11 @@ function shareUrl(token) {
 async function copyShareLink(token) {
   try {
     await navigator.clipboard.writeText(shareUrl(token))
+    copied.value = true
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => {
+      copied.value = false
+    }, 2000)
   } catch {
     // ignore clipboard restrictions
   }
@@ -46,6 +53,7 @@ watch(
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
+  clearTimeout(copiedTimer)
 })
 </script>
 
@@ -173,7 +181,7 @@ onUnmounted(() => {
           <div v-if="goal.shareToken" style="display: flex; gap: 8px; margin-top: 8px; align-items: center">
             <input class="input" :value="shareUrl(goal.shareToken)" readonly style="font-size: 0.78rem; padding: 6px 8px" />
             <button type="button" class="btn btn-outline btn-sm" @click="copyShareLink(goal.shareToken)">
-              Copy
+              {{ copied ? 'Copied!' : 'Copy' }}
             </button>
             <a :href="shareUrl(goal.shareToken)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Open</a>
           </div>

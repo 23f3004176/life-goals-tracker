@@ -93,18 +93,26 @@ function levelClass(count) {
   padding-bottom: 4px;
 }
 .hm-grid {
-  display: inline-flex;
-  gap: 3px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(11px, 1fr);
+  gap: 4px;
+  min-width: 720px;
 }
 .hm-col {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .hm-cell {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 3px;
+  display: block;
+}
+.hm-legend .hm-cell {
   width: 11px;
   height: 11px;
-  border-radius: 2.5px;
   display: inline-block;
 }
 .hm-cell.pad {

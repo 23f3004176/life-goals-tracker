@@ -103,7 +103,7 @@ onMounted(load)
     <!-- Daily Subhashita Banner -->
     <section v-if="app.currentQuote" class="manuscript-panel dash-quote">
       <div class="dq-body">
-        <span class="badge badge-gold">Daily Subhashita</span>
+        <span class="badge badge-gold" style="align-self: flex-start">Daily Subhashita</span>
         <p class="dq-sk sanskrit">{{ app.currentQuote.sanskrit }}</p>
         <p class="dq-en editorial-serif">“{{ app.currentQuote.meaning }}”</p>
         <span class="dq-src">— {{ app.currentQuote.source }}</span>
