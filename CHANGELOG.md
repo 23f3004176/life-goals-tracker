@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [2.1.0] — 2026-12-24
 
 ### Added
-- **Alembic Database Migrations** (`backend/migrations/`) via `Flask-Migrate`, plus `psycopg2-binary` and `postgres://` URI normalization.
+- **Alembic Database Migrations** (`backend/migrations/`) via `Flask-Migrate`, plus `psycopg[binary]` (v3 for SQLAlchemy 2.1) and `postgres://` URI normalization.
 - **Server-Side JWT Logout Revocation** — `RevokedToken` table + cache-backed blocklist loader and `POST /api/auth/logout` wired into the Pinia auth store.
 - **Frontend Tooling & Tests** — ESLint 10 flat config (`eslint-plugin-vue`), Vitest + `@vue/test-utils` + `happy-dom` unit test suite, and `npm ci` lockfile enforcement in CI/Docker.
 - **Zero-Cost Cloud Deployment** — `render.yaml` Blueprint (pre-fork migrations & seeding, `SimpleCache`/sync fallback), hardened `vercel.json` headers, and free GitHub Actions cron workflow (`.github/workflows/scheduled-jobs.yml`) authenticated via constant-time `X-Cron-Secret`.
@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 - Resolved all 21 `pip-audit` advisories (`Flask 3.1.3`, `Flask-CORS 6.0.5`, `Werkzeug 3.1.9`, `python-dotenv 1.2.4`, `pytest 9.2.0`) and the critical `happy-dom 21.0.4` advisory (`npm audit --omit=dev` reports 0 vulnerabilities).
-- Upgraded `vite 8`, `@vitejs/plugin-vue 6`, `vitest 5`, `pinia 4`, `vue-router 5`, `eslint 10`, `globals 17`, `Flask-JWT-Extended 4.7.4`, `Flask-Caching 2.5.1`, and `psycopg2-binary 2.9.13`.
+- Upgraded `vite 8`, `@vitejs/plugin-vue 6`, `vitest 5`, `pinia 4`, `vue-router 5`, `eslint 10`, `globals 17`, `Flask-JWT-Extended 4.7.4`, `Flask-Caching 2.5.1`, and `psycopg[binary] 3.3.11` (with `prepare_threshold=None` for Neon PgBouncer pooling).
 
 ## [2.0.0] — 2026-12-23
 

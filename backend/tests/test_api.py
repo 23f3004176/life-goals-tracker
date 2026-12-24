@@ -302,7 +302,13 @@ def test_production_secret_guard_cron_secret_and_postgres_uri(monkeypatch):
     from app.config import _database_uri
 
     monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@host:5432/db")
-    assert _database_uri() == "postgresql://user:pass@host:5432/db"
+    normalized = _database_uri()
+    assert normalized == "postgresql://user:pass@host:5432/db"
+    import sqlalchemy as sa
+    pg_engine = sa.create_engine(normalized, connect_args={"prepare_threshold": None})
+    assert pg_engine.dialect.name == "postgresql"
+    assert pg_engine.dialect.driver == "psycopg"
+    pg_engine.dispose()
 
     # Production refuses default secrets
     monkeypatch.setenv("SECRET_KEY", "change-this-secret-in-production")

@@ -31,7 +31,12 @@ class Config:
 
     SQLALCHEMY_DATABASE_URI = _database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {"pool_pre_ping": True, "connect_args": {"prepare_threshold": None}}
+        if SQLALCHEMY_DATABASE_URI.startswith("postgresql://")
+        or SQLALCHEMY_DATABASE_URI.startswith("postgresql+psycopg://")
+        else {"pool_pre_ping": True}
+    )
 
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
     CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", REDIS_URL)
@@ -69,6 +74,7 @@ class DevelopmentConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     CACHE_TYPE = "SimpleCache"
     CELERY_TASK_ALWAYS_EAGER = True
     RATELIMIT_ENABLED = False
