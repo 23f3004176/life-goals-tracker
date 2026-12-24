@@ -20,22 +20,29 @@ def health_check():
         else ("redis-broker" if redis_ok else "sync-fallback")
     )
 
-    return jsonify(
-        {
-            "status": "ok" if db_status == "healthy" else "degraded",
-            "app": current_app.config["APP_NAME"],
-            "stack": {
-                "frontend": "Vue 3 + Vite + Pinia",
-                "backend": "Python + Flask + SQLAlchemy",
-                "database": current_app.config["SQLALCHEMY_DATABASE_URI"].split("://")[0],
-                "cache": current_app.config["CACHE_TYPE"],
-                "redis": redis_msg,
-                "celery": celery_mode,
-            },
-            "services": {
-                "database": db_status,
-                "redis": "connected" if redis_ok else "fallback",
-                "celery": celery_mode,
-            },
-        }
+    status_code = 200 if db_status == "healthy" else 503
+    return (
+        jsonify(
+            {
+                "status": "ok" if db_status == "healthy" else "degraded",
+                "app": current_app.config["APP_NAME"],
+                "features": {
+                    "demoEnabled": current_app.config.get("ENABLE_DEMO_LOGIN", True),
+                },
+                "stack": {
+                    "frontend": "Vue 3 + Vite + Pinia",
+                    "backend": "Python + Flask + SQLAlchemy",
+                    "database": current_app.config["SQLALCHEMY_DATABASE_URI"].split("://")[0],
+                    "cache": current_app.config["CACHE_TYPE"],
+                    "redis": redis_msg,
+                    "celery": celery_mode,
+                },
+                "services": {
+                    "database": db_status,
+                    "redis": "connected" if redis_ok else "fallback",
+                    "celery": celery_mode,
+                },
+            }
+        ),
+        status_code,
     )

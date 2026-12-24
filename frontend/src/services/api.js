@@ -58,6 +58,7 @@ api.interceptors.response.use(
         )
         const newToken = res.data.accessToken
         localStorage.setItem('sankalp_access_token', newToken)
+        window.dispatchEvent(new CustomEvent('sankalp:token-refreshed', { detail: newToken }))
         processQueue(null, newToken)
         original.headers.Authorization = `Bearer ${newToken}`
         return api(original)
@@ -65,6 +66,7 @@ api.interceptors.response.use(
         processQueue(refreshErr, null)
         localStorage.removeItem('sankalp_access_token')
         localStorage.removeItem('sankalp_refresh_token')
+        window.dispatchEvent(new CustomEvent('sankalp:auth-expired'))
         return Promise.reject(refreshErr)
       } finally {
         isRefreshing = false

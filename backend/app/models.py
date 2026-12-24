@@ -77,19 +77,32 @@ class User(db.Model):
             "lastLoginAt": self.last_login_at.isoformat() if self.last_login_at else None,
         }
         if include_stats:
-            total_goals = self.goals.count()
-            completed_goals = self.goals.filter_by(status="completed").count()
-            avg_progress = 0
-            if total_goals > 0:
-                avg_progress = round(
-                    sum(g.progress for g in self.goals.all()) / total_goals
-                )
+            from sqlalchemy import func
+
+            total_goals = db.session.query(func.count(Goal.id)).filter(Goal.user_id == self.id).scalar() or 0
+            completed_goals = (
+                db.session.query(func.count(Goal.id))
+                .filter(Goal.user_id == self.id, Goal.status == "completed")
+                .scalar()
+                or 0
+            )
+            avg_raw = (
+                db.session.query(func.avg(Goal.progress)).filter(Goal.user_id == self.id).scalar()
+            )
+            avg_progress = round(float(avg_raw)) if avg_raw is not None else 0
+            habits_count = db.session.query(func.count(Habit.id)).filter(Habit.user_id == self.id).scalar() or 0
+            journal_count = (
+                db.session.query(func.count(JournalEntry.id))
+                .filter(JournalEntry.user_id == self.id)
+                .scalar()
+                or 0
+            )
             data["stats"] = {
                 "totalGoals": total_goals,
                 "completedGoals": completed_goals,
                 "avgProgress": avg_progress,
-                "habitsCount": self.habits.count(),
-                "journalCount": self.journal_entries.count(),
+                "habitsCount": habits_count,
+                "journalCount": journal_count,
             }
         return data
 
@@ -212,10 +225,10 @@ class Habit(db.Model):
     def completed_dates(self) -> set[str]:
         return {log.log_date for log in self.logs.all() if log.completed}
 
-    def calculate_streak(self) -> int:
+    def calculate_streak(self, dates: set[str] | None = None) -> int:
         from datetime import timedelta
 
-        dates = self.completed_dates()
+        dates = dates if dates is not None else self.completed_dates()
         if not dates:
             return 0
         streak = 0
@@ -236,7 +249,7 @@ class Habit(db.Model):
             "pillar": self.pillar,
             "timeOfDay": self.time_of_day,
             "targetPerWeek": self.target_per_week,
-            "streak": self.calculate_streak(),
+            "streak": self.calculate_streak(dates),
             "completedDates": sorted(dates),
             "weekStatus": (
                 {d: d in dates for d in last_days} if last_days is not None else {}
@@ -266,11 +279,13 @@ class JournalEntry(db.Model):
     gratitude = db.Column(db.Text, nullable=False, default="")
     wins = db.Column(db.Text, nullable=False, default="")
     lessons = db.Column(db.Text, nullable=False, default="")
-    goal_id = db.Column(db.Integer, db.ForeignKey("goals.id"), nullable=True)
+    goal_id = db.Column(db.Integer, db.ForeignKey("goals.id", ondelete="SET NULL"), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = db.Column(
         db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+    linked_goal = db.relationship("Goal", lazy="joined", foreign_keys=[goal_id])
 
     def to_dict(self):
         return {
@@ -282,6 +297,7 @@ class JournalEntry(db.Model):
             "wins": self.wins,
             "lessons": self.lessons,
             "goalId": self.goal_id,
+            "goalTitle": self.linked_goal.title if self.linked_goal else None,
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "updatedAt": self.updated_at.isoformat() if self.updated_at else None,
         }

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore, PILLARS } from '@/stores/app'
 import { useGoalsStore } from '@/stores/goals'
+import { extractError } from '@/services/api'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import Charts from '@/components/Common/Charts.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
@@ -25,6 +26,10 @@ const greeting = computed(() => {
 
 const summary = computed(() => goalsStore.analytics?.summary || {})
 
+const cacheLabel = computed(() =>
+  app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached'
+)
+
 const pillarChartItems = computed(() => {
   const colors = {
     dharma: 'var(--pillar-dharma)',
@@ -43,6 +48,7 @@ const pillarChartItems = computed(() => {
 
 const momentumItems = computed(() =>
   (goalsStore.analytics?.weeklyMomentum || []).map((d) => ({
+    date: d.date,
     label: d.label,
     value: d.completed,
     total: Math.max(1, d.total)
@@ -55,7 +61,7 @@ async function load() {
     await goalsStore.fetchAnalytics()
     if (!app.quotes.length) await app.fetchQuotes()
   } catch (err) {
-    app.toast('Could not load dashboard metrics.', 'error')
+    app.toast(extractError(err, 'Could not load dashboard metrics.'), 'error')
   } finally {
     loading.value = false
   }
@@ -68,7 +74,7 @@ async function handleCreate(payload, done) {
     app.toast('New Sankalp pledged!', 'success')
     await goalsStore.fetchAnalytics()
   } catch (err) {
-    app.toast(err.response?.data?.error || 'Could not create goal.', 'error')
+    app.toast(extractError(err, 'Could not create goal.'), 'error')
   } finally {
     done()
   }
@@ -183,7 +189,7 @@ onMounted(load)
               v-for="g in goalsStore.analytics.upcomingDeadlines"
               :key="g.id"
               class="deadline-row"
-              @click="router.push('/app/goals')"
+              @click="router.push({ path: '/app/goals', query: { goal: g.id } })"
             >
               <div style="min-width: 0; flex: 1">
                 <div style="display: flex; align-items: center; gap: 7px; margin-bottom: 4px">
@@ -206,7 +212,7 @@ onMounted(load)
         <div class="surface-card card-pad">
           <div class="card-head">
             <h3>Quick Rituals</h3>
-            <span class="badge badge-gold" v-if="goalsStore.analytics?.cached">Redis Cached</span>
+            <span class="badge badge-gold" v-if="goalsStore.analytics?.cached">{{ cacheLabel }}</span>
           </div>
           <div class="quick-grid">
             <button class="quick-tile" @click="showCreateModal = true">

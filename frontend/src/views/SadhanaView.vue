@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { extractError } from '@/services/api'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAppStore, PILLARS } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
@@ -8,7 +9,9 @@ import EmptyState from '@/components/Common/EmptyState.vue'
 const ws = useWorkspaceStore()
 const app = useAppStore()
 
-const showAdd = ref(false)
+const showForm = ref(false)
+const editingHabit = ref(null)
+const pillarFilter = ref('')
 const form = ref({
   title: '',
   sanskritName: '',
@@ -16,6 +19,11 @@ const form = ref({
   timeOfDay: 'Morning',
   targetPerWeek: 7
 })
+
+const todayIso = computed(() => ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
+const filteredHabits = computed(() =>
+  pillarFilter.value ? ws.habits.filter((h) => h.pillar === pillarFilter.value) : ws.habits
+)
 
 function shortDay(iso) {
   const d = new Date(iso + 'T00:00:00')
@@ -26,23 +34,50 @@ function dayNum(iso) {
   return iso.slice(-2)
 }
 
-async function addHabit() {
+function weekDoneCount(habit) {
+  return ws.days.filter((d) => habit.weekStatus?.[d]).length
+}
+
+function openCreate() {
+  editingHabit.value = null
+  form.value = { title: '', sanskritName: '', pillar: 'dharma', timeOfDay: 'Morning', targetPerWeek: 7 }
+  showForm.value = true
+}
+
+function openEdit(habit) {
+  editingHabit.value = habit
+  form.value = {
+    title: habit.title,
+    sanskritName: habit.sanskritName || '',
+    pillar: habit.pillar || 'dharma',
+    timeOfDay: habit.timeOfDay || 'Morning',
+    targetPerWeek: habit.targetPerWeek || 7
+  }
+  showForm.value = true
+}
+
+async function saveHabit() {
   if (!form.value.title.trim()) return
   try {
-    await ws.createHabit(form.value)
-    form.value = { title: '', sanskritName: '', pillar: 'dharma', timeOfDay: 'Morning', targetPerWeek: 7 }
-    showAdd.value = false
-    app.toast('New Sadhana ritual added!', 'success')
-  } catch {
-    app.toast('Could not add ritual.', 'error')
+    if (editingHabit.value) {
+      await ws.updateHabit(editingHabit.value.id, form.value)
+      app.toast('Sadhana ritual updated!', 'success')
+    } else {
+      await ws.createHabit(form.value)
+      app.toast('New Sadhana ritual added!', 'success')
+    }
+    editingHabit.value = null
+    showForm.value = false
+  } catch (err) {
+    app.toast(extractError(err, 'Could not save ritual.'), 'error')
   }
 }
 
 async function toggle(habit, day) {
   try {
     await ws.toggleHabit(habit.id, day)
-  } catch {
-    app.toast('Could not update habit log.', 'error')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not update habit log.'), 'error')
   }
 }
 
@@ -54,11 +89,21 @@ async function removeHabit(habit) {
     danger: true
   })
   if (!ok) return
-  await ws.deleteHabit(habit.id)
-  app.toast('Ritual removed.', 'info')
+  try {
+    await ws.deleteHabit(habit.id)
+    app.toast('Ritual removed.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not remove ritual.'), 'error')
+  }
 }
 
-onMounted(() => ws.fetchHabits())
+onMounted(async () => {
+  try {
+    await ws.fetchHabits()
+  } catch (err) {
+    app.toast(extractError(err, 'Could not load Daily Sadhana.'), 'error')
+  }
+})
 </script>
 
 <template>
@@ -68,39 +113,61 @@ onMounted(() => ws.fetchHabits())
         <h1>Daily Sadhana</h1>
         <p>Keep the sacred flame steady — track daily rituals and unbroken streaks.</p>
       </div>
-      <button class="btn btn-primary" @click="showAdd = !showAdd">
-        <HeritageIcon name="plus" :size="16" /> {{ showAdd ? 'Close Form' : 'Add Ritual' }}
-      </button>
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+        <div class="tabs-bar">
+          <button class="tab-btn" :class="{ active: pillarFilter === '' }" @click="pillarFilter = ''">All</button>
+          <button
+            v-for="p in PILLARS"
+            :key="p.key"
+            class="tab-btn"
+            :class="{ active: pillarFilter === p.key }"
+            @click="pillarFilter = p.key"
+          >
+            {{ p.label }}
+          </button>
+        </div>
+        <button class="btn btn-primary" @click="showForm ? (showForm = false) : openCreate()">
+          <HeritageIcon :name="showForm ? 'x' : 'plus'" :size="16" /> {{ showForm ? 'Close Form' : 'Add Ritual' }}
+        </button>
+      </div>
     </div>
 
-    <form v-if="showAdd" @submit.prevent="addHabit" class="surface-card card-pad" style="margin-bottom: 20px">
+    <form v-if="showForm" @submit.prevent="saveHabit" class="surface-card card-pad" style="margin-bottom: 20px">
+      <h3 style="margin-bottom: 12px">{{ editingHabit ? 'Refine Sadhana Ritual' : 'Add Daily Sadhana Ritual' }}</h3>
       <div class="form-grid-3">
         <div class="field">
-          <label>Ritual Title *</label>
-          <input v-model="form.title" class="input" placeholder="e.g., 20 min Pranayama" required />
+          <label for="habit-title">Ritual Title *</label>
+          <input id="habit-title" v-model="form.title" class="input" placeholder="e.g., 20 min Pranayama" required />
         </div>
         <div class="field">
-          <label>Sanskrit Name (Optional)</label>
-          <input v-model="form.sanskritName" class="input" placeholder="e.g., Prana Sadhana" />
+          <label for="habit-sanskrit">Sanskrit Name (Optional)</label>
+          <input id="habit-sanskrit" v-model="form.sanskritName" class="input" placeholder="e.g., Prana Sadhana" />
         </div>
         <div class="field">
-          <label>Pillar</label>
-          <select v-model="form.pillar" class="select">
+          <label for="habit-pillar">Pillar</label>
+          <select id="habit-pillar" v-model="form.pillar" class="select">
             <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }} ({{ p.devanagari }})</option>
           </select>
         </div>
       </div>
       <div style="display: flex; gap: 12px; align-items: flex-end; margin-top: 12px; flex-wrap: wrap">
         <div class="field" style="min-width: 160px">
-          <label>Time of Day</label>
-          <select v-model="form.timeOfDay" class="select">
+          <label for="habit-tod">Time of Day</label>
+          <select id="habit-tod" v-model="form.timeOfDay" class="select">
             <option>Morning</option>
             <option>Afternoon</option>
             <option>Evening</option>
             <option>Night</option>
           </select>
         </div>
-        <button type="submit" class="btn btn-primary">Save Sadhana</button>
+        <div class="field" style="min-width: 160px">
+          <label for="habit-target">Weekly Target</label>
+          <select id="habit-target" v-model.number="form.targetPerWeek" class="select">
+            <option v-for="n in 7" :key="n" :value="n">{{ n }} {{ n === 1 ? 'day' : 'days' }} / week</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">{{ editingHabit ? 'Save Changes' : 'Save Sadhana' }}</button>
+        <button type="button" class="btn btn-outline" @click="showForm = false">Cancel</button>
       </div>
     </form>
 
@@ -109,12 +176,13 @@ onMounted(() => ws.fetchHabits())
     </div>
 
     <EmptyState
-      v-else-if="!ws.habits.length"
+      v-else-if="!filteredHabits.length"
       icon="flame"
-      title="Begin Your First Daily Ritual"
-      subtitle="Small, faithful practices practiced every sunrise compound into extraordinary mastery."
+      :title="ws.habits.length ? 'No Rituals In This Pillar' : 'Begin Your First Daily Ritual'"
+      subtitle="Small, faithful practices performed every sunrise compound into extraordinary mastery."
     >
-      <button class="btn btn-primary" @click="showAdd = true">Add First Ritual</button>
+      <button v-if="pillarFilter" class="btn btn-outline" @click="pillarFilter = ''">Show All Pillars</button>
+      <button class="btn btn-primary" @click="openCreate">Add Ritual</button>
     </EmptyState>
 
     <div v-else class="table-wrap">
@@ -123,16 +191,17 @@ onMounted(() => ws.fetchHabits())
           <tr>
             <th>Sadhana Ritual</th>
             <th>Pillar</th>
-            <th v-for="d in ws.days" :key="d" style="text-align: center">
-              <div>{{ shortDay(d) }}</div>
+            <th v-for="d in ws.days" :key="d" style="text-align: center" :class="{ 'today-col': d === todayIso }">
+              <div>{{ d === todayIso ? 'Today' : shortDay(d) }}</div>
               <div style="font-size: 0.7rem; opacity: 0.7">{{ dayNum(d) }}</div>
             </th>
+            <th style="text-align: center">Weekly</th>
             <th style="text-align: center">Streak</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="h in ws.habits" :key="h.id">
+          <tr v-for="h in filteredHabits" :key="h.id">
             <td>
               <strong>{{ h.title }}</strong>
               <div style="font-size: 0.78rem; color: var(--text-muted)">
@@ -141,23 +210,34 @@ onMounted(() => ws.fetchHabits())
               </div>
             </td>
             <td><span class="badge" :class="`badge-${h.pillar}`">{{ h.pillar }}</span></td>
-            <td v-for="d in ws.days" :key="d" style="text-align: center">
+            <td v-for="d in ws.days" :key="d" style="text-align: center" :class="{ 'today-col': d === todayIso }">
               <button
                 class="habit-dot"
                 :class="{ checked: h.weekStatus?.[d] }"
                 @click="toggle(h, d)"
                 :aria-label="`Toggle ${h.title} on ${d}`"
+                :aria-pressed="Boolean(h.weekStatus?.[d])"
               >
                 <HeritageIcon v-if="h.weekStatus?.[d]" name="check" :size="14" />
               </button>
+            </td>
+            <td style="text-align: center; font-size: 0.82rem; font-weight: 700">
+              <span :style="{ color: weekDoneCount(h) >= (h.targetPerWeek || 7) ? 'var(--tulsi)' : 'var(--text-secondary)' }">
+                {{ weekDoneCount(h) }}/{{ h.targetPerWeek || 7 }}
+              </span>
             </td>
             <td style="text-align: center">
               <span class="badge badge-gold">🔥 {{ h.streak }}d</span>
             </td>
             <td style="text-align: right">
-              <button class="icon-btn" style="width: 30px; height: 30px" @click="removeHabit(h)" aria-label="Delete habit">
-                <HeritageIcon name="trash" :size="14" />
-              </button>
+              <div style="display: inline-flex; gap: 4px">
+                <button class="icon-btn" style="width: 30px; height: 30px" title="Edit ritual" aria-label="Edit habit" @click="openEdit(h)">
+                  <HeritageIcon name="edit" :size="14" />
+                </button>
+                <button class="icon-btn" style="width: 30px; height: 30px" title="Delete ritual" aria-label="Delete habit" @click="removeHabit(h)">
+                  <HeritageIcon name="trash" :size="14" />
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -167,6 +247,9 @@ onMounted(() => ws.fetchHabits())
 </template>
 
 <style scoped>
+.today-col {
+  background: rgba(182, 138, 45, 0.08);
+}
 .habit-dot {
   width: 32px;
   height: 32px;

@@ -48,6 +48,7 @@ class Config:
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
 
     AUTO_SEED = _bool_env("AUTO_SEED", True)
+    ENABLE_DEMO_LOGIN = _bool_env("ENABLE_DEMO_LOGIN", True)
     EXPORTS_DIR = os.path.join(INSTANCE_DIR, "exports")
     os.makedirs(EXPORTS_DIR, exist_ok=True)
 

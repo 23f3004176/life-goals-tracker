@@ -66,13 +66,18 @@ export const useAppStore = defineStore('app', {
     }
   }),
   getters: {
-    currentQuote: (state) => state.quotes[state.quoteIndex] || null
+    currentQuote: (state) => state.quotes[state.quoteIndex] || null,
+    demoEnabled: (state) => state.health?.features?.demoEnabled ?? true
   },
   actions: {
     applyTheme(mode) {
       this.theme = mode === 'dark' ? 'dark' : 'light'
       localStorage.setItem('sankalp_theme', this.theme)
       document.documentElement.setAttribute('data-theme', this.theme)
+      const meta = document.querySelector('meta[name="theme-color"]')
+      if (meta) {
+        meta.setAttribute('content', this.theme === 'dark' ? '#130f0c' : '#143B40')
+      }
     },
     toggleTheme() {
       this.applyTheme(this.theme === 'dark' ? 'light' : 'dark')

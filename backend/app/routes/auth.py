@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
@@ -8,6 +8,7 @@ from flask_jwt_extended import (
 from ..extensions import db, limiter
 from ..models import User, Notification, utcnow
 from ..auth_utils import active_user_required, current_user, log_activity
+from ..validators import is_valid_email
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -27,18 +28,18 @@ def register():
     name = (data.get("name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
-    title = (data.get("title") or "Aspirant").strip()
+    title = (data.get("title") or "Aspirant").strip()[:120] or "Aspirant"
 
     if len(name) < 2:
         return jsonify({"error": "Please enter your full name (at least 2 characters)."}), 400
-    if "@" not in email or "." not in email:
+    if not is_valid_email(email):
         return jsonify({"error": "Please enter a valid email address."}), 400
-    if len(password) < 6:
-        return jsonify({"error": "Password must be at least 6 characters long."}), 400
+    if len(password) < 6 or len(password) > 128:
+        return jsonify({"error": "Password must be between 6 and 128 characters long."}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with this email already exists."}), 409
 
-    user = User(name=name, email=email, role="user", status="active", title=title)
+    user = User(name=name[:120], email=email, role="user", status="active", title=title)
     user.set_password(password)
     user.last_login_at = utcnow()
     db.session.add(user)
@@ -83,8 +84,11 @@ def login():
 
 
 @auth_bp.post("/demo-login")
+@limiter.limit("30 per minute")
 def demo_login():
     """Convenient one-click demo access for evaluating Aspirant and Admin experiences."""
+    if not current_app.config.get("ENABLE_DEMO_LOGIN", True):
+        return jsonify({"error": "Demo login is disabled in this environment."}), 403
     data = request.get_json(silent=True) or {}
     role = (data.get("role") or "user").strip().lower()
     email = "admin@sankalp.in" if role == "admin" else "aarav@sankalp.in"
@@ -104,7 +108,11 @@ def demo_login():
 @jwt_required(refresh=True)
 def refresh():
     ident = get_jwt_identity()
-    user = db.session.get(User, int(ident)) if ident else None
+    try:
+        user_id = int(ident)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid session."}), 401
+    user = db.session.get(User, user_id)
     if not user or user.status != "active":
         return jsonify({"error": "Invalid session."}), 401
     access, _ = _issue_tokens(user)
@@ -123,13 +131,18 @@ def me():
 def update_profile():
     user = current_user()
     data = request.get_json(silent=True) or {}
-    if "name" in data and len((data["name"] or "").strip()) >= 2:
-        user.name = data["name"].strip()
+    if "name" in data:
+        clean_name = (data["name"] or "").strip()
+        if len(clean_name) < 2:
+            return jsonify({"error": "Name must be at least 2 characters long."}), 400
+        user.name = clean_name[:120]
     if "title" in data:
-        user.title = (data["title"] or "Aspirant").strip()[:120]
+        user.title = (data["title"] or "Aspirant").strip()[:120] or "Aspirant"
     if "motto" in data:
         user.motto = (data["motto"] or "").strip()[:260]
-    if data.get("preferredTheme") in ("light", "dark"):
+    if "preferredTheme" in data:
+        if data["preferredTheme"] not in ("light", "dark"):
+            return jsonify({"error": "Preferred theme must be 'light' or 'dark'."}), 400
         user.preferred_theme = data["preferredTheme"]
     if "dailyFocusTime" in data:
         user.daily_focus_time = (data["dailyFocusTime"] or "").strip()[:40]
@@ -148,8 +161,8 @@ def change_password():
     new_pw = data.get("newPassword") or ""
     if not user.check_password(current_pw):
         return jsonify({"error": "Current password is incorrect."}), 400
-    if len(new_pw) < 6:
-        return jsonify({"error": "New password must be at least 6 characters."}), 400
+    if len(new_pw) < 6 or len(new_pw) > 128:
+        return jsonify({"error": "New password must be between 6 and 128 characters."}), 400
     user.set_password(new_pw)
     db.session.commit()
     log_activity("PASSWORD_CHANGED", "Account password updated.", user, "warning")

@@ -98,8 +98,15 @@ async function enterDemo(role = 'user') {
           >
             <HeritageIcon :name="app.theme === 'dark' ? 'sun' : 'moon'" :size="17" />
           </button>
-          <router-link to="/login" class="btn btn-outline btn-sm">Sign In</router-link>
-          <router-link to="/register" class="btn btn-primary btn-sm">Start Free</router-link>
+          <template v-if="auth.isAuthenticated">
+            <router-link :to="auth.isAdmin ? '/app/admin' : '/app/dashboard'" class="btn btn-primary btn-sm">
+              Open Workspace →
+            </router-link>
+          </template>
+          <template v-else>
+            <router-link to="/login" class="btn btn-outline btn-sm">Sign In</router-link>
+            <router-link to="/register" class="btn btn-primary btn-sm">Start Free</router-link>
+          </template>
         </div>
       </div>
     </header>
@@ -116,14 +123,20 @@ async function enterDemo(role = 'user') {
             daily Sadhana streaks, Swadhyaya journaling, and insightful analytics.
           </p>
           <div class="hero-actions">
-            <button class="btn btn-primary btn-lg" @click="enterDemo('user')">
-              <HeritageIcon name="sparkles" :size="18" />
-              Try Aspirant Demo
-            </button>
-            <button class="btn btn-peacock btn-lg" @click="enterDemo('admin')">
-              <HeritageIcon name="shield" :size="18" />
-              Admin Sabha Demo
-            </button>
+            <template v-if="app.demoEnabled">
+              <button class="btn btn-primary btn-lg" :disabled="auth.loading" @click="enterDemo('user')">
+                <HeritageIcon name="sparkles" :size="18" />
+                Try Aspirant Demo
+              </button>
+              <button class="btn btn-peacock btn-lg" :disabled="auth.loading" @click="enterDemo('admin')">
+                <HeritageIcon name="shield" :size="18" />
+                Admin Sabha Demo
+              </button>
+            </template>
+            <template v-else>
+              <router-link to="/register" class="btn btn-primary btn-lg">Begin Your Sankalp</router-link>
+              <router-link to="/login" class="btn btn-peacock btn-lg">Sign In</router-link>
+            </template>
           </div>
           <div class="hero-trust">
             <span><strong>Vue 3</strong> Frontend</span>
@@ -330,7 +343,7 @@ async function enterDemo(role = 'user') {
         </div>
         <div class="faq-list">
           <div v-for="(f, i) in faqs" :key="f.q" class="faq-item surface-card">
-            <button class="faq-q" @click="openFaq = openFaq === i ? -1 : i">
+            <button class="faq-q" :aria-expanded="openFaq === i" @click="openFaq = openFaq === i ? -1 : i">
               <span>{{ f.q }}</span>
               <span class="faq-sign">{{ openFaq === i ? '−' : '+' }}</span>
             </button>

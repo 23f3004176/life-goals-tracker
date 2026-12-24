@@ -47,7 +47,8 @@ def my_analytics():
         p_data["avgProgress"] = round(p_data["_sum"] / p_data["count"]) if p_data["count"] else 0
         p_data.pop("_sum", None)
 
-    streaks = [h.calculate_streak() for h in habits]
+    habit_dates = [(h, h.completed_dates()) for h in habits]
+    streaks = [h.calculate_streak(dates) for h, dates in habit_dates]
     best_streak = max(streaks) if streaks else 0
 
     # Last 7-day Sadhana completion momentum
@@ -56,7 +57,7 @@ def my_analytics():
     for i in range(6, -1, -1):
         day = today - timedelta(days=i)
         day_str = day.isoformat()
-        done_today = sum(1 for h in habits if day_str in h.completed_dates())
+        done_today = sum(1 for _h, dates in habit_dates if day_str in dates)
         weekly_momentum.append(
             {
                 "date": day_str,

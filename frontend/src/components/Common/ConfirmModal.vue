@@ -1,6 +1,26 @@
 <script setup>
+import { watch, onUnmounted } from 'vue'
 import { useAppStore } from '@/stores/app'
+
 const app = useAppStore()
+
+function onKeydown(e) {
+  if (e.key === 'Escape' && app.confirmState.open) {
+    app.resolveConfirm(false)
+  }
+}
+
+watch(
+  () => app.confirmState.open,
+  (isOpen) => {
+    if (isOpen) window.addEventListener('keydown', onKeydown)
+    else window.removeEventListener('keydown', onKeydown)
+  }
+)
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>
@@ -8,9 +28,8 @@ const app = useAppStore()
     v-if="app.confirmState.open"
     class="modal-backdrop"
     @click.self="app.resolveConfirm(false)"
-    @keydown.esc="app.resolveConfirm(false)"
   >
-    <div class="modal-card" style="max-width: 440px" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width: 440px" role="dialog" aria-modal="true" :aria-label="app.confirmState.title">
       <div class="modal-header">
         <h3>{{ app.confirmState.title }}</h3>
       </div>

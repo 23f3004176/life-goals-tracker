@@ -13,6 +13,7 @@ export const useGoalsStore = defineStore('goals', {
       category: '',
       priority: '',
       status: '',
+      overdue: false,
       sort: 'newest'
     }
   }),
@@ -22,7 +23,8 @@ export const useGoalsStore = defineStore('goals', {
       try {
         const params = {}
         Object.entries(this.filters).forEach(([k, v]) => {
-          if (v) params[k] = v
+          if (v === true) params[k] = 'true'
+          else if (v) params[k] = v
         })
         const res = await api.get('/goals', { params })
         this.goals = res.data.goals || []
@@ -33,12 +35,14 @@ export const useGoalsStore = defineStore('goals', {
     },
     async createGoal(payload) {
       const res = await api.post('/goals', payload)
+      this.analytics = null
       await this.fetchGoals()
       return res.data.goal
     },
     async updateGoal(id, payload) {
       const res = await api.put(`/goals/${id}`, payload)
       const updated = res.data.goal
+      this.analytics = null
       const idx = this.goals.findIndex((g) => g.id === id)
       if (idx !== -1) this.goals[idx] = updated
       else await this.fetchGoals()
@@ -46,16 +50,19 @@ export const useGoalsStore = defineStore('goals', {
     },
     async deleteGoal(id) {
       await api.delete(`/goals/${id}`)
+      this.analytics = null
       this.goals = this.goals.filter((g) => g.id !== id)
     },
     async duplicateGoal(id) {
       const res = await api.post(`/goals/${id}/duplicate`)
+      this.analytics = null
       await this.fetchGoals()
       return res.data.goal
     },
     async addMilestone(goalId, title) {
       const res = await api.post(`/goals/${goalId}/milestones`, { title })
       const updated = res.data.goal
+      this.analytics = null
       const idx = this.goals.findIndex((g) => g.id === goalId)
       if (idx !== -1) this.goals[idx] = updated
       return updated
@@ -63,6 +70,7 @@ export const useGoalsStore = defineStore('goals', {
     async toggleMilestone(goalId, milestoneId, payload = {}) {
       const res = await api.patch(`/goals/${goalId}/milestones/${milestoneId}`, payload)
       const updated = res.data.goal
+      this.analytics = null
       const idx = this.goals.findIndex((g) => g.id === goalId)
       if (idx !== -1) this.goals[idx] = updated
       return updated
@@ -70,12 +78,14 @@ export const useGoalsStore = defineStore('goals', {
     async deleteMilestone(goalId, milestoneId) {
       const res = await api.delete(`/goals/${goalId}/milestones/${milestoneId}`)
       const updated = res.data.goal
+      this.analytics = null
       const idx = this.goals.findIndex((g) => g.id === goalId)
       if (idx !== -1) this.goals[idx] = updated
       return updated
     },
     async adoptTemplate(templateId) {
       const res = await api.post(`/templates/${templateId}/adopt`)
+      this.analytics = null
       await this.fetchGoals()
       return res.data.goal
     },

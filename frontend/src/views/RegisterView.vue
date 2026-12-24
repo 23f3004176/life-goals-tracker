@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -14,7 +14,18 @@ const name = ref('')
 const title = ref('')
 const email = ref('')
 const password = ref('')
+const showPw = ref(false)
 const error = ref('')
+
+const pwStrength = computed(() => {
+  const p = password.value
+  if (!p) return null
+  if (p.length < 6) return { label: 'Too short (min 6 chars)', cls: 'weak' }
+  const score = [/[A-Z]/.test(p), /[0-9]/.test(p), /[^A-Za-z0-9]/.test(p), p.length >= 10].filter(Boolean).length
+  if (score >= 3) return { label: 'Strong password', cls: 'strong' }
+  if (score >= 1) return { label: 'Good password', cls: 'good' }
+  return { label: 'Fair — add numbers or symbols', cls: 'fair' }
+})
 
 async function handleRegister() {
   error.value = ''
@@ -69,7 +80,7 @@ async function handleRegister() {
           <div class="form-grid-2">
             <div class="field">
               <label for="reg-name">Full Name *</label>
-              <input id="reg-name" v-model="name" class="input" placeholder="e.g., Priya Sharma" required />
+              <input id="reg-name" v-model="name" class="input" placeholder="e.g., Priya Sharma" required autocomplete="name" />
             </div>
             <div class="field">
               <label for="reg-title">Calling / Role</label>
@@ -79,12 +90,27 @@ async function handleRegister() {
 
           <div class="field">
             <label for="reg-email">Email Address *</label>
-            <input id="reg-email" v-model="email" type="email" class="input" placeholder="you@example.com" required />
+            <input id="reg-email" v-model="email" type="email" class="input" placeholder="you@example.com" required autocomplete="email" />
           </div>
 
           <div class="field">
             <label for="reg-password">Password (min 6 chars) *</label>
-            <input id="reg-password" v-model="password" type="password" class="input" placeholder="Create a strong password" required minlength="6" />
+            <div class="pw-wrap">
+              <input
+                id="reg-password"
+                v-model="password"
+                :type="showPw ? 'text' : 'password'"
+                class="input"
+                placeholder="Create a strong password"
+                required
+                minlength="6"
+                autocomplete="new-password"
+              />
+              <button type="button" class="pw-toggle" @click="showPw = !showPw">
+                {{ showPw ? 'Hide' : 'Show' }}
+              </button>
+            </div>
+            <span v-if="pwStrength" class="pw-hint" :class="pwStrength.cls">{{ pwStrength.label }}</span>
           </div>
 
           <button type="submit" class="btn btn-primary btn-lg" :disabled="auth.loading" style="width: 100%">
@@ -172,6 +198,28 @@ async function handleRegister() {
   flex-direction: column;
   gap: 16px;
 }
+.pw-wrap {
+  position: relative;
+}
+.pw-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+.pw-hint {
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.pw-hint.weak { color: var(--danger); }
+.pw-hint.fair { color: var(--saffron); }
+.pw-hint.good { color: var(--peacock); }
+.pw-hint.strong { color: var(--tulsi); }
 .auth-switch {
   margin-top: 22px;
   text-align: center;

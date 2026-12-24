@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -12,6 +12,7 @@ const auth = useAuthStore()
 const app = useAppStore()
 
 const showNotifs = ref(false)
+const notifAnchorRef = ref(null)
 
 const navItems = computed(() => {
   const items = [
@@ -33,6 +34,7 @@ const initials = computed(() => {
   const name = auth.user?.name || 'A'
   return name
     .split(' ')
+    .filter(Boolean)
     .map((p) => p[0])
     .join('')
     .slice(0, 2)
@@ -60,13 +62,37 @@ async function openNotifs() {
 }
 
 async function markAllRead() {
-  await app.markAllNotificationsRead()
-  app.toast('All notifications marked read.', 'success')
+  try {
+    await app.markAllNotificationsRead()
+    app.toast('All notifications marked read.', 'success')
+  } catch {
+    app.toast('Could not mark notifications read.', 'error')
+  }
+}
+
+function handleDocumentClick(e) {
+  if (showNotifs.value && notifAnchorRef.value && !notifAnchorRef.value.contains(e.target)) {
+    showNotifs.value = false
+  }
+}
+
+function handleKeydown(e) {
+  if (e.key === 'Escape') {
+    showNotifs.value = false
+    app.sidebarOpen = false
+  }
 }
 
 onMounted(() => {
   app.fetchNotifications()
   app.fetchHealth()
+  document.addEventListener('click', handleDocumentClick)
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleDocumentClick)
+  window.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
@@ -155,8 +181,13 @@ onMounted(() => {
             <HeritageIcon :name="app.theme === 'dark' ? 'sun' : 'moon'" :size="17" />
           </button>
 
-          <div class="notif-anchor">
-            <button class="icon-btn" @click="openNotifs" aria-label="Notifications">
+          <div ref="notifAnchorRef" class="notif-anchor">
+            <button
+              class="icon-btn"
+              @click="openNotifs"
+              aria-label="Notifications"
+              :aria-expanded="showNotifs"
+            >
               <HeritageIcon name="bell" :size="17" />
               <span v-if="app.unreadCount > 0" class="notif-badge">{{ app.unreadCount }}</span>
             </button>

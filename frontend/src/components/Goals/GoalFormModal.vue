@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import { PILLARS, CATEGORIES } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 
@@ -27,10 +27,20 @@ const newMilestone = ref('')
 const error = ref('')
 const saving = ref(false)
 
+function onKeydown(e) {
+  if (e.key === 'Escape' && props.open && !saving.value) {
+    emit('close')
+  }
+}
+
 watch(
   () => [props.open, props.goal],
   () => {
     error.value = ''
+    saving.value = false
+    if (props.open) window.addEventListener('keydown', onKeydown)
+    else window.removeEventListener('keydown', onKeydown)
+
     if (props.goal) {
       form.value = {
         title: props.goal.title || '',
@@ -70,6 +80,21 @@ watch(
   { immediate: true }
 )
 
+watch(
+  () => form.value.milestones,
+  (ms) => {
+    if (ms && ms.length > 0) {
+      const done = ms.filter((m) => m.completed).length
+      form.value.progress = Math.round((done / ms.length) * 100)
+    }
+  },
+  { deep: true }
+)
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+})
+
 function addMilestone() {
   const t = newMilestone.value.trim()
   if (!t) return
@@ -95,7 +120,7 @@ function submit() {
 </script>
 
 <template>
-  <div v-if="open" class="modal-backdrop" @click.self="emit('close')" @keydown.esc="emit('close')">
+  <div v-if="open" class="modal-backdrop" @click.self="!saving && emit('close')">
     <div class="modal-card" role="dialog" aria-modal="true" :aria-label="goal ? 'Edit Goal' : 'Create Goal'">
       <div class="modal-header">
         <div>

@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { extractError } from '@/services/api'
 import { useGoalsStore } from '@/stores/goals'
 import { useAppStore, PILLARS, CATEGORIES } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
@@ -8,6 +10,8 @@ import GoalCard from '@/components/Goals/GoalCard.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
 import GoalDetailDrawer from '@/components/Goals/GoalDetailDrawer.vue'
 
+const route = useRoute()
+const router = useRouter()
 const goalsStore = useGoalsStore()
 const app = useAppStore()
 
@@ -20,6 +24,11 @@ const showExports = ref(false)
 const selectedGoal = computed(() =>
   goalsStore.goals.find((g) => g.id === selectedGoalId.value) || null
 )
+
+const hasActiveFilters = computed(() => {
+  const f = goalsStore.filters
+  return Boolean(f.search || f.pillar || f.category || f.priority || f.status || f.overdue)
+})
 
 const kanbanColumns = computed(() => [
   { key: 'active', label: 'Active Pledge', items: goalsStore.goals.filter((g) => g.status === 'active' || g.status === 'paused') },
@@ -49,7 +58,7 @@ async function handleSave(payload, done) {
     showForm.value = false
     editingGoal.value = null
   } catch (err) {
-    app.toast(err.response?.data?.error || 'Could not save goal.', 'error')
+    app.toast(extractError(err, 'Could not save goal.'), 'error')
   } finally {
     done()
   }
@@ -67,8 +76,8 @@ async function handleDelete(goal) {
     await goalsStore.deleteGoal(goal.id)
     if (selectedGoalId.value === goal.id) selectedGoalId.value = null
     app.toast('Sankalp removed.', 'info')
-  } catch {
-    app.toast('Failed to delete goal.', 'error')
+  } catch (err) {
+    app.toast(extractError(err, 'Failed to delete goal.'), 'error')
   }
 }
 
@@ -76,8 +85,8 @@ async function handleDuplicate(goal) {
   try {
     await goalsStore.duplicateGoal(goal.id)
     app.toast('Sankalp duplicated.', 'success')
-  } catch {
-    app.toast('Failed to duplicate goal.', 'error')
+  } catch (err) {
+    app.toast(extractError(err, 'Failed to duplicate goal.'), 'error')
   }
 }
 
@@ -85,8 +94,8 @@ async function handleComplete(goal) {
   try {
     await goalsStore.updateGoal(goal.id, { status: 'completed', progress: 100 })
     app.toast(`Sankalp Siddha! "${goal.title}" completed.`, 'success')
-  } catch {
-    app.toast('Could not update status.', 'error')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not update status.'), 'error')
   }
 }
 
@@ -94,30 +103,43 @@ async function handleStatusChange(goal, status) {
   try {
     await goalsStore.updateGoal(goal.id, { status })
     app.toast(`Moved to ${status.replace('_', ' ')}.`, 'info')
-  } catch {
-    app.toast('Could not change status.', 'error')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not change status.'), 'error')
   }
 }
 
 async function handleToggleMs(goalId, ms) {
-  await goalsStore.toggleMilestone(goalId, ms.id, { completed: !ms.completed })
+  try {
+    await goalsStore.toggleMilestone(goalId, ms.id, { completed: !ms.completed })
+  } catch (err) {
+    app.toast(extractError(err, 'Could not update milestone.'), 'error')
+  }
 }
 
 async function handleAddMs(goalId, title) {
-  await goalsStore.addMilestone(goalId, title)
-  app.toast('Milestone added.', 'success')
+  try {
+    await goalsStore.addMilestone(goalId, title)
+    app.toast('Milestone added.', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not add milestone.'), 'error')
+  }
 }
 
 async function handleDeleteMs(goalId, msId) {
-  await goalsStore.deleteMilestone(goalId, msId)
+  try {
+    await goalsStore.deleteMilestone(goalId, msId)
+    app.toast('Milestone removed.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not remove milestone.'), 'error')
+  }
 }
 
 async function exportInstant(fmt) {
   try {
     await goalsStore.downloadBlob(`/goals/export/${fmt}`, `sankalp_goals.${fmt}`)
     app.toast(`Downloaded sankalp_goals.${fmt}`, 'success')
-  } catch {
-    app.toast('Export failed.', 'error')
+  } catch (err) {
+    app.toast(extractError(err, 'Export failed.'), 'error')
   }
 }
 
@@ -131,13 +153,21 @@ async function queueAsyncExport() {
       'success'
     )
     showExports.value = true
-  } catch {
-    app.toast('Could not queue background export.', 'error')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not queue background export.'), 'error')
   }
 }
 
 function clearFilters() {
-  goalsStore.filters = { search: '', pillar: '', category: '', priority: '', status: '', sort: 'newest' }
+  goalsStore.filters = {
+    search: '',
+    pillar: '',
+    category: '',
+    priority: '',
+    status: '',
+    overdue: false,
+    sort: 'newest'
+  }
 }
 
 function printPage() {
@@ -150,14 +180,23 @@ watch(
   () => {
     clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
-      goalsStore.fetchGoals()
+      goalsStore.fetchGoals().catch(() => app.toast('Could not refresh goals.', 'error'))
     }, 180)
   }
 )
 
 onMounted(async () => {
-  await goalsStore.fetchGoals()
-  await goalsStore.fetchExportJobs()
+  try {
+    await goalsStore.fetchGoals()
+    await goalsStore.fetchExportJobs()
+    const targetId = Number(route.query.goal)
+    if (targetId && goalsStore.goals.some((g) => g.id === targetId)) {
+      selectedGoalId.value = targetId
+      router.replace({ path: '/app/goals', query: {} })
+    }
+  } catch (err) {
+    app.toast(extractError(err, 'Could not load goals.'), 'error')
+  }
 })
 </script>
 
@@ -178,7 +217,7 @@ onMounted(async () => {
         <button class="btn btn-peacock btn-sm" @click="queueAsyncExport">
           <HeritageIcon name="server" :size="15" /> Celery Export
         </button>
-        <button class="btn btn-outline btn-sm" @click="printPage" title="Print Report">
+        <button class="btn btn-outline btn-sm" @click="printPage" title="Print Report" aria-label="Print Report">
           <HeritageIcon name="print" :size="15" />
         </button>
         <button class="btn btn-primary btn-sm" @click="openCreate">
@@ -218,27 +257,36 @@ onMounted(async () => {
           v-model="goalsStore.filters.search"
           class="search-input"
           placeholder="Search titles, intentions, or tags..."
+          aria-label="Search goals"
         />
       </div>
 
-      <select v-model="goalsStore.filters.pillar" class="select f-sel">
+      <select v-model="goalsStore.filters.pillar" class="select f-sel" aria-label="Filter by pillar">
         <option value="">All Pillars</option>
         <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
       </select>
 
-      <select v-model="goalsStore.filters.category" class="select f-sel">
+      <select v-model="goalsStore.filters.category" class="select f-sel" aria-label="Filter by category">
         <option value="">All Categories</option>
         <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c.charAt(0).toUpperCase() + c.slice(1) }}</option>
       </select>
 
-      <select v-model="goalsStore.filters.priority" class="select f-sel">
+      <select v-model="goalsStore.filters.priority" class="select f-sel" aria-label="Filter by priority">
         <option value="">All Priorities</option>
         <option value="high">High</option>
         <option value="medium">Medium</option>
         <option value="low">Low</option>
       </select>
 
-      <select v-model="goalsStore.filters.sort" class="select f-sel">
+      <select v-model="goalsStore.filters.status" class="select f-sel" aria-label="Filter by status">
+        <option value="">All Statuses</option>
+        <option value="active">Active</option>
+        <option value="in_progress">In Progress</option>
+        <option value="paused">Paused</option>
+        <option value="completed">Completed</option>
+      </select>
+
+      <select v-model="goalsStore.filters.sort" class="select f-sel" aria-label="Sort goals">
         <option value="newest">Recently Updated</option>
         <option value="deadline">Nearest Deadline</option>
         <option value="priority">Highest Priority</option>
@@ -246,14 +294,26 @@ onMounted(async () => {
         <option value="progress_asc">Progress: Low → High</option>
       </select>
 
+      <button
+        class="btn btn-sm"
+        :class="goalsStore.filters.overdue ? 'btn-danger' : 'btn-outline'"
+        @click="goalsStore.filters.overdue = !goalsStore.filters.overdue"
+      >
+        Overdue
+      </button>
+
+      <button v-if="hasActiveFilters" class="btn btn-ghost btn-sm" @click="clearFilters">
+        Reset
+      </button>
+
       <div class="view-switch">
-        <button :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'" title="Grid View">
+        <button :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'" title="Grid View" aria-label="Grid View">
           <HeritageIcon name="grid" :size="15" />
         </button>
-        <button :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" title="List View">
+        <button :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" title="List View" aria-label="List View">
           <HeritageIcon name="list" :size="15" />
         </button>
-        <button :class="{ active: viewMode === 'kanban' }" @click="viewMode = 'kanban'" title="Kanban Board">
+        <button :class="{ active: viewMode === 'kanban' }" @click="viewMode = 'kanban'" title="Kanban Board" aria-label="Kanban Board">
           <HeritageIcon name="kanban" :size="15" />
         </button>
       </div>
@@ -271,7 +331,7 @@ onMounted(async () => {
       subtitle="Begin a fresh intention or adjust your filters to reveal your goals."
     >
       <button class="btn btn-primary" @click="openCreate">Create First Sankalp</button>
-      <button class="btn btn-outline" @click="clearFilters">Clear Filters</button>
+      <button v-if="hasActiveFilters" class="btn btn-outline" @click="clearFilters">Clear Filters</button>
     </EmptyState>
 
     <!-- Grid View -->
@@ -317,11 +377,49 @@ onMounted(async () => {
                 <span style="font-size: 0.8rem; font-weight: 700">{{ g.progress }}%</span>
               </div>
             </td>
-            <td style="white-space: nowrap">{{ g.targetDate || '—' }}</td>
+            <td style="white-space: nowrap">
+              <span>{{ g.targetDate || '—' }}</span>
+              <span v-if="g.isOverdue" class="badge badge-high" style="margin-left: 6px">Overdue</span>
+            </td>
             <td class="no-print">
               <div style="display: flex; gap: 4px">
-                <button class="icon-btn" style="width: 30px; height: 30px" @click="openEdit(g)"><HeritageIcon name="edit" :size="14" /></button>
-                <button class="icon-btn" style="width: 30px; height: 30px" @click="handleDelete(g)"><HeritageIcon name="trash" :size="14" /></button>
+                <button
+                  v-if="g.status !== 'completed'"
+                  class="icon-btn"
+                  style="width: 30px; height: 30px"
+                  title="Mark Complete"
+                  aria-label="Mark goal complete"
+                  @click="handleComplete(g)"
+                >
+                  <HeritageIcon name="check" :size="14" />
+                </button>
+                <button
+                  class="icon-btn"
+                  style="width: 30px; height: 30px"
+                  title="Edit"
+                  aria-label="Edit goal"
+                  @click="openEdit(g)"
+                >
+                  <HeritageIcon name="edit" :size="14" />
+                </button>
+                <button
+                  class="icon-btn"
+                  style="width: 30px; height: 30px"
+                  title="Duplicate"
+                  aria-label="Duplicate goal"
+                  @click="handleDuplicate(g)"
+                >
+                  <HeritageIcon name="copy" :size="14" />
+                </button>
+                <button
+                  class="icon-btn"
+                  style="width: 30px; height: 30px"
+                  title="Delete"
+                  aria-label="Delete goal"
+                  @click="handleDelete(g)"
+                >
+                  <HeritageIcon name="trash" :size="14" />
+                </button>
               </div>
             </td>
           </tr>
@@ -337,8 +435,11 @@ onMounted(async () => {
           <span class="badge badge-neutral">{{ col.items.length }}</span>
         </div>
         <div v-for="g in col.items" :key="g.id" class="kanban-card surface-card" @click="selectedGoalId = g.id">
-          <div style="display: flex; justify-content: space-between; gap: 6px; margin-bottom: 6px">
-            <span class="badge" :class="`badge-${g.pillar}`">{{ g.pillar }}</span>
+          <div style="display: flex; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap">
+            <div style="display: flex; gap: 5px; flex-wrap: wrap">
+              <span class="badge" :class="`badge-${g.pillar}`">{{ g.pillar }}</span>
+              <span v-if="g.status === 'paused'" class="badge badge-neutral">Paused</span>
+            </div>
             <span class="badge" :class="`badge-${g.priority}`">{{ g.priority }}</span>
           </div>
           <strong style="font-size: 0.92rem; display: block; margin-bottom: 8px">{{ g.title }}</strong>
@@ -348,6 +449,7 @@ onMounted(async () => {
           <div class="kanban-move" @click.stop>
             <button v-if="col.key !== 'active'" @click="handleStatusChange(g, 'active')">← Active</button>
             <button v-if="col.key !== 'in_progress'" @click="handleStatusChange(g, 'in_progress')">In Sadhana</button>
+            <button v-if="g.status !== 'paused' && col.key !== 'completed'" @click="handleStatusChange(g, 'paused')">Pause</button>
             <button v-if="col.key !== 'completed'" @click="handleStatusChange(g, 'completed')">Done ✓</button>
           </div>
         </div>

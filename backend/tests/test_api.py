@@ -142,3 +142,131 @@ def test_admin_can_trigger_celery_jobs_and_manage_quotes(client):
         json={"sanskrit": "सत्यमेव जयते", "meaning": "Truth alone triumphs", "source": "Mundaka Upanishad"},
     )
     assert q.status_code == 201
+
+    tpl = client.post(
+        "/api/admin/templates",
+        headers=admin_headers,
+        json={
+            "title": "30-Day Sanskrit Shloka Study",
+            "pillar": "moksha",
+            "category": "spiritual",
+            "durationDays": 30,
+            "milestones": ["Learn 10 verses", "Write commentary"],
+        },
+    )
+    assert tpl.status_code == 201
+    tpl_id = tpl.get_json()["template"]["id"]
+
+    listed = client.get("/api/admin/templates", headers=admin_headers)
+    assert listed.status_code == 200
+    assert any(t["id"] == tpl_id for t in listed.get_json()["templates"])
+
+    deleted = client.delete(f"/api/admin/templates/{tpl_id}", headers=admin_headers)
+    assert deleted.status_code == 200
+
+
+def test_validation_csv_sanitization_and_idor_guards(client):
+    user_headers = _login(client, "aarav@sankalp.in", "Aspirant@123")
+    admin_headers = _login(client, "admin@sankalp.in", "Admin@123")
+
+    # Invalid registration email rejected
+    bad_reg = client.post(
+        "/api/auth/register",
+        json={"name": "Test User", "email": "not-an-email", "password": "Password123"},
+    )
+    assert bad_reg.status_code == 400
+
+    # Invalid goal progress and targetDate return 400 cleanly instead of 500
+    bad_prog = client.post(
+        "/api/goals",
+        headers=user_headers,
+        json={"title": "Test", "progress": "invalid"},
+    )
+    assert bad_prog.status_code == 400
+
+    bad_date = client.post(
+        "/api/goals",
+        headers=user_headers,
+        json={"title": "Test", "targetDate": "not-a-date"},
+    )
+    assert bad_date.status_code == 400
+
+    # CSV formula injection sanitization
+    formula_goal = client.post(
+        "/api/goals",
+        headers=user_headers,
+        json={"title": "=CMD|' /C calc'!A0", "tags": "+SUM(1,2)"},
+    )
+    assert formula_goal.status_code == 201
+    gid = formula_goal.get_json()["goal"]["id"]
+
+    csv_resp = client.get("/api/goals/export/csv", headers=user_headers)
+    assert csv_resp.status_code == 200
+    assert b"'=CMD" in csv_resp.data
+    assert b"'+SUM" in csv_resp.data
+
+    # Journal linking works for own goal and unlinks cleanly when goal is deleted
+    j_ok = client.post(
+        "/api/journal",
+        headers=user_headers,
+        json={"title": "Linked reflection", "mood": "calm", "goalId": gid},
+    )
+    assert j_ok.status_code == 201
+    assert j_ok.get_json()["entry"]["goalTitle"] == "=CMD|' /C calc'!A0"
+
+    # Admin creates a private goal; user cannot link journal to admin's goal (IDOR guard)
+    admin_goal = client.post(
+        "/api/goals",
+        headers=admin_headers,
+        json={"title": "Admin Private Goal"},
+    )
+    assert admin_goal.status_code == 201
+    admin_gid = admin_goal.get_json()["goal"]["id"]
+
+    j_idor = client.post(
+        "/api/journal",
+        headers=user_headers,
+        json={"title": "Cross-user attempt", "goalId": admin_gid},
+    )
+    assert j_idor.status_code == 400
+
+    # Deleting goal linked from journal leaves journal intact with goalId=None
+    del_goal = client.delete(f"/api/goals/{gid}", headers=user_headers)
+    assert del_goal.status_code == 200
+    j_list = client.get("/api/journal", headers=user_headers)
+    matched = [e for e in j_list.get_json()["entries"] if e["id"] == j_ok.get_json()["entry"]["id"]]
+    assert matched and matched[0]["goalId"] is None
+
+
+def test_habit_update_date_validation_and_milestone_completion_sync(client):
+    headers = _login(client, "aarav@sankalp.in", "Aspirant@123")
+
+    # Habit update & invalid toggle date
+    h = client.post("/api/habits", headers=headers, json={"title": "Pranayama", "targetPerWeek": 5})
+    assert h.status_code == 201
+    hid = h.get_json()["habit"]["id"]
+
+    upd = client.put(f"/api/habits/{hid}", headers=headers, json={"title": "Nadi Shodhana", "targetPerWeek": 6})
+    assert upd.status_code == 200
+    assert upd.get_json()["habit"]["title"] == "Nadi Shodhana"
+    assert upd.get_json()["habit"]["targetPerWeek"] == 6
+
+    bad_toggle = client.post(f"/api/habits/{hid}/toggle", headers=headers, json={"date": "bad-date"})
+    assert bad_toggle.status_code == 400
+
+    # Completing a goal via PUT syncs its milestones to completed=True
+    g = client.post(
+        "/api/goals",
+        headers=headers,
+        json={
+            "title": "Finish Milestone Sync",
+            "milestones": [{"title": "Step 1"}, {"title": "Step 2"}],
+        },
+    )
+    assert g.status_code == 201
+    gid = g.get_json()["goal"]["id"]
+
+    done = client.put(f"/api/goals/{gid}", headers=headers, json={"status": "completed", "progress": 100})
+    assert done.status_code == 200
+    assert all(m["completed"] for m in done.get_json()["goal"]["milestones"])
+

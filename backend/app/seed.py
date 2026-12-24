@@ -19,6 +19,9 @@ def _d(offset_days: int) -> str:
     return (date.today() + timedelta(days=offset_days)).isoformat()
 
 
+from sqlalchemy.exc import IntegrityError
+
+
 def seed_database():
     """Idempotent rich heritage seed data."""
     if User.query.first() is not None:
@@ -604,4 +607,7 @@ def seed_database():
         ]
     )
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()

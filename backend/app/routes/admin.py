@@ -2,6 +2,7 @@ import csv
 import io
 import json
 from flask import Blueprint, request, jsonify, Response, current_app
+from sqlalchemy import func
 from ..extensions import db, cache, check_redis_connection
 from ..models import (
     User,
@@ -13,6 +14,8 @@ from ..models import (
     ActivityLog,
     ExportJob,
     PURUSHARTHAS,
+    GOAL_CATEGORIES,
+    GOAL_PRIORITIES,
     utcnow,
 )
 from ..auth_utils import admin_required, current_user, log_activity
@@ -21,6 +24,7 @@ from ..tasks import (
     execute_sadhana_digest,
     execute_platform_analytics_refresh,
 )
+from ..validators import parse_int, sanitize_csv_cell
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -34,18 +38,20 @@ def _clear_content_cache():
 @admin_bp.get("/overview")
 @admin_required
 def overview():
-    total_users = User.query.count()
-    active_users = User.query.filter_by(status="active").count()
-    admin_users = User.query.filter_by(role="admin").count()
-    goals = Goal.query.all()
-    total_goals = len(goals)
-    completed_goals = sum(1 for g in goals if g.status == "completed")
-    avg_completion = round(sum(g.progress for g in goals) / total_goals) if total_goals else 0
-    flagged_goals = sum(1 for g in goals if g.flagged)
+    total_users = db.session.query(func.count(User.id)).scalar() or 0
+    active_users = db.session.query(func.count(User.id)).filter(User.status == "active").scalar() or 0
+    admin_users = db.session.query(func.count(User.id)).filter(User.role == "admin").scalar() or 0
+
+    total_goals = db.session.query(func.count(Goal.id)).scalar() or 0
+    completed_goals = db.session.query(func.count(Goal.id)).filter(Goal.status == "completed").scalar() or 0
+    flagged_goals = db.session.query(func.count(Goal.id)).filter(Goal.flagged.is_(True)).scalar() or 0
+    avg_raw = db.session.query(func.avg(Goal.progress)).scalar()
+    avg_completion = round(float(avg_raw)) if avg_raw is not None else 0
 
     pillar_distribution = {p: 0 for p in PURUSHARTHAS}
-    for g in goals:
-        pillar_distribution[g.pillar] = pillar_distribution.get(g.pillar, 0) + 1
+    for pillar_key, cnt in db.session.query(Goal.pillar, func.count(Goal.id)).group_by(Goal.pillar).all():
+        if pillar_key in pillar_distribution:
+            pillar_distribution[pillar_key] = cnt
 
     redis_ok, redis_msg = check_redis_connection(current_app.config["REDIS_URL"])
     return jsonify(
@@ -58,11 +64,11 @@ def overview():
                 "completedGoals": completed_goals,
                 "avgCompletion": avg_completion,
                 "flaggedGoals": flagged_goals,
-                "habitsCount": Habit.query.count(),
-                "journalCount": JournalEntry.query.count(),
-                "quotesCount": WisdomQuote.query.count(),
-                "templatesCount": GoalTemplate.query.count(),
-                "exportJobsCount": ExportJob.query.count(),
+                "habitsCount": db.session.query(func.count(Habit.id)).scalar() or 0,
+                "journalCount": db.session.query(func.count(JournalEntry.id)).scalar() or 0,
+                "quotesCount": db.session.query(func.count(WisdomQuote.id)).scalar() or 0,
+                "templatesCount": db.session.query(func.count(GoalTemplate.id)).scalar() or 0,
+                "exportJobsCount": db.session.query(func.count(ExportJob.id)).scalar() or 0,
             },
             "pillarDistribution": pillar_distribution,
             "system": {
@@ -133,8 +139,10 @@ def delete_user(user_id: int):
     if target.id == actor.id:
         return jsonify({"error": "You cannot delete your own active admin account."}), 400
     email = target.email
+    target_id = target.id
     db.session.delete(target)
     db.session.commit()
+    cache.delete(f"analytics_user_{target_id}")
     cache.delete("admin_overview_stats")
     log_activity("ADMIN_USER_DELETED", f"Removed user account: {email}", actor, "warning")
     return jsonify({"message": f"User {email} removed."})
@@ -188,8 +196,11 @@ def admin_delete_goal(goal_id: int):
     if not goal:
         return jsonify({"error": "Goal not found."}), 404
     title = goal.title
+    owner_id = goal.user_id
+    JournalEntry.query.filter_by(goal_id=goal.id).update({"goal_id": None})
     db.session.delete(goal)
     db.session.commit()
+    cache.delete(f"analytics_user_{owner_id}")
     cache.delete("admin_overview_stats")
     log_activity("ADMIN_GOAL_REMOVED", f"Removed goal '{title}'", actor, "warning")
     return jsonify({"message": "Goal removed."})
@@ -213,7 +224,7 @@ def admin_create_quote():
         sanskrit=data["sanskrit"].strip(),
         transliteration=(data.get("transliteration") or "").strip(),
         meaning=data["meaning"].strip(),
-        source=(data.get("source") or "Subhashita").strip(),
+        source=(data.get("source") or "Subhashita").strip()[:120],
         pillar=data.get("pillar", "dharma") if data.get("pillar") in PURUSHARTHAS else "dharma",
         is_active=True,
     )
@@ -238,6 +249,13 @@ def admin_delete_quote(quote_id: int):
     return jsonify({"message": "Quote deleted."})
 
 
+@admin_bp.get("/templates")
+@admin_required
+def admin_list_templates():
+    templates = GoalTemplate.query.order_by(GoalTemplate.id.desc()).all()
+    return jsonify({"templates": [t.to_dict() for t in templates]})
+
+
 @admin_bp.post("/templates")
 @admin_required
 def admin_create_template():
@@ -249,15 +267,30 @@ def admin_create_template():
     milestones = data.get("milestones") or []
     if isinstance(milestones, str):
         milestones = [m.strip() for m in milestones.splitlines() if m.strip()]
+    elif not isinstance(milestones, list):
+        return jsonify({"error": "Milestones must be a list or newline-separated text."}), 400
+
+    try:
+        duration_days = parse_int(data.get("durationDays"), 90, min_val=7, max_val=3650)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    category = (data.get("category") or "personal").strip().lower()
+    if category not in GOAL_CATEGORIES:
+        category = "personal"
+    priority = (data.get("priority") or "medium").strip().lower()
+    if priority not in GOAL_PRIORITIES:
+        priority = "medium"
+
     tpl = GoalTemplate(
         title=title[:200],
         subtitle=(data.get("subtitle") or "").strip()[:240],
         description=(data.get("description") or "").strip(),
         intention=(data.get("intention") or "").strip(),
         pillar=data.get("pillar", "dharma") if data.get("pillar") in PURUSHARTHAS else "dharma",
-        category=(data.get("category") or "personal").strip(),
-        priority=(data.get("priority") or "medium").strip(),
-        duration_days=max(7, int(data.get("durationDays") or 90)),
+        category=category,
+        priority=priority,
+        duration_days=duration_days,
         milestones_json=json.dumps(milestones),
         featured=True,
     )
@@ -320,8 +353,8 @@ def export_platform_csv():
         writer.writerow(
             [
                 g.id,
-                g.owner.email if g.owner else "",
-                g.title,
+                sanitize_csv_cell(g.owner.email if g.owner else ""),
+                sanitize_csv_cell(g.title),
                 g.pillar,
                 g.category,
                 g.priority,

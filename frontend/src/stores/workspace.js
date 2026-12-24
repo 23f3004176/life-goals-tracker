@@ -25,6 +25,12 @@ export const useWorkspaceStore = defineStore('workspace', {
       this.habits.push(res.data.habit)
       return res.data.habit
     },
+    async updateHabit(id, payload) {
+      const res = await api.put(`/habits/${id}`, payload)
+      const idx = this.habits.findIndex((h) => h.id === id)
+      if (idx !== -1) this.habits[idx] = res.data.habit
+      return res.data.habit
+    },
     async deleteHabit(id) {
       await api.delete(`/habits/${id}`)
       this.habits = this.habits.filter((h) => h.id !== id)

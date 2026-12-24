@@ -1,5 +1,8 @@
 import { defineStore } from 'pinia'
 import api, { extractError } from '@/services/api'
+import { useGoalsStore } from '@/stores/goals'
+import { useWorkspaceStore } from '@/stores/workspace'
+import { useAppStore } from '@/stores/app'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -13,12 +16,23 @@ export const useAuthStore = defineStore('auth', {
     isAdmin: (state) => state.user?.role === 'admin'
   },
   actions: {
+    _resetUserStores() {
+      useGoalsStore().$reset()
+      useWorkspaceStore().$reset()
+      const app = useAppStore()
+      app.notifications = []
+      app.unreadCount = 0
+    },
     _setSession(data) {
+      this._resetUserStores()
       this.accessToken = data.accessToken
       this.user = data.user
       localStorage.setItem('sankalp_access_token', data.accessToken)
       if (data.refreshToken) {
         localStorage.setItem('sankalp_refresh_token', data.refreshToken)
+      }
+      if (data.user?.preferredTheme && !localStorage.getItem('sankalp_theme')) {
+        useAppStore().applyTheme(data.user.preferredTheme)
       }
     },
     async init() {
@@ -78,19 +92,28 @@ export const useAuthStore = defineStore('auth', {
       return this.user
     },
     async updateProfile(payload) {
-      const res = await api.put('/auth/profile', payload)
-      this.user = res.data.user
-      return this.user
+      try {
+        const res = await api.put('/auth/profile', payload)
+        this.user = res.data.user
+        return this.user
+      } catch (err) {
+        throw new Error(extractError(err, 'Could not update profile.'))
+      }
     },
     async changePassword(currentPassword, newPassword) {
-      const res = await api.put('/auth/password', { currentPassword, newPassword })
-      return res.data
+      try {
+        const res = await api.put('/auth/password', { currentPassword, newPassword })
+        return res.data
+      } catch (err) {
+        throw new Error(extractError(err, 'Could not change password.'))
+      }
     },
     logout() {
       this.user = null
       this.accessToken = ''
       localStorage.removeItem('sankalp_access_token')
       localStorage.removeItem('sankalp_refresh_token')
+      this._resetUserStores()
     }
   }
 })

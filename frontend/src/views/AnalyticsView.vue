@@ -1,11 +1,15 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { extractError } from '@/services/api'
 import { useGoalsStore } from '@/stores/goals'
-import { PILLARS } from '@/stores/app'
+import { useAppStore, PILLARS } from '@/stores/app'
 import Charts from '@/components/Common/Charts.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 
 const goalsStore = useGoalsStore()
+const app = useAppStore()
+const loading = ref(false)
+
 const data = computed(() => goalsStore.analytics)
 const summary = computed(() => data.value?.summary || {})
 
@@ -30,7 +34,27 @@ const categoryRows = computed(() => {
   return Object.entries(map).sort((a, b) => b[1] - a[1])
 })
 
-onMounted(() => goalsStore.fetchAnalytics())
+const priorityRows = computed(() => {
+  const map = data.value?.priorityCounts || {}
+  return [
+    { key: 'high', label: 'High Priority', count: map.high || 0 },
+    { key: 'medium', label: 'Medium Priority', count: map.medium || 0 },
+    { key: 'low', label: 'Low Priority', count: map.low || 0 }
+  ]
+})
+
+async function refresh() {
+  loading.value = true
+  try {
+    await goalsStore.fetchAnalytics()
+  } catch (err) {
+    app.toast(extractError(err, 'Could not load Drishti analytics.'), 'error')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(refresh)
 </script>
 
 <template>
@@ -40,10 +64,17 @@ onMounted(() => goalsStore.fetchAnalytics())
         <h1>Drishti — Insights &amp; Honors</h1>
         <p>Clear vision into your balance, discipline, and earned Sanskrit badges.</p>
       </div>
-      <span v-if="data?.cached" class="badge badge-gold">Served from Cache</span>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <span v-if="data?.cached" class="badge badge-gold">
+          {{ app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached' }}
+        </span>
+        <button class="btn btn-outline btn-sm" :disabled="loading" @click="refresh">
+          <HeritageIcon name="refresh" :size="14" /> Refresh
+        </button>
+      </div>
     </div>
 
-    <div v-if="!data" class="loading-state"><div class="spinner"></div></div>
+    <div v-if="!data || loading" class="loading-state"><div class="spinner"></div></div>
 
     <template v-else>
       <div class="an-top">
@@ -73,22 +104,29 @@ onMounted(() => goalsStore.fetchAnalytics())
           <h3 style="margin-bottom: 16px">7-Day Sadhana Momentum</h3>
           <Charts
             type="bars"
-            :items="(data.weeklyMomentum || []).map((d) => ({ label: d.label, value: d.completed, total: Math.max(1, d.total) }))"
+            :items="(data.weeklyMomentum || []).map((d) => ({ date: d.date, label: d.label, value: d.completed, total: Math.max(1, d.total) }))"
           />
         </div>
 
         <div class="surface-card card-pad">
-          <h3 style="margin-bottom: 14px">Category Spread</h3>
+          <h3 style="margin-bottom: 14px">Category &amp; Priority Spread</h3>
           <div v-if="!categoryRows.length" style="color: var(--text-muted)">Add goals to see breakdown.</div>
-          <div v-else class="cat-list">
-            <div v-for="[cat, cnt] in categoryRows" :key="cat" class="cat-row">
-              <span style="text-transform: capitalize; font-weight: 600">{{ cat }}</span>
-              <div class="progress-track" style="flex: 1">
-                <div class="progress-fill" :style="{ width: Math.round((cnt / Math.max(1, summary.totalGoals)) * 100) + '%' }"></div>
+          <template v-else>
+            <div class="cat-list">
+              <div v-for="[cat, cnt] in categoryRows" :key="cat" class="cat-row">
+                <span style="text-transform: capitalize; font-weight: 600; min-width: 96px">{{ cat }}</span>
+                <div class="progress-track" style="flex: 1">
+                  <div class="progress-fill" :style="{ width: Math.round((cnt / Math.max(1, summary.totalGoals)) * 100) + '%' }"></div>
+                </div>
+                <strong>{{ cnt }}</strong>
               </div>
-              <strong>{{ cnt }}</strong>
             </div>
-          </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border)">
+              <span v-for="pr in priorityRows" :key="pr.key" class="badge" :class="`badge-${pr.key}`">
+                {{ pr.label }}: {{ pr.count }}
+              </span>
+            </div>
+          </template>
         </div>
       </div>
 

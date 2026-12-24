@@ -6,6 +6,7 @@ from flask import current_app
 from .extensions import db, cache
 from .models import ExportJob, Goal, User, Habit, Notification, utcnow
 from .auth_utils import log_activity
+from .validators import sanitize_csv_cell
 
 
 def execute_goals_csv_export(job_id: int) -> dict:
@@ -45,7 +46,7 @@ def execute_goals_csv_export(job_id: int) -> dict:
                 writer.writerow(
                     [
                         g.id,
-                        g.title,
+                        sanitize_csv_cell(g.title),
                         g.pillar,
                         g.category,
                         g.priority,
@@ -54,9 +55,9 @@ def execute_goals_csv_export(job_id: int) -> dict:
                         g.target_date or "",
                         done,
                         len(g.milestones),
-                        g.tags,
-                        g.intention,
-                        g.description,
+                        sanitize_csv_cell(g.tags),
+                        sanitize_csv_cell(g.intention),
+                        sanitize_csv_cell(g.description),
                     ]
                 )
 

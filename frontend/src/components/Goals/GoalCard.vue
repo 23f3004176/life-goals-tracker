@@ -12,14 +12,22 @@ const msTotal = computed(() => (props.goal.milestones || []).length)
 </script>
 
 <template>
-  <article class="goal-card surface-card interactive" @click="emit('open', goal)">
+  <article
+    class="goal-card surface-card interactive"
+    tabindex="0"
+    role="button"
+    :aria-label="`Open goal: ${goal.title}`"
+    @click="emit('open', goal)"
+    @keydown.enter="emit('open', goal)"
+    @keydown.space.prevent="emit('open', goal)"
+  >
     <div class="gc-head">
       <div class="gc-badges">
         <span class="badge" :class="`badge-${goal.pillar}`">{{ goal.pillar }}</span>
         <span class="badge" :class="`badge-${goal.priority}`">{{ goal.priority }}</span>
         <span v-if="goal.isOverdue" class="badge badge-high">Overdue</span>
       </div>
-      <div class="gc-actions" @click.stop>
+      <div class="gc-actions" @click.stop @keydown.stop>
         <button class="act-btn" title="Edit" @click="emit('edit', goal)" aria-label="Edit goal">
           <HeritageIcon name="edit" :size="14" />
         </button>
@@ -63,6 +71,7 @@ const msTotal = computed(() => (props.goal.milestones || []).length)
         v-if="goal.status !== 'completed'"
         class="btn-mark"
         @click.stop="emit('complete', goal)"
+        @keydown.stop
       >
         Mark Complete
       </button>
@@ -127,6 +136,7 @@ const msTotal = computed(() => (props.goal.milestones || []).length)
   font-size: 0.98rem;
   color: var(--text-secondary);
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -135,6 +145,7 @@ const msTotal = computed(() => (props.goal.milestones || []).length)
   font-size: 0.87rem;
   color: var(--text-secondary);
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;

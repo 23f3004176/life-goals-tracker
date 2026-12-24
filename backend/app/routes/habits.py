@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from ..extensions import db, cache
 from ..models import Habit, HabitLog, PURUSHARTHAS
 from ..auth_utils import active_user_required, current_user, log_activity
+from ..validators import parse_int, parse_iso_date
 
 habits_bp = Blueprint("habits", __name__, url_prefix="/api/habits")
 
@@ -32,13 +33,18 @@ def create_habit():
     pillar = (data.get("pillar") or "dharma").lower()
     if pillar not in PURUSHARTHAS:
         pillar = "dharma"
+    try:
+        target_per_week = parse_int(data.get("targetPerWeek"), 7, min_val=1, max_val=7)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
     habit = Habit(
         user_id=user.id,
         title=title[:160],
         sanskrit_name=(data.get("sanskritName") or "").strip()[:120],
         pillar=pillar,
-        time_of_day=(data.get("timeOfDay") or "Morning").strip()[:40],
-        target_per_week=max(1, min(7, int(data.get("targetPerWeek") or 7))),
+        time_of_day=(data.get("timeOfDay") or "Morning").strip()[:40] or "Morning",
+        target_per_week=target_per_week,
     )
     db.session.add(habit)
     db.session.commit()
@@ -55,17 +61,24 @@ def update_habit(habit_id: int):
     if not habit or habit.user_id != user.id:
         return jsonify({"error": "Habit not found."}), 404
     data = request.get_json(silent=True) or {}
-    if "title" in data and (data["title"] or "").strip():
-        habit.title = data["title"].strip()[:160]
+    if "title" in data:
+        clean_title = (data["title"] or "").strip()
+        if not clean_title:
+            return jsonify({"error": "Habit title cannot be empty."}), 400
+        habit.title = clean_title[:160]
     if "sanskritName" in data:
         habit.sanskrit_name = (data["sanskritName"] or "").strip()[:120]
     if data.get("pillar") in PURUSHARTHAS:
         habit.pillar = data["pillar"]
     if "timeOfDay" in data:
-        habit.time_of_day = (data["timeOfDay"] or "Morning").strip()[:40]
+        habit.time_of_day = (data["timeOfDay"] or "Morning").strip()[:40] or "Morning"
     if "targetPerWeek" in data:
-        habit.target_per_week = max(1, min(7, int(data["targetPerWeek"])))
+        try:
+            habit.target_per_week = parse_int(data["targetPerWeek"], min_val=1, max_val=7)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
     db.session.commit()
+    cache.delete(f"analytics_user_{user.id}")
     return jsonify({"habit": habit.to_dict(last_days=_last_7_days())})
 
 
@@ -90,7 +103,17 @@ def toggle_habit(habit_id: int):
     if not habit or habit.user_id != user.id:
         return jsonify({"error": "Habit not found."}), 404
     data = request.get_json(silent=True) or {}
-    log_date = (data.get("date") or date.today().isoformat()).strip()
+    raw_date = data.get("date")
+    if raw_date:
+        try:
+            log_date = parse_iso_date(raw_date)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        if date.fromisoformat(log_date) > date.today() + timedelta(days=1):
+            return jsonify({"error": "Cannot log Sadhana for a future date."}), 400
+    else:
+        log_date = date.today().isoformat()
+
     existing = HabitLog.query.filter_by(habit_id=habit.id, log_date=log_date).first()
     if existing:
         existing.completed = not existing.completed

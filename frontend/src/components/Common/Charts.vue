@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 const props = defineProps({
   type: { type: String, required: true }, // 'donut' | 'bars' | 'pillars'
@@ -10,6 +10,7 @@ const props = defineProps({
   size: { type: Number, default: 148 }
 })
 
+const gradId = `sankalpDonutGrad-${useId()}`
 const r = 52
 const circumference = 2 * Math.PI * r
 const dashOffset = computed(() => {
@@ -23,9 +24,9 @@ const maxBar = computed(() => Math.max(1, ...props.items.map((i) => i.total || i
 <template>
   <!-- Circular Progress Donut -->
   <div v-if="type === 'donut'" class="donut-wrap" :style="{ width: size + 'px', height: size + 'px' }">
-    <svg :width="size" :height="size" viewBox="0 0 128 128">
+    <svg :width="size" :height="size" viewBox="0 0 128 128" role="img" :aria-label="`${label || 'Progress'}: ${Math.round(value)}%`">
       <defs>
-        <linearGradient id="sankalpDonutGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient :id="gradId" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stop-color="#D9AA4E" />
           <stop offset="55%" stop-color="#C86D1F" />
           <stop offset="100%" stop-color="#9B2C2C" />
@@ -37,7 +38,7 @@ const maxBar = computed(() => Math.max(1, ...props.items.map((i) => i.total || i
         cy="64"
         :r="r"
         fill="none"
-        stroke="url(#sankalpDonutGrad)"
+        :stroke="`url(#${gradId})`"
         stroke-width="11"
         stroke-linecap="round"
         :stroke-dasharray="circumference"
@@ -55,10 +56,11 @@ const maxBar = computed(() => Math.max(1, ...props.items.map((i) => i.total || i
 
   <!-- 7-day Vertical Momentum Bar Chart -->
   <div v-else-if="type === 'bars'" class="bars-wrap">
-    <div v-for="item in items" :key="item.label" class="bar-col">
+    <div v-for="(item, idx) in items" :key="item.date || `${item.label}-${idx}`" class="bar-col">
       <div class="bar-track" :title="`${item.label}: ${item.value}/${item.total || maxBar}`">
         <div
           class="bar-fill"
+          :class="{ empty: !item.value }"
           :style="{
             height: `${Math.round(((item.value || 0) / (item.total || maxBar || 1)) * 100)}%`
           }"
@@ -78,7 +80,7 @@ const maxBar = computed(() => Math.max(1, ...props.items.map((i) => i.total || i
           <strong>{{ p.label }}</strong>
           <span class="sanskrit pillar-dev">{{ p.devanagari }}</span>
         </div>
-        <span class="pillar-meta">{{ p.count }} goals · {{ p.avgProgress }}%</span>
+        <span class="pillar-meta">{{ p.metaText || `${p.count} goals · ${p.avgProgress}%` }}</span>
       </div>
       <div class="progress-track">
         <div
@@ -157,6 +159,9 @@ const maxBar = computed(() => Math.max(1, ...props.items.map((i) => i.total || i
   border-radius: 99px;
   transition: height 480ms var(--ease);
   min-height: 4px;
+}
+.bar-fill.empty {
+  min-height: 0;
 }
 .bar-count {
   font-size: 0.72rem;

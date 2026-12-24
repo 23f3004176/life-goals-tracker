@@ -10,7 +10,7 @@ db = SQLAlchemy()
 jwt = JWTManager()
 cache = Cache()
 cors = CORS()
-limiter = Limiter(key_func=get_remote_address, storage_uri="memory://")
+limiter = Limiter(key_func=get_remote_address)
 
 
 def check_redis_connection(redis_url: str, timeout: float = 0.6) -> tuple[bool, str]:

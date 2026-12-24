@@ -1,9 +1,9 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import LotusDivider from '@/components/Common/LotusDivider.vue'
 
-defineProps({
+const props = defineProps({
   goal: { type: Object, default: null }
 })
 const emit = defineEmits(['close', 'edit', 'delete', 'toggle-milestone', 'add-milestone', 'delete-milestone', 'status-change'])
@@ -16,11 +16,30 @@ function submitMs(goalId) {
   emit('add-milestone', goalId, t)
   newMs.value = ''
 }
+
+function onKeydown(e) {
+  if (e.key === 'Escape' && props.goal) {
+    emit('close')
+  }
+}
+
+watch(
+  () => props.goal,
+  (val) => {
+    newMs.value = ''
+    if (val) window.addEventListener('keydown', onKeydown)
+    else window.removeEventListener('keydown', onKeydown)
+  }
+)
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>
-  <div v-if="goal" class="drawer-backdrop" @click.self="emit('close')" @keydown.esc="emit('close')">
-    <div class="drawer-panel" role="dialog" aria-modal="true">
+  <div v-if="goal" class="drawer-backdrop" @click.self="emit('close')">
+    <div class="drawer-panel" role="dialog" aria-modal="true" :aria-label="goal.title">
       <div class="modal-header">
         <div style="display: flex; gap: 7px; flex-wrap: wrap">
           <span class="badge" :class="`badge-${goal.pillar}`">{{ goal.pillar }}</span>

@@ -12,9 +12,12 @@ const overview = ref(null)
 const users = ref([])
 const allGoals = ref([])
 const quotes = ref([])
+const templates = ref([])
 const logs = ref([])
 const userSearch = ref('')
 const goalSearch = ref('')
+const goalPillar = ref('')
+const goalFlaggedOnly = ref(false)
 const logLevel = ref('')
 const loading = ref(true)
 
@@ -22,8 +25,11 @@ const newQuote = ref({ sanskrit: '', transliteration: '', meaning: '', source: '
 const newTpl = ref({
   title: '',
   subtitle: '',
+  description: '',
+  intention: '',
   pillar: 'dharma',
   category: 'personal',
+  priority: 'medium',
   durationDays: 90,
   milestones: ''
 })
@@ -34,13 +40,25 @@ async function fetchOverview() {
 }
 
 async function fetchUsers() {
-  const res = await api.get('/admin/users', { params: userSearch.value ? { search: userSearch.value } : {} })
-  users.value = res.data.users || []
+  try {
+    const res = await api.get('/admin/users', { params: userSearch.value ? { search: userSearch.value } : {} })
+    users.value = res.data.users || []
+  } catch (err) {
+    app.toast(extractError(err, 'Could not fetch users.'), 'error')
+  }
 }
 
 async function fetchGoals() {
-  const res = await api.get('/admin/goals', { params: goalSearch.value ? { search: goalSearch.value } : {} })
-  allGoals.value = res.data.goals || []
+  try {
+    const params = {}
+    if (goalSearch.value) params.search = goalSearch.value
+    if (goalPillar.value) params.pillar = goalPillar.value
+    if (goalFlaggedOnly.value) params.flagged = 'true'
+    const res = await api.get('/admin/goals', { params })
+    allGoals.value = res.data.goals || []
+  } catch (err) {
+    app.toast(extractError(err, 'Could not fetch goals.'), 'error')
+  }
 }
 
 async function fetchQuotes() {
@@ -48,15 +66,32 @@ async function fetchQuotes() {
   quotes.value = res.data.quotes || []
 }
 
+async function fetchTemplates() {
+  const res = await api.get('/admin/templates')
+  templates.value = res.data.templates || []
+}
+
 async function fetchLogs() {
-  const res = await api.get('/admin/logs', { params: logLevel.value ? { level: logLevel.value } : {} })
-  logs.value = res.data.logs || []
+  try {
+    const res = await api.get('/admin/logs', { params: logLevel.value ? { level: logLevel.value } : {} })
+    logs.value = res.data.logs || []
+  } catch (err) {
+    app.toast(extractError(err, 'Could not fetch logs.'), 'error')
+  }
 }
 
 async function loadAll() {
   loading.value = true
   try {
-    await Promise.all([fetchOverview(), fetchUsers(), fetchGoals(), fetchQuotes(), fetchLogs(), app.fetchTemplates()])
+    await Promise.all([
+      fetchOverview(),
+      fetchUsers(),
+      fetchGoals(),
+      fetchQuotes(),
+      fetchTemplates(),
+      fetchLogs(),
+      app.fetchTemplates()
+    ])
   } catch (err) {
     app.toast(extractError(err, 'Failed to load Sabha data.'), 'error')
   } finally {
@@ -64,13 +99,24 @@ async function loadAll() {
   }
 }
 
+let userTimer = null
+function onUserSearch() {
+  clearTimeout(userTimer)
+  userTimer = setTimeout(fetchUsers, 200)
+}
+
+let goalTimer = null
+function onGoalSearch() {
+  clearTimeout(goalTimer)
+  goalTimer = setTimeout(fetchGoals, 200)
+}
+
 async function toggleRole(u) {
   const nextRole = u.role === 'admin' ? 'user' : 'admin'
   try {
     await api.patch(`/admin/users/${u.id}`, { role: nextRole })
     app.toast(`${u.email} role updated to ${nextRole}.`, 'success')
-    await fetchUsers()
-    await fetchLogs()
+    await Promise.all([fetchUsers(), fetchOverview(), fetchLogs()])
   } catch (err) {
     app.toast(extractError(err), 'error')
   }
@@ -81,8 +127,7 @@ async function toggleSuspend(u) {
   try {
     await api.patch(`/admin/users/${u.id}`, { status: nextStatus })
     app.toast(`${u.email} marked ${nextStatus}.`, 'info')
-    await fetchUsers()
-    await fetchLogs()
+    await Promise.all([fetchUsers(), fetchOverview(), fetchLogs()])
   } catch (err) {
     app.toast(extractError(err), 'error')
   }
@@ -106,9 +151,13 @@ async function removeUser(u) {
 }
 
 async function toggleFlagGoal(g) {
-  await api.patch(`/admin/goals/${g.id}/flag`)
-  await Promise.all([fetchGoals(), fetchOverview(), fetchLogs()])
-  app.toast(g.flagged ? 'Goal unflagged.' : 'Goal flagged for review.', 'info')
+  try {
+    await api.patch(`/admin/goals/${g.id}/flag`)
+    await Promise.all([fetchGoals(), fetchOverview(), fetchLogs()])
+    app.toast(g.flagged ? 'Goal unflagged.' : 'Goal flagged for review.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not update flag.'), 'error')
+  }
 }
 
 async function removeGoal(g) {
@@ -119,9 +168,13 @@ async function removeGoal(g) {
     danger: true
   })
   if (!ok) return
-  await api.delete(`/admin/goals/${g.id}`)
-  await Promise.all([fetchGoals(), fetchOverview(), fetchLogs()])
-  app.toast('Goal removed.', 'info')
+  try {
+    await api.delete(`/admin/goals/${g.id}`)
+    await Promise.all([fetchGoals(), fetchOverview(), fetchLogs()])
+    app.toast('Goal removed.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not remove goal.'), 'error')
+  }
 }
 
 async function addQuote() {
@@ -135,20 +188,58 @@ async function addQuote() {
   }
 }
 
-async function deleteQuote(id) {
-  await api.delete(`/admin/quotes/${id}`)
-  await Promise.all([fetchQuotes(), app.fetchQuotes(), fetchOverview()])
-  app.toast('Quote removed.', 'info')
+async function deleteQuote(q) {
+  const ok = await app.confirm({
+    title: 'Remove Sanskrit Subhashita?',
+    message: `Delete quote from "${q.source || 'Subhashita'}"?`,
+    confirmText: 'Delete',
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await api.delete(`/admin/quotes/${q.id}`)
+    await Promise.all([fetchQuotes(), app.fetchQuotes(), fetchOverview(), fetchLogs()])
+    app.toast('Quote removed.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not delete quote.'), 'error')
+  }
 }
 
 async function addTemplate() {
   try {
     await api.post('/admin/templates', newTpl.value)
-    newTpl.value = { title: '', subtitle: '', pillar: 'dharma', category: 'personal', durationDays: 90, milestones: '' }
-    await Promise.all([app.fetchTemplates(), fetchOverview(), fetchLogs()])
+    newTpl.value = {
+      title: '',
+      subtitle: '',
+      description: '',
+      intention: '',
+      pillar: 'dharma',
+      category: 'personal',
+      priority: 'medium',
+      durationDays: 90,
+      milestones: ''
+    }
+    await Promise.all([fetchTemplates(), app.fetchTemplates(), fetchOverview(), fetchLogs()])
     app.toast('New Sankalp Blueprint published!', 'success')
   } catch (err) {
     app.toast(extractError(err), 'error')
+  }
+}
+
+async function deleteTemplate(t) {
+  const ok = await app.confirm({
+    title: 'Remove Blueprint?',
+    message: `Delete blueprint "${t.title}"?`,
+    confirmText: 'Delete',
+    danger: true
+  })
+  if (!ok) return
+  try {
+    await api.delete(`/admin/templates/${t.id}`)
+    await Promise.all([fetchTemplates(), app.fetchTemplates(), fetchOverview(), fetchLogs()])
+    app.toast('Blueprint removed.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not delete blueprint.'), 'error')
   }
 }
 
@@ -156,23 +247,27 @@ async function runJob(name) {
   try {
     const res = await api.post(`/admin/jobs/run/${name}`)
     app.toast(`Job "${name}" executed: ${JSON.stringify(res.data.result)}`, 'success', 4800)
-    await fetchLogs()
+    await Promise.all([fetchOverview(), fetchLogs()])
   } catch (err) {
     app.toast(extractError(err), 'error')
   }
 }
 
 async function exportPlatformCsv() {
-  const res = await api.get('/admin/export/platform-csv', { responseType: 'blob' })
-  const url = window.URL.createObjectURL(new Blob([res.data]))
-  const a = document.createElement('a')
-  a.href = url
-  a.setAttribute('download', 'sankalp_platform_goals.csv')
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.URL.revokeObjectURL(url)
-  app.toast('Exported platform goals CSV.', 'success')
+  try {
+    const res = await api.get('/admin/export/platform-csv', { responseType: 'blob' })
+    const url = window.URL.createObjectURL(new Blob([res.data]))
+    const a = document.createElement('a')
+    a.href = url
+    a.setAttribute('download', 'sankalp_platform_goals.csv')
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+    app.toast('Exported platform goals CSV.', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Platform export failed.'), 'error')
+  }
 }
 
 onMounted(loadAll)
@@ -185,9 +280,14 @@ onMounted(loadAll)
         <h1>Sabha Console — Administration</h1>
         <p>Govern users, review community Sankalps, curate wisdom, and run Celery tasks.</p>
       </div>
-      <button class="btn btn-outline btn-sm" @click="exportPlatformCsv">
-        <HeritageIcon name="download" :size="15" /> Export Platform CSV
-      </button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button class="btn btn-outline btn-sm" :disabled="loading" @click="loadAll">
+          <HeritageIcon name="refresh" :size="15" /> Refresh
+        </button>
+        <button class="btn btn-outline btn-sm" @click="exportPlatformCsv">
+          <HeritageIcon name="download" :size="15" /> Export Platform CSV
+        </button>
+      </div>
     </div>
 
     <div class="tabs-bar" style="margin-bottom: 20px">
@@ -243,12 +343,17 @@ onMounted(loadAll)
           <h3 style="margin-bottom: 14px">Community Purushartha Distribution</h3>
           <Charts
             type="pillars"
-            :items="PILLARS.map((p) => ({
-              ...p,
-              color: `var(--pillar-${p.key})`,
-              count: overview.pillarDistribution[p.key] || 0,
-              avgProgress: Math.round(((overview.pillarDistribution[p.key] || 0) / Math.max(1, overview.metrics.totalGoals)) * 100)
-            }))"
+            :items="PILLARS.map((p) => {
+              const cnt = overview.pillarDistribution[p.key] || 0
+              const share = Math.round((cnt / Math.max(1, overview.metrics.totalGoals)) * 100)
+              return {
+                ...p,
+                color: `var(--pillar-${p.key})`,
+                count: cnt,
+                avgProgress: share,
+                metaText: `${cnt} goals (${share}% share)`
+              }
+            })"
           />
         </div>
         <div class="surface-card card-pad">
@@ -265,7 +370,7 @@ onMounted(loadAll)
     <!-- USERS -->
     <template v-else-if="tab === 'users'">
       <div style="margin-bottom: 14px">
-        <input v-model="userSearch" class="input" placeholder="Search users by name or email..." style="max-width: 340px" @input="fetchUsers" />
+        <input v-model="userSearch" class="input" placeholder="Search users by name or email..." aria-label="Search users" style="max-width: 340px" @input="onUserSearch" />
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -308,8 +413,19 @@ onMounted(loadAll)
 
     <!-- ALL GOALS -->
     <template v-else-if="tab === 'goals'">
-      <div style="margin-bottom: 14px">
-        <input v-model="goalSearch" class="input" placeholder="Search goals or owner email..." style="max-width: 340px" @input="fetchGoals" />
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px">
+        <input v-model="goalSearch" class="input" placeholder="Search goals or owner email..." aria-label="Search platform goals" style="max-width: 300px" @input="onGoalSearch" />
+        <select v-model="goalPillar" class="select" style="width: auto; min-width: 140px" aria-label="Filter goals by pillar" @change="fetchGoals">
+          <option value="">All Pillars</option>
+          <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
+        </select>
+        <button
+          class="btn btn-sm"
+          :class="goalFlaggedOnly ? 'btn-danger' : 'btn-outline'"
+          @click="goalFlaggedOnly = !goalFlaggedOnly; fetchGoals()"
+        >
+          <HeritageIcon name="flag" :size="13" /> Flagged Only
+        </button>
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -365,13 +481,13 @@ onMounted(loadAll)
             <button type="submit" class="btn btn-primary btn-sm">Publish Quote</button>
           </form>
 
-          <div style="margin-top: 18px; display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto">
+          <div style="margin-top: 18px; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto">
             <div v-for="q in quotes" :key="q.id" class="q-row">
               <div>
                 <div class="sanskrit" style="font-size: 0.88rem; color: var(--sindoor)">{{ q.sanskrit }}</div>
-                <div style="font-size: 0.78rem; color: var(--text-muted)">{{ q.source }}</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted)">{{ q.source }} · {{ q.pillar }}</div>
               </div>
-              <button class="icon-btn" style="width: 28px; height: 28px" @click="deleteQuote(q.id)"><HeritageIcon name="trash" :size="13" /></button>
+              <button class="icon-btn" style="width: 28px; height: 28px" aria-label="Delete quote" @click="deleteQuote(q)"><HeritageIcon name="trash" :size="13" /></button>
             </div>
           </div>
         </div>
@@ -381,6 +497,8 @@ onMounted(loadAll)
           <form @submit.prevent="addTemplate" style="display: flex; flex-direction: column; gap: 10px">
             <input v-model="newTpl.title" class="input" placeholder="Blueprint title" required />
             <input v-model="newTpl.subtitle" class="input" placeholder="Short subtitle" />
+            <input v-model="newTpl.intention" class="input" placeholder="Guiding intention (Why)" />
+            <textarea v-model="newTpl.description" class="textarea" rows="2" placeholder="Detailed description (optional)..."></textarea>
             <div class="form-grid-3">
               <select v-model="newTpl.pillar" class="select">
                 <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
@@ -390,9 +508,21 @@ onMounted(loadAll)
               </select>
               <input v-model.number="newTpl.durationDays" type="number" class="input" min="7" placeholder="Days" />
             </div>
-            <textarea v-model="newTpl.milestones" class="textarea" rows="4" placeholder="One milestone per line..."></textarea>
+            <textarea v-model="newTpl.milestones" class="textarea" rows="3" placeholder="One milestone per line..."></textarea>
             <button type="submit" class="btn btn-primary btn-sm">Publish Blueprint</button>
           </form>
+
+          <div style="margin-top: 18px; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto">
+            <div v-for="t in templates" :key="t.id" class="q-row">
+              <div>
+                <strong style="font-size: 0.86rem">{{ t.title }}</strong>
+                <div style="font-size: 0.76rem; color: var(--text-muted)">
+                  {{ t.pillar }} · {{ t.category }} · {{ t.durationDays }}d · {{ t.milestones?.length || 0 }} milestones
+                </div>
+              </div>
+              <button class="icon-btn" style="width: 28px; height: 28px" aria-label="Delete blueprint" @click="deleteTemplate(t)"><HeritageIcon name="trash" :size="13" /></button>
+            </div>
+          </div>
         </div>
       </div>
     </template>

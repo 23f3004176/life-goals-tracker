@@ -226,15 +226,24 @@ button {
   .toast-stack {
     display: none !important;
   }
-  .app-shell {
+  .app-shell,
+  .shell-right {
     display: block !important;
+    margin: 0 !important;
   }
   .app-main {
     margin: 0 !important;
     padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .surface-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
   body {
     background: #fff !important;
+    background-image: none !important;
     color: #000 !important;
   }
 }

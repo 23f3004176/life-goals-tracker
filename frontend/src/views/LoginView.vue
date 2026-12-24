@@ -107,21 +107,23 @@ async function handleDemo(role) {
           </button>
         </form>
 
-        <LotusDivider label="Quick Demo Access" />
+        <template v-if="app.demoEnabled">
+          <LotusDivider label="Quick Demo Access" />
 
-        <div class="demo-grid">
-          <button class="btn btn-outline" @click="handleDemo('user')" :disabled="auth.loading">
-            <HeritageIcon name="sparkles" :size="16" /> Aspirant Demo
-          </button>
-          <button class="btn btn-peacock" @click="handleDemo('admin')" :disabled="auth.loading">
-            <HeritageIcon name="shield" :size="16" /> Admin Sabha Demo
-          </button>
-        </div>
+          <div class="demo-grid">
+            <button class="btn btn-outline" @click="handleDemo('user')" :disabled="auth.loading">
+              <HeritageIcon name="sparkles" :size="16" /> Aspirant Demo
+            </button>
+            <button class="btn btn-peacock" @click="handleDemo('admin')" :disabled="auth.loading">
+              <HeritageIcon name="shield" :size="16" /> Admin Sabha Demo
+            </button>
+          </div>
 
-        <p class="auth-cred-hint">
-          Demo credentials: <code>aarav@sankalp.in</code> / <code>Aspirant@123</code> ·
-          <code>admin@sankalp.in</code> / <code>Admin@123</code>
-        </p>
+          <p class="auth-cred-hint">
+            Demo credentials: <code>aarav@sankalp.in</code> / <code>Aspirant@123</code> ·
+            <code>admin@sankalp.in</code> / <code>Admin@123</code>
+          </p>
+        </template>
 
         <p class="auth-switch">
           New to Sankalp? <router-link to="/register">Begin your journey →</router-link>

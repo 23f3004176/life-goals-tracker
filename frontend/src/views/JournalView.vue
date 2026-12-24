@@ -1,11 +1,16 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { extractError } from '@/services/api'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useGoalsStore } from '@/stores/goals'
 import { useAppStore } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 
+const router = useRouter()
 const ws = useWorkspaceStore()
+const goalsStore = useGoalsStore()
 const app = useAppStore()
 
 const moods = [
@@ -24,6 +29,7 @@ const form = ref({
   title: '',
   entryDate: new Date().toISOString().slice(0, 10),
   mood: 'grateful',
+  goalId: '',
   gratitude: '',
   wins: '',
   lessons: ''
@@ -35,6 +41,7 @@ function openNew() {
     title: '',
     entryDate: new Date().toISOString().slice(0, 10),
     mood: 'grateful',
+    goalId: '',
     gratitude: '',
     wins: '',
     lessons: ''
@@ -48,6 +55,7 @@ function openEdit(entry) {
     title: entry.title,
     entryDate: entry.entryDate,
     mood: entry.mood,
+    goalId: entry.goalId || '',
     gratitude: entry.gratitude,
     wins: entry.wins,
     lessons: entry.lessons
@@ -57,17 +65,21 @@ function openEdit(entry) {
 
 async function save() {
   if (!form.value.title.trim()) return
+  const payload = {
+    ...form.value,
+    goalId: form.value.goalId ? Number(form.value.goalId) : null
+  }
   try {
     if (editing.value) {
-      await ws.updateEntry(editing.value.id, form.value)
+      await ws.updateEntry(editing.value.id, payload)
       app.toast('Reflection updated.', 'success')
     } else {
-      await ws.createEntry(form.value)
+      await ws.createEntry(payload)
       app.toast('Swadhyaya entry recorded.', 'success')
     }
     showForm.value = false
-  } catch {
-    app.toast('Could not save reflection.', 'error')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not save reflection.'), 'error')
   }
 }
 
@@ -79,18 +91,37 @@ async function removeEntry(entry) {
     danger: true
   })
   if (!ok) return
-  await ws.deleteEntry(entry.id)
-  app.toast('Reflection removed.', 'info')
+  try {
+    await ws.deleteEntry(entry.id)
+    app.toast('Reflection removed.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not remove reflection.'), 'error')
+  }
 }
 
 async function load() {
-  await ws.fetchJournal({
-    ...(moodFilter.value ? { mood: moodFilter.value } : {}),
-    ...(search.value ? { search: search.value } : {})
-  })
+  try {
+    await ws.fetchJournal({
+      ...(moodFilter.value ? { mood: moodFilter.value } : {}),
+      ...(search.value ? { search: search.value } : {})
+    })
+  } catch (err) {
+    app.toast(extractError(err, 'Could not load journal entries.'), 'error')
+  }
 }
 
-onMounted(load)
+let searchTimer = null
+function onSearchInput() {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(load, 220)
+}
+
+onMounted(async () => {
+  await Promise.all([
+    load(),
+    goalsStore.goals.length ? Promise.resolve() : goalsStore.fetchGoals().catch(() => {})
+  ])
+})
 </script>
 
 <template>
@@ -110,10 +141,11 @@ onMounted(load)
         v-model="search"
         class="input"
         placeholder="Search reflections..."
+        aria-label="Search reflections"
         style="max-width: 280px"
-        @input="load"
+        @input="onSearchInput"
       />
-      <select v-model="moodFilter" class="select" style="max-width: 170px" @change="load">
+      <select v-model="moodFilter" class="select" style="max-width: 170px" aria-label="Filter by mood" @change="load">
         <option value="">All Moods</option>
         <option v-for="m in moods" :key="m.key" :value="m.key">{{ m.label }}</option>
       </select>
@@ -123,32 +155,39 @@ onMounted(load)
       <h3>{{ editing ? 'Edit Reflection' : 'Record Today’s Swadhyaya' }}</h3>
       <div class="form-grid-3" style="margin-top: 12px">
         <div class="field">
-          <label>Title *</label>
-          <input v-model="form.title" class="input" placeholder="Theme of your reflection" required />
+          <label for="j-title">Title *</label>
+          <input id="j-title" v-model="form.title" class="input" placeholder="Theme of your reflection" required />
         </div>
         <div class="field">
-          <label>Date</label>
-          <input v-model="form.entryDate" type="date" class="input" />
+          <label for="j-date">Date</label>
+          <input id="j-date" v-model="form.entryDate" type="date" class="input" />
         </div>
         <div class="field">
-          <label>Inner State (Bhava)</label>
-          <select v-model="form.mood" class="select">
+          <label for="j-mood">Inner State (Bhava)</label>
+          <select id="j-mood" v-model="form.mood" class="select">
             <option v-for="m in moods" :key="m.key" :value="m.key">{{ m.label }}</option>
           </select>
         </div>
       </div>
       <div class="field" style="margin-top: 12px">
-        <label>Gratitude (Kritajnata)</label>
-        <textarea v-model="form.gratitude" class="textarea" rows="2" placeholder="What filled your heart with gratitude today?"></textarea>
+        <label for="j-goal">Linked Sankalp Goal (Optional)</label>
+        <select id="j-goal" v-model="form.goalId" class="select">
+          <option value="">None (General reflection)</option>
+          <option v-for="g in goalsStore.goals" :key="g.id" :value="g.id">{{ g.title }}</option>
+        </select>
+      </div>
+      <div class="field" style="margin-top: 12px">
+        <label for="j-grat">Gratitude (Kritajnata)</label>
+        <textarea id="j-grat" v-model="form.gratitude" class="textarea" rows="2" placeholder="What filled your heart with gratitude today?"></textarea>
       </div>
       <div class="form-grid-2" style="margin-top: 12px">
         <div class="field">
-          <label>Wins &amp; Progress</label>
-          <textarea v-model="form.wins" class="textarea" rows="2" placeholder="What steps moved forward?"></textarea>
+          <label for="j-wins">Wins &amp; Progress</label>
+          <textarea id="j-wins" v-model="form.wins" class="textarea" rows="2" placeholder="What steps moved forward?"></textarea>
         </div>
         <div class="field">
-          <label>Lessons Learned</label>
-          <textarea v-model="form.lessons" class="textarea" rows="2" placeholder="What insight will guide tomorrow?"></textarea>
+          <label for="j-lessons">Lessons Learned</label>
+          <textarea id="j-lessons" v-model="form.lessons" class="textarea" rows="2" placeholder="What insight will guide tomorrow?"></textarea>
         </div>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px">
@@ -171,16 +210,25 @@ onMounted(load)
     <div v-else class="entries-grid">
       <article v-for="e in ws.entries" :key="e.id" class="surface-card card-pad entry-card">
         <div class="entry-head">
-          <div style="display: flex; gap: 8px; align-items: center">
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
             <span class="badge badge-gold">{{ e.mood }}</span>
             <span style="font-size: 0.8rem; color: var(--text-muted)">{{ e.entryDate }}</span>
           </div>
           <div style="display: flex; gap: 4px">
-            <button class="icon-btn" style="width: 28px; height: 28px" @click="openEdit(e)"><HeritageIcon name="edit" :size="13" /></button>
-            <button class="icon-btn" style="width: 28px; height: 28px" @click="removeEntry(e)"><HeritageIcon name="trash" :size="13" /></button>
+            <button class="icon-btn" style="width: 28px; height: 28px" title="Edit reflection" aria-label="Edit reflection" @click="openEdit(e)"><HeritageIcon name="edit" :size="13" /></button>
+            <button class="icon-btn" style="width: 28px; height: 28px" title="Delete reflection" aria-label="Delete reflection" @click="removeEntry(e)"><HeritageIcon name="trash" :size="13" /></button>
           </div>
         </div>
-        <h3 style="margin: 10px 0 12px">{{ e.title }}</h3>
+        <h3 style="margin: 10px 0 8px">{{ e.title }}</h3>
+        <button
+          v-if="e.goalTitle && e.goalId"
+          type="button"
+          class="badge badge-neutral"
+          style="margin-bottom: 10px; cursor: pointer"
+          @click="router.push({ path: '/app/goals', query: { goal: e.goalId } })"
+        >
+          <HeritageIcon name="target" :size="12" /> {{ e.goalTitle }}
+        </button>
         <div v-if="e.gratitude" class="entry-block">
           <strong>Gratitude</strong>
           <p>{{ e.gratitude }}</p>

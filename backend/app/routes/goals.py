@@ -7,6 +7,7 @@ from ..extensions import db, cache, check_redis_connection
 from ..models import (
     Goal,
     Milestone,
+    JournalEntry,
     ExportJob,
     PURUSHARTHAS,
     GOAL_PRIORITIES,
@@ -16,6 +17,7 @@ from ..models import (
 )
 from ..auth_utils import active_user_required, current_user, log_activity
 from ..tasks import generate_goals_csv_export, execute_goals_csv_export
+from ..validators import parse_int, parse_iso_date, sanitize_csv_cell
 
 goals_bp = Blueprint("goals", __name__, url_prefix="/api/goals")
 
@@ -44,6 +46,7 @@ def list_goals():
     category = (request.args.get("category") or "").strip().lower()
     priority = (request.args.get("priority") or "").strip().lower()
     status = (request.args.get("status") or "").strip().lower()
+    overdue_only = (request.args.get("overdue") or "").strip().lower() == "true"
     sort_by = (request.args.get("sort") or "newest").strip().lower()
 
     if pillar in PURUSHARTHAS:
@@ -56,6 +59,8 @@ def list_goals():
         query = query.filter_by(status=status)
 
     goals = query.all()
+    if overdue_only:
+        goals = [g for g in goals if g.is_overdue]
     if search:
         goals = [
             g
@@ -90,20 +95,28 @@ def create_goal():
     if not title:
         return jsonify({"error": "Goal title is required."}), 400
 
-    pillar = data.get("pillar", "dharma").lower()
+    pillar = str(data.get("pillar") or "dharma").lower()
     if pillar not in PURUSHARTHAS:
         pillar = "dharma"
-    category = data.get("category", "personal").lower()
+    category = str(data.get("category") or "personal").lower()
     if category not in GOAL_CATEGORIES:
         category = "personal"
-    priority = data.get("priority", "medium").lower()
+    priority = str(data.get("priority") or "medium").lower()
     if priority not in GOAL_PRIORITIES:
         priority = "medium"
-    status = data.get("status", "active").lower()
+    status = str(data.get("status") or "active").lower()
     if status not in GOAL_STATUSES:
         status = "active"
 
-    progress = max(0, min(100, int(data.get("progress") or 0)))
+    try:
+        progress = parse_int(data.get("progress"), 0, min_val=0, max_val=100)
+        target_date = parse_iso_date(data.get("targetDate"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    raw_milestones = data.get("milestones") or []
+    if not isinstance(raw_milestones, list):
+        return jsonify({"error": "Milestones must be a list."}), 400
 
     goal = Goal(
         user_id=user.id,
@@ -115,18 +128,17 @@ def create_goal():
         priority=priority,
         status=status,
         progress=100 if status == "completed" else progress,
-        target_date=(data.get("targetDate") or "").strip() or None,
+        target_date=target_date,
         tags=_clean_tags(data.get("tags", "")),
         notes=(data.get("notes") or "").strip(),
     )
     db.session.add(goal)
     db.session.flush()
 
-    raw_milestones = data.get("milestones") or []
     for idx, m in enumerate(raw_milestones):
         m_title = (m.get("title") if isinstance(m, dict) else str(m)).strip()
         if m_title:
-            m_done = bool(m.get("completed", False)) if isinstance(m, dict) else False
+            m_done = True if status == "completed" else (bool(m.get("completed", False)) if isinstance(m, dict) else False)
             db.session.add(
                 Milestone(
                     goal_id=goal.id,
@@ -182,7 +194,10 @@ def update_goal(goal_id: int):
     if data.get("priority") in GOAL_PRIORITIES:
         goal.priority = data["priority"]
     if "targetDate" in data:
-        goal.target_date = (data["targetDate"] or "").strip() or None
+        try:
+            goal.target_date = parse_iso_date(data["targetDate"])
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
     if "tags" in data:
         goal.tags = _clean_tags(data["tags"])
     if "notes" in data:
@@ -193,15 +208,25 @@ def update_goal(goal_id: int):
         goal.status = data["status"]
         if goal.status == "completed":
             goal.progress = 100
+        elif goal.status == "active" and old_status == "completed" and "progress" not in data and not goal.milestones:
+            goal.progress = 0
+
     if "progress" in data and data.get("progress") is not None:
-        prog = max(0, min(100, int(data["progress"])))
+        try:
+            prog = parse_int(data["progress"], min_val=0, max_val=100)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
         goal.progress = prog
         if prog == 100:
             goal.status = "completed"
         elif prog > 0 and goal.status == "active":
             goal.status = "in_progress"
+        elif prog < 100 and goal.status == "completed":
+            goal.status = "in_progress"
 
-    if "milestones" in data and isinstance(data["milestones"], list):
+    if "milestones" in data:
+        if not isinstance(data["milestones"], list):
+            return jsonify({"error": "Milestones must be a list."}), 400
         Milestone.query.filter_by(goal_id=goal.id).delete()
         db.session.flush()
         for idx, m in enumerate(data["milestones"]):
@@ -221,6 +246,13 @@ def update_goal(goal_id: int):
         db.session.refresh(goal)
         if goal.milestones:
             goal.recalc_progress_from_milestones()
+    elif goal.status == "completed" and old_status != "completed" and goal.milestones:
+        now = utcnow()
+        for ms in goal.milestones:
+            if not ms.completed:
+                ms.completed = True
+                ms.completed_at = now
+        goal.progress = 100
 
     db.session.commit()
     _invalidate_user_cache(goal.user_id)
@@ -242,6 +274,7 @@ def delete_goal(goal_id: int):
         return jsonify({"error": "Goal not found."}), 404
     title = goal.title
     owner_id = goal.user_id
+    JournalEntry.query.filter_by(goal_id=goal.id).update({"goal_id": None})
     db.session.delete(goal)
     db.session.commit()
     _invalidate_user_cache(owner_id)
@@ -312,6 +345,7 @@ def toggle_milestone(goal_id: int, milestone_id: int):
     ms = db.session.get(Milestone, milestone_id)
     if not ms or ms.goal_id != goal.id:
         return jsonify({"error": "Milestone not found."}), 404
+    old_status = goal.status
     data = request.get_json(silent=True) or {}
     if "title" in data and (data["title"] or "").strip():
         ms.title = data["title"].strip()[:220]
@@ -325,6 +359,8 @@ def toggle_milestone(goal_id: int, milestone_id: int):
     goal.recalc_progress_from_milestones()
     db.session.commit()
     _invalidate_user_cache(user.id)
+    if old_status != "completed" and goal.status == "completed":
+        log_activity("GOAL_COMPLETED", f"Completed Sankalp via milestones: '{goal.title}'", user, "success")
     return jsonify({"goal": goal.to_dict()})
 
 
@@ -377,7 +413,17 @@ def export_csv():
     )
     for g in goals:
         writer.writerow(
-            [g.id, g.title, g.pillar, g.category, g.priority, g.status, g.progress, g.target_date or "", g.tags]
+            [
+                g.id,
+                sanitize_csv_cell(g.title),
+                g.pillar,
+                g.category,
+                g.priority,
+                g.status,
+                g.progress,
+                g.target_date or "",
+                sanitize_csv_cell(g.tags),
+            ]
         )
     return Response(
         buf.getvalue(),
