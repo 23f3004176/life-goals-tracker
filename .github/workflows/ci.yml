@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   backend-tests:
-    name: Backend Tests (Python 3.12 + Flask)
+    name: Backend Tests & Coverage (Python 3.12)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -24,12 +24,14 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
 
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Verify Alembic migration applies cleanly
         env:
@@ -41,13 +43,13 @@ jobs:
           flask db upgrade
           rm -f /tmp/sankalp_ci_migrate.db
 
-      - name: Run pytest API suite
+      - name: Run pytest API suite with coverage gate
         env:
           FLASK_ENV: testing
-        run: pytest -v
+        run: pytest -v --cov=app --cov-report=term-missing --cov-fail-under=70
 
   frontend-build:
-    name: Frontend Lint, Test & Build (Vue 3 + Vite)
+    name: Frontend Lint, Test, Coverage & Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -68,11 +70,47 @@ jobs:
       - name: Lint source files
         run: npm run lint
 
-      - name: Run Vitest unit tests
-        run: npm run test
+      - name: Run Vitest unit tests with coverage gate
+        run: npm run test:coverage
 
       - name: Build production bundle
         run: npm run build
+
+  e2e-smoke:
+    name: Playwright E2E Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend SPA
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend & Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt playwright
+          playwright install --with-deps chromium
+
+      - name: Run E2E smoke suite
+        run: python scripts/e2e_smoke.py
 
   docker-compose-validate:
     name: Validate Docker Compose
@@ -103,5 +141,5 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Run npm audit (production deps)
-        run: npm --prefix frontend audit --omit=dev
+      - name: Run npm audit (all deps incl. devDependencies)
+        run: npm --prefix frontend audit

@@ -494,4 +494,71 @@ def test_auth_lifecycle_import_share_heatmap_and_grace_streak(client):
     assert client.post("/api/auth/login", json={"email": "kavya@test.local", "password": "Password@3"}).status_code == 401
 
 
+def test_csv_formula_roundtrip_and_digest_windows(client):
+    import io
+    from app.validators import sanitize_csv_cell, unescape_csv_cell
+    from app.tasks import execute_sadhana_digest
+    from app.models import User, Goal
 
+    # 1. Pure helper symmetry
+    assert sanitize_csv_cell("=SUM(A1)") == "'=SUM(A1)"
+    assert unescape_csv_cell("'=SUM(A1)") == "=SUM(A1)"
+    assert unescape_csv_cell("'+1+1") == "+1+1"
+    assert unescape_csv_cell("'-danger") == "-danger"
+    assert unescape_csv_cell("'@cmd") == "@cmd"
+    # Genuine leading apostrophe before normal text is preserved verbatim
+    assert unescape_csv_cell("'Arjuna's pledge") == "'Arjuna's pledge"
+
+    # 2. HTTP CSV export -> import round-trip
+    reg = client.post(
+        "/api/auth/register",
+        json={"name": "CSV Tester", "email": "csv@test.local", "password": "Password@1"},
+    )
+    h = {"Authorization": f"Bearer {reg.get_json()['accessToken']}"}
+    c = client.post("/api/goals", headers=h, json={"title": "=Formula Title", "pillar": "dharma"})
+    assert c.status_code == 201
+    exported = client.get("/api/goals/export/csv", headers=h)
+    assert exported.status_code == 200
+    csv_bytes = exported.data
+    assert b"'=Formula Title" in csv_bytes
+
+    imp = client.post(
+        "/api/goals/import",
+        headers=h,
+        data={"file": (io.BytesIO(csv_bytes), "goals.csv")},
+        content_type="multipart/form-data",
+    )
+    assert imp.status_code == 201
+    titles = [g["title"] for g in client.get("/api/goals", headers=h).get_json()["goals"]]
+    assert titles.count("=Formula Title") == 2
+
+    # 3. Digest window matching (morning vs evening) + daily deduplication
+    from datetime import date
+    from app.models import Notification
+
+    with client.application.app_context():
+        u = User.query.filter_by(email="csv@test.local").first()
+        u.daily_focus_time = "07:00 PM (Evening Quiet)"
+        db.session.commit()
+        digest_key = f"digest:{date.today().isoformat()}"
+
+        # Morning pass skips evening user
+        morning = execute_sadhana_digest(window="morning")
+        assert morning["window"] == "morning"
+        assert (
+            Notification.query.filter_by(user_id=u.id, dedupe_key=digest_key).count() == 0
+        )
+
+        # Evening pass delivers to evening user
+        evening = execute_sadhana_digest(window="evening")
+        assert evening["window"] == "evening"
+        assert (
+            Notification.query.filter_by(user_id=u.id, dedupe_key=digest_key).count() == 1
+        )
+
+        # Re-running all-windows pass same day deduplicates cleanly
+        execute_sadhana_digest()
+        assert (
+            Notification.query.filter_by(user_id=u.id, dedupe_key=digest_key).count() == 1
+        )
+        assert Goal.query.filter_by(user_id=u.id).count() == 2

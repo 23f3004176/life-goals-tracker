@@ -367,7 +367,7 @@ def trigger_job(job_name: str):
     if job_name == "overdue_sweep":
         res = execute_overdue_sweep()
     elif job_name == "sadhana_digest":
-        res = execute_sadhana_digest()
+        res = execute_sadhana_digest(window=request.args.get("window"))
     elif job_name == "analytics_refresh":
         res = execute_platform_analytics_refresh()
     elif job_name == "purge_expired_tokens":

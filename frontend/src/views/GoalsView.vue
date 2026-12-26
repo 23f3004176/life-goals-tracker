@@ -9,6 +9,7 @@ import EmptyState from '@/components/Common/EmptyState.vue'
 import GoalCard from '@/components/Goals/GoalCard.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
 import GoalDetailDrawer from '@/components/Goals/GoalDetailDrawer.vue'
+import PaginationBar from '@/components/Common/PaginationBar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -138,6 +139,52 @@ async function onDrop(colKey, e) {
   if (!goal) return
   if (goal.status === colKey || (colKey === 'active' && goal.status === 'paused')) return
   await handleStatusChange(goal, colKey)
+}
+
+// Touch drag-and-drop fallback for phones & tablets where HTML5 drag events don't fire
+let touchGoalId = null
+let touchStartX = 0
+let touchStartY = 0
+let touchDragging = false
+
+function onTouchStart(goal, e) {
+  if (e.target?.closest('.kanban-move')) return
+  const touch = e.touches?.[0]
+  if (!touch) return
+  touchGoalId = goal.id
+  touchStartX = touch.clientX
+  touchStartY = touch.clientY
+  touchDragging = false
+}
+
+function onTouchMove(e) {
+  if (!touchGoalId) return
+  const touch = e.touches?.[0]
+  if (!touch) return
+  const dist = Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY)
+  if (!touchDragging && dist > 12) {
+    touchDragging = true
+    draggingGoalId.value = touchGoalId
+  }
+  if (!touchDragging) return
+  const el = document.elementFromPoint(touch.clientX, touch.clientY)
+  const colEl = el?.closest?.('.kanban-col[data-col]')
+  dragOverCol.value = colEl?.dataset?.col || null
+}
+
+async function onTouchEnd() {
+  const goalId = touchGoalId
+  const targetCol = dragOverCol.value
+  const wasDragging = touchDragging
+  touchGoalId = null
+  touchDragging = false
+  draggingGoalId.value = null
+  dragOverCol.value = null
+  if (!wasDragging || !goalId || !targetCol) return
+  const goal = goalsStore.goals.find((g) => g.id === goalId)
+  if (!goal) return
+  if (goal.status === targetCol || (targetCol === 'active' && goal.status === 'paused')) return
+  await handleStatusChange(goal, targetCol)
 }
 
 async function handleEnableShare(goal) {
@@ -497,6 +544,7 @@ onMounted(async () => {
       <div
         v-for="col in kanbanColumns"
         :key="col.key"
+        :data-col="col.key"
         class="kanban-col"
         :class="{ 'drag-over': dragOverCol === col.key }"
         @dragover="onDragOver(col.key, $event)"
@@ -515,6 +563,10 @@ onMounted(async () => {
           draggable="true"
           @dragstart="onDragStart(g, $event)"
           @dragend="onDragEnd"
+          @touchstart.passive="onTouchStart(g, $event)"
+          @touchmove.passive="onTouchMove($event)"
+          @touchend="onTouchEnd"
+          @touchcancel="onTouchEnd"
           @click="selectedGoalId = g.id"
         >
           <div style="display: flex; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap">
@@ -538,28 +590,11 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div v-if="goalsStore.pagination.totalPages > 1" class="pagination-bar no-print">
-      <button
-        type="button"
-        class="btn btn-outline btn-sm"
-        :disabled="!goalsStore.pagination.hasPrev"
-        @click="goalsStore.fetchGoals({ page: goalsStore.pagination.page - 1 })"
-      >
-        ← Previous
-      </button>
-      <span class="pagination-info">
-        Page {{ goalsStore.pagination.page }} of {{ goalsStore.pagination.totalPages }}
-        ({{ goalsStore.pagination.total }} total)
-      </span>
-      <button
-        type="button"
-        class="btn btn-outline btn-sm"
-        :disabled="!goalsStore.pagination.hasNext"
-        @click="goalsStore.fetchGoals({ page: goalsStore.pagination.page + 1 })"
-      >
-        Next →
-      </button>
-    </div>
+    <PaginationBar
+      :pagination="goalsStore.pagination"
+      label="goals"
+      @change="(page) => goalsStore.fetchGoals({ page })"
+    />
 
     <GoalFormModal :open="showForm" :goal="editingGoal" @close="showForm = false" @save="handleSave" />
 
@@ -710,19 +745,6 @@ onMounted(async () => {
 .kanban-move button:hover {
   border-color: var(--gold);
   color: var(--sindoor);
-}
-.pagination-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-top: 24px;
-  flex-wrap: wrap;
-}
-.pagination-info {
-  font-size: 0.86rem;
-  color: var(--text-secondary);
-  font-weight: 600;
 }
 @media (max-width: 1120px) {
   .goals-grid,

@@ -2,12 +2,14 @@ name: Scheduled Maintenance Jobs
 
 on:
   schedule:
-    # 06:00 AM IST (00:30 UTC) — Daily Sadhana Digest
+    # 06:00 AM IST (00:30 UTC) — Morning Daily Sadhana Digest (AM focus windows)
     - cron: "30 0 * * *"
     # 08:30 AM IST (03:00 UTC) — Overdue Goal Sweep
     - cron: "0 3 * * *"
     # 09:00 AM IST (03:30 UTC) — Prune expired tokens & stale exports
     - cron: "30 3 * * *"
+    # 07:00 PM IST (13:30 UTC) — Evening Daily Sadhana Digest (PM focus windows)
+    - cron: "30 13 * * *"
   workflow_dispatch:
     inputs:
       job:
@@ -22,8 +24,9 @@ jobs:
   trigger-job:
     name: Trigger Sankalp Cron Job
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Call backend cron endpoint if configured
+      - name: Wake backend and call cron endpoint if configured
         env:
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
           CRON_JOB_SECRET: ${{ secrets.CRON_JOB_SECRET }}
@@ -35,10 +38,16 @@ jobs:
             exit 0
           fi
 
+          BASE_URL="${BACKEND_URL%/}"
           JOB="$DISPATCH_JOB"
+          QUERY=""
           if [ -z "$JOB" ]; then
             if [ "$SCHEDULE_EXPR" = "30 0 * * *" ]; then
               JOB="sadhana_digest"
+              QUERY="?window=morning"
+            elif [ "$SCHEDULE_EXPR" = "30 13 * * *" ]; then
+              JOB="sadhana_digest"
+              QUERY="?window=evening"
             elif [ "$SCHEDULE_EXPR" = "30 3 * * *" ]; then
               JOB="purge_expired_tokens"
             else
@@ -46,8 +55,44 @@ jobs:
             fi
           fi
 
-          curl -fsSL -X POST "${BACKEND_URL%/}/api/admin/jobs/run/${JOB}" \
-            -H "X-Cron-Secret: ${CRON_JOB_SECRET}" \
-            -H "Content-Type: application/json"
-          echo ""
-          echo "Triggered job: ${JOB}"
+          # 1. Warm up Render free tier + Neon Serverless Postgres before POSTing
+          HEALTH_OK=0
+          for attempt in 1 2 3 4 5; do
+            HEALTH_CODE="$(curl -sS -o /tmp/sankalp_health.txt -w "%{http_code}" --max-time 60 "${BASE_URL}/api/health" || echo "000")"
+            echo "Warm-up attempt ${attempt}/5: HTTP ${HEALTH_CODE}"
+            if [ "$HEALTH_CODE" = "200" ]; then
+              HEALTH_OK=1
+              break
+            fi
+            sleep 10
+          done
+          if [ "$HEALTH_OK" != "1" ]; then
+            echo "Health warm-up did not return 200; last body:"
+            cat /tmp/sankalp_health.txt 2>/dev/null || true
+            echo ""
+          fi
+
+          # 2. Trigger idempotent job with transient-error retries & full error logging
+          TARGET_URL="${BASE_URL}/api/admin/jobs/run/${JOB}${QUERY}"
+          for attempt in 1 2 3 4; do
+            HTTP_CODE="$(curl -sS -o /tmp/sankalp_cron.txt -w "%{http_code}" --max-time 90 \
+              -X POST "$TARGET_URL" \
+              -H "X-Cron-Secret: ${CRON_JOB_SECRET}" \
+              -H "Content-Type: application/json" || echo "000")"
+            BODY="$(cat /tmp/sankalp_cron.txt 2>/dev/null || true)"
+            echo "Cron attempt ${attempt}/4 (${JOB}${QUERY}): HTTP ${HTTP_CODE}"
+            if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
+              echo "$BODY"
+              echo "Triggered job: ${JOB}${QUERY}"
+              exit 0
+            fi
+            echo "Response body: ${BODY}"
+            if [ "$HTTP_CODE" = "000" ] || [ "$HTTP_CODE" = "502" ] || [ "$HTTP_CODE" = "503" ] || [ "$HTTP_CODE" = "504" ]; then
+              if [ "$attempt" -lt 4 ]; then
+                echo "Transient error (${HTTP_CODE}), retrying in 15s..."
+                sleep 15
+                continue
+              fi
+            fi
+            exit 1
+          done

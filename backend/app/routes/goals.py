@@ -17,7 +17,7 @@ from ..models import (
 )
 from ..auth_utils import active_user_required, current_user, log_activity
 from ..tasks import generate_goals_csv_export, execute_goals_csv_export
-from ..validators import parse_int, parse_iso_date, sanitize_csv_cell, paginate_list
+from ..validators import parse_int, parse_iso_date, sanitize_csv_cell, unescape_csv_cell, paginate_list
 
 goals_bp = Blueprint("goals", __name__, url_prefix="/api/goals")
 
@@ -514,16 +514,16 @@ def import_goals():
         for r in reader:
             rows.append(
                 {
-                    "title": r.get("Title") or r.get("title") or "",
-                    "description": r.get("Description") or r.get("description") or "",
-                    "intention": r.get("Intention") or r.get("intention") or "",
+                    "title": unescape_csv_cell(r.get("Title") or r.get("title") or ""),
+                    "description": unescape_csv_cell(r.get("Description") or r.get("description") or ""),
+                    "intention": unescape_csv_cell(r.get("Intention") or r.get("intention") or ""),
                     "pillar": r.get("Pillar (Purushartha)") or r.get("Pillar") or r.get("pillar") or "dharma",
                     "category": r.get("Category") or r.get("category") or "personal",
                     "priority": r.get("Priority") or r.get("priority") or "medium",
                     "status": r.get("Status") or r.get("status") or "active",
                     "progress": r.get("Progress %") or r.get("Progress") or r.get("progress") or 0,
                     "targetDate": r.get("Target Date") or r.get("targetDate") or "",
-                    "tags": r.get("Tags") or r.get("tags") or "",
+                    "tags": unescape_csv_cell(r.get("Tags") or r.get("tags") or ""),
                 }
             )
     else:

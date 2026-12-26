@@ -4,16 +4,21 @@ import api, { extractError } from '@/services/api'
 import { useAppStore, PILLARS, CATEGORIES } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import Charts from '@/components/Common/Charts.vue'
+import PaginationBar from '@/components/Common/PaginationBar.vue'
 
 const app = useAppStore()
 const tab = ref('overview') // overview | users | goals | content | logs | system
 
+const emptyPage = (perPage = 20) => ({ page: 1, perPage, total: 0, totalPages: 1, hasNext: false, hasPrev: false })
 const overview = ref(null)
 const users = ref([])
+const usersPagination = ref(emptyPage(20))
 const allGoals = ref([])
+const goalsPagination = ref(emptyPage(20))
 const quotes = ref([])
 const templates = ref([])
 const logs = ref([])
+const logsPagination = ref(emptyPage(25))
 const userSearch = ref('')
 const goalSearch = ref('')
 const goalPillar = ref('')
@@ -39,23 +44,27 @@ async function fetchOverview() {
   overview.value = res.data
 }
 
-async function fetchUsers() {
+async function fetchUsers(page = 1) {
   try {
-    const res = await api.get('/admin/users', { params: userSearch.value ? { search: userSearch.value } : {} })
+    const params = { page, per_page: 20 }
+    if (userSearch.value) params.search = userSearch.value
+    const res = await api.get('/admin/users', { params })
     users.value = res.data.users || []
+    if (res.data.pagination) usersPagination.value = res.data.pagination
   } catch (err) {
     app.toast(extractError(err, 'Could not fetch users.'), 'error')
   }
 }
 
-async function fetchGoals() {
+async function fetchGoals(page = 1) {
   try {
-    const params = {}
+    const params = { page, per_page: 20 }
     if (goalSearch.value) params.search = goalSearch.value
     if (goalPillar.value) params.pillar = goalPillar.value
     if (goalFlaggedOnly.value) params.flagged = 'true'
     const res = await api.get('/admin/goals', { params })
     allGoals.value = res.data.goals || []
+    if (res.data.pagination) goalsPagination.value = res.data.pagination
   } catch (err) {
     app.toast(extractError(err, 'Could not fetch goals.'), 'error')
   }
@@ -71,10 +80,13 @@ async function fetchTemplates() {
   templates.value = res.data.templates || []
 }
 
-async function fetchLogs() {
+async function fetchLogs(page = 1) {
   try {
-    const res = await api.get('/admin/logs', { params: logLevel.value ? { level: logLevel.value } : {} })
+    const params = { page, per_page: 25 }
+    if (logLevel.value) params.level = logLevel.value
+    const res = await api.get('/admin/logs', { params })
     logs.value = res.data.logs || []
+    if (res.data.pagination) logsPagination.value = res.data.pagination
   } catch (err) {
     app.toast(extractError(err, 'Could not fetch logs.'), 'error')
   }
@@ -85,11 +97,11 @@ async function loadAll() {
   try {
     await Promise.all([
       fetchOverview(),
-      fetchUsers(),
-      fetchGoals(),
+      fetchUsers(usersPagination.value.page),
+      fetchGoals(goalsPagination.value.page),
       fetchQuotes(),
       fetchTemplates(),
-      fetchLogs(),
+      fetchLogs(logsPagination.value.page),
       app.fetchTemplates()
     ])
   } catch (err) {
@@ -102,13 +114,13 @@ async function loadAll() {
 let userTimer = null
 function onUserSearch() {
   clearTimeout(userTimer)
-  userTimer = setTimeout(fetchUsers, 200)
+  userTimer = setTimeout(() => fetchUsers(1), 200)
 }
 
 let goalTimer = null
 function onGoalSearch() {
   clearTimeout(goalTimer)
-  goalTimer = setTimeout(fetchGoals, 200)
+  goalTimer = setTimeout(() => fetchGoals(1), 200)
 }
 
 async function toggleRole(u) {
@@ -292,8 +304,8 @@ onMounted(loadAll)
 
     <div class="tabs-bar" style="margin-bottom: 20px">
       <button class="tab-btn" :class="{ active: tab === 'overview' }" @click="tab = 'overview'">Overview</button>
-      <button class="tab-btn" :class="{ active: tab === 'users' }" @click="tab = 'users'">Users ({{ users.length }})</button>
-      <button class="tab-btn" :class="{ active: tab === 'goals' }" @click="tab = 'goals'">All Goals ({{ allGoals.length }})</button>
+      <button class="tab-btn" :class="{ active: tab === 'users' }" @click="tab = 'users'">Users ({{ usersPagination.total || users.length }})</button>
+      <button class="tab-btn" :class="{ active: tab === 'goals' }" @click="tab = 'goals'">All Goals ({{ goalsPagination.total || allGoals.length }})</button>
       <button class="tab-btn" :class="{ active: tab === 'content' }" @click="tab = 'content'">Wisdom &amp; Blueprints</button>
       <button class="tab-btn" :class="{ active: tab === 'logs' }" @click="tab = 'logs'">Audit Logs</button>
       <button class="tab-btn" :class="{ active: tab === 'system' }" @click="tab = 'system'">Celery &amp; Health</button>
@@ -409,20 +421,21 @@ onMounted(loadAll)
           </tbody>
         </table>
       </div>
+      <PaginationBar :pagination="usersPagination" label="users" @change="fetchUsers" />
     </template>
 
     <!-- ALL GOALS -->
     <template v-else-if="tab === 'goals'">
       <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px">
         <input v-model="goalSearch" class="input" placeholder="Search goals or owner email..." aria-label="Search platform goals" style="max-width: 300px" @input="onGoalSearch" />
-        <select v-model="goalPillar" class="select" style="width: auto; min-width: 140px" aria-label="Filter goals by pillar" @change="fetchGoals">
+        <select v-model="goalPillar" class="select" style="width: auto; min-width: 140px" aria-label="Filter goals by pillar" @change="fetchGoals(1)">
           <option value="">All Pillars</option>
           <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
         </select>
         <button
           class="btn btn-sm"
           :class="goalFlaggedOnly ? 'btn-danger' : 'btn-outline'"
-          @click="goalFlaggedOnly = !goalFlaggedOnly; fetchGoals()"
+          @click="goalFlaggedOnly = !goalFlaggedOnly; fetchGoals(1)"
         >
           <HeritageIcon name="flag" :size="13" /> Flagged Only
         </button>
@@ -461,6 +474,7 @@ onMounted(loadAll)
           </tbody>
         </table>
       </div>
+      <PaginationBar :pagination="goalsPagination" label="platform goals" @change="fetchGoals" />
     </template>
 
     <!-- WISDOM & BLUEPRINTS -->
@@ -530,7 +544,7 @@ onMounted(loadAll)
     <!-- AUDIT LOGS -->
     <template v-else-if="tab === 'logs'">
       <div style="margin-bottom: 14px">
-        <select v-model="logLevel" class="select" style="max-width: 180px" @change="fetchLogs">
+        <select v-model="logLevel" class="select" style="max-width: 180px" aria-label="Filter audit logs by level" @change="fetchLogs(1)">
           <option value="">All Levels</option>
           <option value="info">Info</option>
           <option value="success">Success</option>
@@ -560,6 +574,7 @@ onMounted(loadAll)
           </tbody>
         </table>
       </div>
+      <PaginationBar :pagination="logsPagination" label="audit logs" @change="fetchLogs" />
     </template>
 
     <!-- CELERY & SYSTEM -->

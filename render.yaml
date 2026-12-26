@@ -34,3 +34,12 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      # Optional: configure in Render dashboard to enable transactional email & error tracking
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

@@ -49,6 +49,14 @@ def sanitize_csv_cell(value) -> str:
     return text
 
 
+def unescape_csv_cell(value) -> str:
+    """Reverse sanitize_csv_cell() only when a leading apostrophe guards a formula prefix."""
+    text = "" if value is None else str(value)
+    if len(text) >= 2 and text[0] == "'" and text[1] in CSV_FORMULA_PREFIXES:
+        return text[1:]
+    return text
+
+
 def parse_pagination(args, default_per_page: int = 20, max_per_page: int = 100) -> tuple[bool, int, int]:
     """Return (requested, page, per_page) from Flask request.args.
 

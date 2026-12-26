@@ -7,6 +7,7 @@ import { useGoalsStore } from '@/stores/goals'
 import { useAppStore } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
+import PaginationBar from '@/components/Common/PaginationBar.vue'
 
 const router = useRouter()
 const ws = useWorkspaceStore()
@@ -99,9 +100,11 @@ async function removeEntry(entry) {
   }
 }
 
-async function load() {
+async function load(page = 1) {
   try {
     await ws.fetchJournal({
+      page,
+      per_page: 12,
       ...(moodFilter.value ? { mood: moodFilter.value } : {}),
       ...(search.value ? { search: search.value } : {})
     })
@@ -113,7 +116,7 @@ async function load() {
 let searchTimer = null
 function onSearchInput() {
   clearTimeout(searchTimer)
-  searchTimer = setTimeout(load, 220)
+  searchTimer = setTimeout(() => load(1), 220)
 }
 
 onMounted(async () => {
@@ -145,7 +148,7 @@ onMounted(async () => {
         style="max-width: 280px"
         @input="onSearchInput"
       />
-      <select v-model="moodFilter" class="select" style="max-width: 170px" aria-label="Filter by mood" @change="load">
+      <select v-model="moodFilter" class="select" style="max-width: 170px" aria-label="Filter by mood" @change="load(1)">
         <option value="">All Moods</option>
         <option v-for="m in moods" :key="m.key" :value="m.key">{{ m.label }}</option>
       </select>
@@ -243,6 +246,13 @@ onMounted(async () => {
         </div>
       </article>
     </div>
+
+    <PaginationBar
+      v-if="ws.entries.length"
+      :pagination="ws.journalPagination"
+      label="journal entries"
+      @change="load"
+    />
   </div>
 </template>
 

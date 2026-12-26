@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { enqueueMutation, isQueueableMutation } from './offlineQueue'
 
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
@@ -68,6 +69,24 @@ api.interceptors.response.use(
   async (error) => {
     markRequestEnd()
     const original = error.config || {}
+
+    // Queue safe progress/update mutations when offline so they sync automatically on reconnect
+    if (
+      !original._skipOfflineQueue &&
+      !error.response &&
+      typeof navigator !== 'undefined' &&
+      navigator.onLine === false &&
+      isQueueableMutation(original.method, original.url)
+    ) {
+      await enqueueMutation({
+        method: original.method,
+        url: original.url,
+        data: typeof original.data === 'string' ? JSON.parse(original.data || 'null') : original.data
+      })
+      const queuedErr = new Error('Saved offline — will sync automatically when you reconnect.')
+      queuedErr.isOfflineQueued = true
+      return Promise.reject(queuedErr)
+    }
 
     // Retry once on transient timeout/network error for idempotent GET requests
     if (

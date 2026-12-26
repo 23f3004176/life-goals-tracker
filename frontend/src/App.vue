@@ -3,6 +3,8 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import api from '@/services/api'
+import { flushOfflineQueue } from '@/services/offlineQueue'
 import ToastStack from '@/components/Common/ToastStack.vue'
 import ConfirmModal from '@/components/Common/ConfirmModal.vue'
 
@@ -31,6 +33,21 @@ function onRequestSettled() {
   wakingServer.value = false
 }
 
+async function syncOfflineMutations() {
+  if (!auth.accessToken) return
+  const { flushed } = await flushOfflineQueue(api)
+  if (flushed > 0) {
+    app.toast(`Synced ${flushed} offline change${flushed === 1 ? '' : 's'}.`, 'success')
+    window.dispatchEvent(new CustomEvent('sankalp:offline-synced', { detail: { flushed } }))
+  }
+}
+
+function onSwMessage(event) {
+  if (event?.data?.type === 'sankalp:flush-offline-queue') {
+    syncOfflineMutations()
+  }
+}
+
 onMounted(() => {
   app.applyTheme(app.theme)
   app.fetchQuotes()
@@ -40,6 +57,13 @@ onMounted(() => {
   window.addEventListener('sankalp:auth-expired', onAuthExpired)
   window.addEventListener('sankalp:slow-request', onSlowRequest)
   window.addEventListener('sankalp:request-settled', onRequestSettled)
+  window.addEventListener('online', syncOfflineMutations)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', onSwMessage)
+  }
+  if (navigator.onLine) {
+    syncOfflineMutations()
+  }
 })
 
 onUnmounted(() => {
@@ -47,6 +71,10 @@ onUnmounted(() => {
   window.removeEventListener('sankalp:auth-expired', onAuthExpired)
   window.removeEventListener('sankalp:slow-request', onSlowRequest)
   window.removeEventListener('sankalp:request-settled', onRequestSettled)
+  window.removeEventListener('online', syncOfflineMutations)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.removeEventListener('message', onSwMessage)
+  }
 })
 </script>
 

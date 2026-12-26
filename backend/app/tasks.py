@@ -148,13 +148,33 @@ def sweep_overdue_goals():
     return execute_overdue_sweep()
 
 
-def execute_sadhana_digest() -> dict:
+def _matches_digest_window(daily_focus_time: str, window: str | None) -> bool:
+    if not window:
+        return True
+    label = (daily_focus_time or "").upper()
+    is_evening = "PM" in label or "EVENING" in label or "NIGHT" in label
+    if window == "evening":
+        return is_evening
+    if window == "morning":
+        return not is_evening
+    return True
+
+
+def execute_sadhana_digest(window: str | None = None) -> dict:
     today = date.today().isoformat()
     dedupe_key = f"digest:{today}"
 
-    users = User.query.filter_by(status="active", role="user", digest_enabled=True).all()
+    normalized_window = (window or "").strip().lower() or None
+    if normalized_window not in (None, "morning", "evening"):
+        normalized_window = None
+
+    users = [
+        u
+        for u in User.query.filter_by(status="active", role="user", digest_enabled=True).all()
+        if _matches_digest_window(u.daily_focus_time, normalized_window)
+    ]
     if not users:
-        return {"digestsSent": 0, "emailsSent": 0}
+        return {"digestsSent": 0, "emailsSent": 0, "window": normalized_window or "all"}
 
     # Batch counts with grouped queries to avoid N+1 per user
     habit_counts = dict(
@@ -206,12 +226,13 @@ def execute_sadhana_digest() -> dict:
                 emails_sent += 1
 
     db.session.commit()
+    label = normalized_window or "daily"
     log_activity(
         "SADHANA_DIGEST",
-        f"Dispatched morning digest to {count} aspirants ({emails_sent} emails).",
+        f"Dispatched {label} digest to {count} aspirants ({emails_sent} emails).",
         level="success",
     )
-    return {"digestsSent": count, "emailsSent": emails_sent}
+    return {"digestsSent": count, "emailsSent": emails_sent, "window": normalized_window or "all"}
 
 
 @shared_task(name="app.tasks.send_daily_sadhana_digest")

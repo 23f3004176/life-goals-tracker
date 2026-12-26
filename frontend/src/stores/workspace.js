@@ -7,6 +7,7 @@ export const useWorkspaceStore = defineStore('workspace', {
     habits: [],
     heatmap: { days: [], maxCount: 0, totalCheckins: 0, activeDays: 0 },
     entries: [],
+    journalPagination: { page: 1, perPage: 12, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
     loadingHabits: false,
     loadingJournal: false
   }),
@@ -53,6 +54,9 @@ export const useWorkspaceStore = defineStore('workspace', {
       try {
         const res = await api.get('/journal', { params })
         this.entries = res.data.entries || []
+        if (res.data.pagination) {
+          this.journalPagination = res.data.pagination
+        }
       } finally {
         this.loadingJournal = false
       }

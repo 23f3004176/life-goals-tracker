@@ -12,3 +12,4 @@ Werkzeug==3.1.9
 python-dotenv==1.2.4
 gunicorn==23.0.0
 pytest==9.2.0
+sentry-sdk[flask]==3.1.0

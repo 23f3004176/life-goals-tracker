@@ -25,6 +25,16 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
-    globals: true
+    globals: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html'],
+      thresholds: {
+        lines: 30,
+        statements: 28,
+        branches: 35,
+        functions: 24
+      }
+    }
   }
 })

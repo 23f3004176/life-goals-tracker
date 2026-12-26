@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sankalp-shell-v1'
+const CACHE_NAME = 'sankalp-shell-v2'
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png']
 
 self.addEventListener('install', (event) => {
@@ -15,6 +15,17 @@ self.addEventListener('activate', (event) => {
     )
   )
   self.clients.claim()
+})
+
+// Notify open app windows to replay queued offline mutations with live JWT refresh support
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'sankalp-offline-sync') {
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: false }).then((clients) => {
+        clients.forEach((client) => client.postMessage({ type: 'sankalp:flush-offline-queue' }))
+      })
+    )
+  }
 })
 
 self.addEventListener('fetch', (event) => {
