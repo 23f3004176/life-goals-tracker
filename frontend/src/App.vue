@@ -7,6 +7,7 @@ import api from '@/services/api'
 import { flushOfflineQueue } from '@/services/offlineQueue'
 import ToastStack from '@/components/Common/ToastStack.vue'
 import ConfirmModal from '@/components/Common/ConfirmModal.vue'
+import CelebrationBurst from '@/components/Common/CelebrationBurst.vue'
 
 const router = useRouter()
 const app = useAppStore()
@@ -88,6 +89,7 @@ onUnmounted(() => {
   <router-view />
   <ToastStack />
   <ConfirmModal />
+  <CelebrationBurst />
 </template>
 
 <style scoped>

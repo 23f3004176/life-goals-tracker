@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
+import CelebrationBurst from '@/components/Common/CelebrationBurst.vue'
+import { isSoundEnabled, setSoundEnabled, celebrate } from '@/utils/celebrate'
 import {
   isQueueableMutation,
   enqueueMutation,
@@ -86,5 +88,31 @@ describe('offlineQueue', () => {
     const result = await flushOfflineQueue(apiClient)
     expect(result).toEqual({ flushed: 0, remaining: 0 })
     expect(await getQueuedMutations()).toHaveLength(0)
+  })
+})
+
+describe('celebrate & CelebrationBurst', () => {
+  it('persists sound preference and dispatches celebrate event', async () => {
+    setSoundEnabled(false)
+    expect(isSoundEnabled()).toBe(false)
+    setSoundEnabled(true)
+    expect(isSoundEnabled()).toBe(true)
+
+    const spy = vi.fn()
+    window.addEventListener('sankalp:celebrate', spy)
+    celebrate({ xp: 25, label: 'Milestone Done', tone: 'milestone' })
+    window.removeEventListener('sankalp:celebrate', spy)
+
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy.mock.calls[0][0].detail).toMatchObject({ xp: 25, label: 'Milestone Done' })
+  })
+
+  it('renders floating XP pill when celebrate event fires', async () => {
+    const wrapper = mount(CelebrationBurst)
+    window.dispatchEvent(new CustomEvent('sankalp:celebrate', { detail: { xp: 100, label: 'Sankalp Siddha!', intense: true } }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('+100 XP')
+    expect(wrapper.text()).toContain('Sankalp Siddha!')
+    wrapper.unmount()
   })
 })

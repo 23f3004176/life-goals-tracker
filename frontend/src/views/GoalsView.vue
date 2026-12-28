@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { extractError } from '@/services/api'
+import { celebrate } from '@/utils/celebrate'
 import { useGoalsStore } from '@/stores/goals'
 import { useAppStore, PILLARS, CATEGORIES } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
@@ -96,6 +97,7 @@ async function handleDuplicate(goal) {
 async function handleComplete(goal) {
   try {
     await goalsStore.updateGoal(goal.id, { status: 'completed', progress: 100 })
+    celebrate({ xp: 100, label: 'Sankalp Siddha!', tone: 'complete', intense: true })
     app.toast(`Sankalp Siddha! "${goal.title}" completed.`, 'success')
   } catch (err) {
     app.toast(extractError(err, 'Could not update status.'), 'error')
@@ -105,6 +107,9 @@ async function handleComplete(goal) {
 async function handleStatusChange(goal, status) {
   try {
     await goalsStore.updateGoal(goal.id, { status })
+    if (status === 'completed' && goal.status !== 'completed') {
+      celebrate({ xp: 100, label: 'Sankalp Siddha!', tone: 'complete', intense: true })
+    }
     app.toast(`Moved to ${status.replace('_', ' ')}.`, 'info')
   } catch (err) {
     app.toast(extractError(err, 'Could not change status.'), 'error')
@@ -206,8 +211,16 @@ async function handleDisableShare(goal) {
 }
 
 async function handleToggleMs(goalId, ms) {
+  const wasCompleted = Boolean(ms.completed)
   try {
-    await goalsStore.toggleMilestone(goalId, ms.id, { completed: !ms.completed })
+    const updatedGoal = await goalsStore.toggleMilestone(goalId, ms.id, { completed: !wasCompleted })
+    if (!wasCompleted) {
+      if (updatedGoal?.status === 'completed') {
+        celebrate({ xp: 100, label: 'Sankalp Siddha!', tone: 'complete', intense: true })
+      } else {
+        celebrate({ xp: 25, label: 'Milestone Completed', tone: 'milestone' })
+      }
+    }
   } catch (err) {
     app.toast(extractError(err, 'Could not update milestone.'), 'error')
   }

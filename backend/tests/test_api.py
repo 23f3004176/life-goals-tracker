@@ -562,3 +562,66 @@ def test_csv_formula_roundtrip_and_digest_windows(client):
             Notification.query.filter_by(user_id=u.id, dedupe_key=digest_key).count() == 1
         )
         assert Goal.query.filter_by(user_id=u.id).count() == 2
+
+
+def test_tapasya_xp_daily_pulse_and_insights(client):
+    from datetime import date, timedelta
+    from app.models import Habit, HabitLog
+
+    reg = client.post(
+        "/api/auth/register",
+        json={"name": "Tapasvi Test", "email": "tapasya@test.local", "password": "Password@1"},
+    )
+    h = {"Authorization": f"Bearer {reg.get_json()['accessToken']}"}
+
+    # Create a goal with 2 milestones, complete 1 so Zeigarnik nextMilestone surfaces the last step
+    g_res = client.post(
+        "/api/goals",
+        headers=h,
+        json={"title": "Master Sanskrit", "pillar": "dharma", "milestones": ["Step 1", "Step 2"]},
+    )
+    gid = g_res.get_json()["goal"]["id"]
+    ms_list = g_res.get_json()["goal"]["milestones"]
+    client.patch(f"/api/goals/{gid}/milestones/{ms_list[0]['id']}", headers=h, json={"completed": True})
+
+    # Create a habit with a 3-day streak ending yesterday (at-risk today!)
+    hab = client.post("/api/habits", headers=h, json={"title": "Pranayama", "pillar": "moksha"})
+    hid = hab.get_json()["habit"]["id"]
+    today = date.today()
+    with client.application.app_context():
+        for d in (1, 2, 3):
+            db.session.add(HabitLog(habit_id=hid, log_date=(today - timedelta(days=d)).isoformat(), completed=True))
+        db.session.commit()
+
+    an = client.get("/api/analytics/me", headers=h)
+    assert an.status_code == 200
+    data = an.get_json()
+
+    assert data["tapasya"]["xp"] == 25 + 30 + 15  # 1 milestone (25) + 3 checkins (30) + bestStreak 3*5 (15)
+    assert data["tapasya"]["level"] == 1
+    assert data["dailyPulse"]["atRiskCount"] == 1
+    assert data["dailyPulse"]["allDoneToday"] is False
+    assert data["dailyPulse"]["journaledToday"] is False
+    assert data["nextMilestone"]["goalTitle"] == "Master Sanskrit"
+    assert data["nextMilestone"]["milestoneTitle"] == "Step 2"
+    assert data["nextMilestone"]["remainingCount"] == 1
+    assert data["nextBadge"] is not None
+    assert any("Protect 1 active streak" in i["title"] for i in data["insights"])
+    assert any("1 step left" in i["title"] for i in data["insights"])
+
+    # Log today's habit & a quick reflection -> streak protected, journaledToday becomes True
+    assert client.post(f"/api/habits/{hid}/toggle", headers=h, json={"date": today.isoformat()}).status_code == 200
+    assert (
+        client.post(
+            "/api/journal",
+            headers=h,
+            json={"title": "Morning win", "entryDate": today.isoformat(), "mood": "grateful", "gratitude": "Calm breath"},
+        ).status_code
+        == 201
+    )
+    an2 = client.get("/api/analytics/me", headers=h).get_json()
+    assert an2["dailyPulse"]["allDoneToday"] is True
+    assert an2["dailyPulse"]["atRiskCount"] == 0
+    assert an2["dailyPulse"]["journaledToday"] is True
+    assert an2["tapasya"]["xp"] == 25 + 40 + 20 + 20  # +1 checkin (10), +1 streak day (5), +1 journal (20)
+

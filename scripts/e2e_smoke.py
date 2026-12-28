@@ -94,12 +94,18 @@ def main():
             assert "Reset Password" in page.content()
             print("[OK] Forgot password view")
 
-            # 3. Aspirant demo login -> Dashboard
+            # 3. Aspirant demo login -> Dashboard (Tapasya bar + Focus Timer modal)
             page.goto(f"{BASE}/login", wait_until="networkidle")
             page.get_by_role("button", name="Aspirant Demo").click()
             page.wait_for_url("**/app/dashboard", timeout=15000)
-            page.wait_for_load_state("networkidle")
-            print("[OK] Aspirant demo login -> Dashboard")
+            page.wait_for_selector(".tapasya-bar", timeout=10000)
+            assert "XP" in page.content()
+            assert "Today’s Sadhana Rituals" in page.content()
+            page.get_by_role("button", name="Focus 25m").click()
+            page.get_by_role("dialog", name="Dhyana Focus Timer").wait_for(timeout=5000)
+            assert "25:00" in page.content()
+            page.get_by_role("button", name="Close").click()
+            print("[OK] Aspirant demo login -> Dashboard cockpit & Focus Timer")
 
             # 4. Cmd+K Command Palette opens & jumps to Sadhana
             page.keyboard.press("Control+k")

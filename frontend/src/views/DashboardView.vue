@@ -4,7 +4,9 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore, PILLARS } from '@/stores/app'
 import { useGoalsStore } from '@/stores/goals'
+import { useWorkspaceStore } from '@/stores/workspace'
 import { extractError } from '@/services/api'
+import { celebrate } from '@/utils/celebrate'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import Charts from '@/components/Common/Charts.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
@@ -13,9 +15,22 @@ const router = useRouter()
 const auth = useAuthStore()
 const app = useAppStore()
 const goalsStore = useGoalsStore()
+const ws = useWorkspaceStore()
 
 const loading = ref(true)
 const showCreateModal = ref(false)
+const quickNote = ref('')
+const quickMood = ref('grateful')
+const savingNote = ref(false)
+const busyHabitId = ref(null)
+const completingMs = ref(false)
+
+const MOODS = [
+  { key: 'grateful', label: 'Grateful' },
+  { key: 'determined', label: 'Focused' },
+  { key: 'calm', label: 'Calm' },
+  { key: 'reflective', label: 'Reflective' }
+]
 
 const greeting = computed(() => {
   const hr = new Date().getHours()
@@ -24,7 +39,20 @@ const greeting = computed(() => {
   return 'Shubh Sandhya'
 })
 
+const todayIso = computed(() => ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
 const summary = computed(() => goalsStore.analytics?.summary || {})
+const tapasya = computed(() => goalsStore.analytics?.tapasya || null)
+const pulse = computed(() => goalsStore.analytics?.dailyPulse || {})
+const delta = computed(() => goalsStore.analytics?.momentumDelta || {})
+const nextMilestone = computed(() => goalsStore.analytics?.nextMilestone || null)
+const nextBadge = computed(() => goalsStore.analytics?.nextBadge || null)
+const insights = computed(() => goalsStore.analytics?.insights || [])
+
+const ringCircumference = 2 * Math.PI * 26
+const pulseRingOffset = computed(() => {
+  const pct = pulse.value.todayPct || 0
+  return ringCircumference * (1 - Math.min(100, Math.max(0, pct)) / 100)
+})
 
 const cacheLabel = computed(() =>
   app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached'
@@ -58,8 +86,11 @@ const momentumItems = computed(() =>
 async function load() {
   loading.value = true
   try {
-    await goalsStore.fetchAnalytics()
-    if (!app.quotes.length) await app.fetchQuotes()
+    await Promise.all([
+      goalsStore.fetchAnalytics(),
+      ws.fetchHabits(),
+      app.quotes.length ? Promise.resolve() : app.fetchQuotes()
+    ])
   } catch (err) {
     app.toast(extractError(err, 'Could not load dashboard metrics.'), 'error')
   } finally {
@@ -67,10 +98,81 @@ async function load() {
   }
 }
 
+function isAtRisk(habit) {
+  return (habit.streak || 0) >= 2 && !habit.weekStatus?.[todayIso.value]
+}
+
+async function toggleTodayHabit(habit) {
+  if (busyHabitId.value === habit.id) return
+  busyHabitId.value = habit.id
+  const wasChecked = Boolean(habit.weekStatus?.[todayIso.value])
+  try {
+    await ws.toggleHabit(habit.id, todayIso.value)
+    await goalsStore.fetchAnalytics()
+    if (!wasChecked) {
+      if (pulse.value.allDoneToday) {
+        celebrate({ xp: 10, label: 'Purna Sadhana! All rituals done 🔥', tone: 'complete', intense: true })
+      } else {
+        celebrate({ xp: 10, label: habit.title, tone: 'tick' })
+      }
+    }
+  } catch (err) {
+    app.toast(extractError(err, 'Could not update habit.'), 'error')
+  } finally {
+    busyHabitId.value = null
+  }
+}
+
+async function completeFocusMilestone() {
+  const nm = nextMilestone.value
+  if (!nm || completingMs.value) return
+  completingMs.value = true
+  try {
+    const goal = await goalsStore.toggleMilestone(nm.goalId, nm.milestoneId, { completed: true })
+    if (goal?.status === 'completed' || nm.remainingCount === 1) {
+      celebrate({ xp: 100, label: 'Sankalp Siddha! Goal Completed', tone: 'complete', intense: true })
+    } else {
+      celebrate({ xp: 25, label: 'Milestone Completed', tone: 'milestone' })
+    }
+    await goalsStore.fetchAnalytics()
+  } catch (err) {
+    app.toast(extractError(err, 'Could not complete milestone.'), 'error')
+  } finally {
+    completingMs.value = false
+  }
+}
+
+function startFocusOn(detail) {
+  window.dispatchEvent(new CustomEvent('sankalp:open-focus', { detail }))
+}
+
+async function saveQuickJournal() {
+  const text = quickNote.value.trim()
+  if (!text || savingNote.value) return
+  savingNote.value = true
+  try {
+    await ws.createEntry({
+      title: text.slice(0, 72),
+      entryDate: todayIso.value,
+      mood: quickMood.value,
+      gratitude: text
+    })
+    quickNote.value = ''
+    celebrate({ xp: 20, label: 'Swadhyaya Logged', tone: 'milestone' })
+    app.toast('Reflection saved to Swadhyaya journal.', 'success')
+    await goalsStore.fetchAnalytics()
+  } catch (err) {
+    app.toast(extractError(err, 'Could not save reflection.'), 'error')
+  } finally {
+    savingNote.value = false
+  }
+}
+
 async function handleCreate(payload, done) {
   try {
     await goalsStore.createGoal(payload)
     showCreateModal.value = false
+    celebrate({ xp: 15, label: 'New Sankalp Pledged', tone: 'tick' })
     app.toast('New Sankalp pledged!', 'success')
     await goalsStore.fetchAnalytics()
   } catch (err) {
@@ -91,8 +193,8 @@ onMounted(load)
         <p>{{ auth.user?.motto || 'Tend your Sankalp with quiet, steady effort today.' }}</p>
       </div>
       <div style="display: flex; gap: 10px; flex-wrap: wrap">
-        <button class="btn btn-outline" @click="router.push('/app/templates')">
-          <HeritageIcon name="scroll" :size="16" /> Browse Blueprints
+        <button class="btn btn-outline" @click="startFocusOn({ minutes: 25 })">
+          <HeritageIcon name="clock" :size="16" /> Focus 25m
         </button>
         <button class="btn btn-primary" @click="showCreateModal = true">
           <HeritageIcon name="plus" :size="16" /> New Sankalp
@@ -100,25 +202,225 @@ onMounted(load)
       </div>
     </div>
 
-    <!-- Daily Subhashita Banner -->
-    <section v-if="app.currentQuote" class="manuscript-panel dash-quote">
-      <div class="dq-body">
-        <span class="badge badge-gold" style="align-self: flex-start">Daily Subhashita</span>
-        <p class="dq-sk sanskrit">{{ app.currentQuote.sanskrit }}</p>
-        <p class="dq-en editorial-serif">“{{ app.currentQuote.meaning }}”</p>
-        <span class="dq-src">— {{ app.currentQuote.source }}</span>
-      </div>
-      <button class="btn btn-outline btn-sm" @click="app.nextQuote()">
-        <HeritageIcon name="refresh" :size="14" /> Next Verse
-      </button>
-    </section>
-
     <div v-if="loading" class="loading-state">
       <div class="spinner"></div>
       <span>Gathering your Samiksha...</span>
     </div>
 
     <template v-else>
+      <!-- Tapasya Rank & Daily Pulse Bar -->
+      <section v-if="tapasya" class="tapasya-bar manuscript-panel">
+        <div class="tap-left">
+          <div class="pulse-ring-wrap">
+            <svg viewBox="0 0 64 64" class="pulse-ring">
+              <circle cx="32" cy="32" r="26" class="pulse-track" />
+              <circle
+                cx="32"
+                cy="32"
+                r="26"
+                class="pulse-fill"
+                :class="{ done: pulse.allDoneToday }"
+                :stroke-dasharray="ringCircumference"
+                :stroke-dashoffset="pulseRingOffset"
+              />
+            </svg>
+            <span class="pulse-val">{{ pulse.todayPct || 0 }}%</span>
+          </div>
+          <div>
+            <div class="tap-badges">
+              <span class="badge badge-gold">Lv {{ tapasya.level }} · {{ tapasya.title }}</span>
+              <span v-if="pulse.allDoneToday" class="badge badge-success">Purna Sadhana ✓</span>
+              <span v-else-if="pulse.atRiskCount > 0" class="badge badge-high">
+                {{ pulse.atRiskCount }} streak{{ pulse.atRiskCount === 1 ? '' : 's' }} at risk
+              </span>
+              <span v-if="delta.deltaPct > 0" class="badge badge-artha">
+                ↑ +{{ delta.deltaPct }}% vs last week
+              </span>
+            </div>
+            <div class="tap-xp-row">
+              <strong>{{ tapasya.xp }} XP</strong>
+              <span v-if="tapasya.nextTitle">
+                · {{ tapasya.xpToNext }} XP to <strong>{{ tapasya.nextTitle }}</strong>
+              </span>
+              <span v-else> · Highest rank attained</span>
+              <span v-if="delta.perfectDaysLast30 > 0" class="tap-meta">
+                · {{ delta.perfectDaysLast30 }} perfect day{{ delta.perfectDaysLast30 === 1 ? '' : 's' }} (30d)
+              </span>
+            </div>
+            <div class="progress-track tap-track">
+              <div class="progress-fill" :class="{ done: !tapasya.nextTitle }" :style="{ width: tapasya.progressPct + '%' }"></div>
+            </div>
+          </div>
+        </div>
+        <div v-if="nextBadge" class="tap-next-badge">
+          <div class="tnb-top">
+            <HeritageIcon name="award" :size="14" />
+            <span>Next Badge: <strong>{{ nextBadge.title }}</strong></span>
+          </div>
+          <div class="progress-track" style="height: 6px; margin-top: 6px">
+            <div class="progress-fill" :style="{ width: nextBadge.progressPct + '%' }"></div>
+          </div>
+          <div class="tnb-sub">{{ nextBadge.current }}/{{ nextBadge.target }} · {{ nextBadge.remaining }} more to unlock</div>
+        </div>
+      </section>
+
+      <!-- Actionable Daily Cockpit -->
+      <div class="cockpit-grid">
+        <!-- Left: Today's Sadhana Interactive Checklist -->
+        <section class="surface-card card-pad">
+          <div class="card-head">
+            <div>
+              <h3>Today’s Sadhana Rituals</h3>
+              <p class="head-sub">{{ pulse.doneToday || 0 }} of {{ pulse.totalHabits || 0 }} completed today</p>
+            </div>
+            <router-link to="/app/sadhana" class="card-link">7-Day View →</router-link>
+          </div>
+
+          <div v-if="!ws.habits.length" class="dash-empty">
+            No daily rituals yet.
+            <router-link to="/app/sadhana" class="card-link">Add your first Sadhana →</router-link>
+          </div>
+          <div v-else class="today-list">
+            <button
+              v-for="h in ws.habits"
+              :key="h.id"
+              type="button"
+              class="today-item"
+              :class="{ done: h.weekStatus?.[todayIso], risk: isAtRisk(h) }"
+              :disabled="busyHabitId === h.id"
+              @click="toggleTodayHabit(h)"
+            >
+              <span class="ti-check" :class="{ checked: h.weekStatus?.[todayIso] }">
+                <HeritageIcon v-if="h.weekStatus?.[todayIso]" name="check" :size="13" />
+              </span>
+              <span class="ti-main">
+                <strong>{{ h.title }}</strong>
+                <span class="ti-meta">
+                  {{ h.timeOfDay }}
+                  <span v-if="isAtRisk(h)" class="risk-text">· Protect {{ h.streak }}d flame!</span>
+                </span>
+              </span>
+              <span class="badge" :class="h.weekStatus?.[todayIso] ? 'badge-success' : 'badge-gold'">
+                🔥 {{ h.streak }}d
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Right: Focus of the Day (Zeigarnik) + 60-Second Swadhyaya -->
+        <div class="cockpit-right">
+          <section class="surface-card card-pad">
+            <div class="card-head" style="margin-bottom: 10px">
+              <h3>Focus of the Day</h3>
+              <span v-if="nextMilestone" class="badge" :class="`badge-${nextMilestone.pillar}`">{{ nextMilestone.pillar }}</span>
+            </div>
+            <template v-if="nextMilestone">
+              <div class="focus-goal-title">{{ nextMilestone.goalTitle }}</div>
+              <div class="focus-ms-row">
+                <span class="focus-ms-label">Next step:</span>
+                <strong>{{ nextMilestone.milestoneTitle }}</strong>
+              </div>
+              <div class="progress-track" style="height: 7px; margin: 10px 0">
+                <div class="progress-fill" :style="{ width: nextMilestone.progress + '%' }"></div>
+              </div>
+              <div class="focus-foot">
+                <span class="head-sub">
+                  {{ nextMilestone.progress }}% · {{ nextMilestone.remainingCount }} step{{ nextMilestone.remainingCount === 1 ? '' : 's' }} left
+                </span>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    @click="startFocusOn({ goalId: nextMilestone.goalId, minutes: 25 })"
+                  >
+                    <HeritageIcon name="clock" :size="13" /> Focus
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    :disabled="completingMs"
+                    @click="completeFocusMilestone"
+                  >
+                    <HeritageIcon name="check" :size="13" /> Complete (+25 XP)
+                  </button>
+                </div>
+              </div>
+            </template>
+            <div v-else class="dash-empty" style="padding: 8px 0">
+              All milestones complete! Start a new Sankalp or explore Blueprints.
+            </div>
+          </section>
+
+          <section class="surface-card card-pad">
+            <div class="card-head" style="margin-bottom: 10px">
+              <h3>60-Second Swadhyaya</h3>
+              <span v-if="pulse.journaledToday" class="badge badge-success">Logged today ✓</span>
+              <span v-else class="badge badge-gold">+20 XP</span>
+            </div>
+            <div v-if="pulse.journaledToday" class="journal-done-row">
+              <span>Today’s reflection is recorded. Your mind is clearer for tomorrow.</span>
+              <router-link to="/app/journal" class="card-link">Open Journal →</router-link>
+            </div>
+            <form v-else @submit.prevent="saveQuickJournal" class="micro-journal">
+              <div class="mood-chips">
+                <button
+                  v-for="m in MOODS"
+                  :key="m.key"
+                  type="button"
+                  class="mood-chip"
+                  :class="{ active: quickMood === m.key }"
+                  @click="quickMood = m.key"
+                >
+                  {{ m.label }}
+                </button>
+              </div>
+              <div class="mj-row">
+                <input
+                  v-model="quickNote"
+                  class="input"
+                  placeholder="One win or gratitude from today..."
+                  aria-label="Quick reflection note"
+                />
+                <button type="submit" class="btn btn-peacock btn-sm" :disabled="!quickNote.trim() || savingNote">
+                  Save
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      <!-- Smart Drishti Insights -->
+      <section v-if="insights.length" class="insights-row">
+        <div
+          v-for="(ins, idx) in insights"
+          :key="idx"
+          class="surface-card insight-card"
+          :class="`ins-${ins.kind}`"
+        >
+          <div class="ins-body">
+            <strong>{{ ins.title }}</strong>
+            <p>{{ ins.body }}</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" @click="router.push(ins.actionRoute)">
+            {{ ins.actionLabel }}
+          </button>
+        </div>
+      </section>
+
+      <!-- Daily Subhashita Banner -->
+      <section v-if="app.currentQuote" class="manuscript-panel dash-quote" style="margin-top: 20px">
+        <div class="dq-body">
+          <span class="badge badge-gold" style="align-self: flex-start">Daily Subhashita</span>
+          <p class="dq-sk sanskrit">{{ app.currentQuote.sanskrit }}</p>
+          <p class="dq-en editorial-serif">“{{ app.currentQuote.meaning }}”</p>
+          <span class="dq-src">— {{ app.currentQuote.source }}</span>
+        </div>
+        <button class="btn btn-outline btn-sm" @click="app.nextQuote()">
+          <HeritageIcon name="refresh" :size="14" /> Next Verse
+        </button>
+      </section>
+
       <!-- KPI Row -->
       <div class="kpi-grid" style="margin-top: 20px">
         <div class="surface-card kpi-card">
@@ -220,15 +522,15 @@ onMounted(load)
               <strong>New Sankalp</strong>
               <span>Create a goal with milestones</span>
             </button>
-            <button class="quick-tile" @click="router.push('/app/sadhana')">
-              <HeritageIcon name="flame" :size="20" />
-              <strong>Log Sadhana</strong>
-              <span>Check off today's habits</span>
+            <button class="quick-tile" @click="startFocusOn({ minutes: 25 })">
+              <HeritageIcon name="clock" :size="20" />
+              <strong>Dhyana Timer</strong>
+              <span>Start a 25m deep focus block</span>
             </button>
-            <button class="quick-tile" @click="router.push('/app/journal')">
-              <HeritageIcon name="book" :size="20" />
-              <strong>Swadhyaya</strong>
-              <span>Record gratitude &amp; lessons</span>
+            <button class="quick-tile" @click="router.push('/app/templates')">
+              <HeritageIcon name="scroll" :size="20" />
+              <strong>Blueprints</strong>
+              <span>Adopt curated goal templates</span>
             </button>
             <button class="quick-tile" @click="router.push('/app/analytics')">
               <HeritageIcon name="award" :size="20" />
@@ -245,6 +547,268 @@ onMounted(load)
 </template>
 
 <style scoped>
+.tapasya-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.tap-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 260px;
+}
+.pulse-ring-wrap {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pulse-ring {
+  width: 66px;
+  height: 66px;
+  transform: rotate(-90deg);
+}
+.pulse-track {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 6;
+}
+.pulse-fill {
+  fill: none;
+  stroke: var(--saffron);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s ease;
+}
+.pulse-fill.done {
+  stroke: var(--tulsi);
+}
+.pulse-val {
+  position: absolute;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.tap-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.tap-xp-row {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.tap-meta {
+  color: var(--text-muted);
+}
+.tap-track {
+  height: 8px;
+  margin-top: 8px;
+  max-width: 420px;
+}
+.tap-next-badge {
+  min-width: 220px;
+  max-width: 290px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+.tnb-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--sindoor);
+}
+.tnb-top strong {
+  color: var(--text-primary);
+}
+.tnb-sub {
+  margin-top: 5px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.cockpit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 20px;
+  align-items: start;
+}
+.cockpit-right {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.head-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.today-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.today-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  text-align: left;
+  transition: all var(--t-fast);
+}
+.today-item:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: var(--bg-surface);
+}
+.today-item.done {
+  opacity: 0.84;
+  background: var(--bg-surface);
+}
+.today-item.risk {
+  border-color: rgba(217, 119, 6, 0.55);
+  box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.14);
+}
+.ti-check {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all var(--t-fast);
+}
+.ti-check.checked {
+  background: linear-gradient(135deg, var(--saffron), var(--sindoor));
+  border-color: var(--gold);
+}
+.ti-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ti-main strong {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+.today-item.done .ti-main strong {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.ti-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.risk-text {
+  color: #c2410c;
+  font-weight: 700;
+}
+.focus-goal-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.focus-ms-row {
+  margin-top: 4px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+.focus-ms-label {
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+.focus-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mood-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.mood-chip {
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.mood-chip.active {
+  background: var(--bg-surface);
+  border-color: var(--gold);
+  color: var(--sindoor);
+}
+.mj-row {
+  display: flex;
+  gap: 8px;
+}
+.journal-done-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+.insights-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.insight-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--gold);
+}
+.insight-card.ins-warning {
+  border-left-color: #d97706;
+}
+.insight-card.ins-success {
+  border-left-color: var(--tulsi);
+}
+.insight-card.ins-focus {
+  border-left-color: var(--sindoor);
+}
+.ins-body strong {
+  font-size: 0.88rem;
+  display: block;
+}
+.ins-body p {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
 .dash-quote {
   display: flex;
   align-items: flex-start;
@@ -283,16 +847,18 @@ onMounted(load)
 .card-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+  gap: 10px;
 }
 .card-head h3 {
-  font-size: 1.06rem;
+  font-size: 1.04rem;
 }
 .card-link {
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--sindoor);
+  white-space: nowrap;
 }
 .deadline-list {
   display: flex;
@@ -337,7 +903,7 @@ onMounted(load)
 .dash-empty {
   color: var(--text-muted);
   font-size: 0.9rem;
-  padding: 20px 0;
+  padding: 14px 0;
 }
 .quick-grid {
   display: grid;
@@ -370,9 +936,14 @@ onMounted(load)
   color: var(--text-muted);
   font-size: 0.78rem;
 }
-@media (max-width: 960px) {
+@media (max-width: 980px) {
+  .cockpit-grid,
   .dash-grid {
     grid-template-columns: 1fr;
+  }
+  .tap-next-badge {
+    width: 100%;
+    max-width: none;
   }
 }
 @media (max-width: 560px) {

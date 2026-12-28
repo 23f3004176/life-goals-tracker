@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { extractError } from '@/services/api'
+import { celebrate } from '@/utils/celebrate'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAppStore, PILLARS } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
@@ -76,9 +77,24 @@ async function saveHabit() {
   }
 }
 
+const todayDoneCount = computed(
+  () => ws.habits.filter((h) => h.weekStatus?.[todayIso.value]).length
+)
+const allDoneToday = computed(
+  () => ws.habits.length > 0 && todayDoneCount.value === ws.habits.length
+)
+
 async function toggle(habit, day) {
+  const wasChecked = Boolean(habit.weekStatus?.[day])
   try {
     await ws.toggleHabit(habit.id, day)
+    if (!wasChecked) {
+      if (day === todayIso.value && allDoneToday.value) {
+        celebrate({ xp: 10, label: 'Purna Sadhana! All rituals done 🔥', tone: 'complete', intense: true })
+      } else {
+        celebrate({ xp: 10, label: habit.title, tone: 'tick' })
+      }
+    }
   } catch (err) {
     app.toast(extractError(err, 'Could not update habit log.'), 'error')
   }
@@ -183,6 +199,20 @@ onMounted(async () => {
       </div>
     </form>
 
+    <div v-if="ws.habits.length && !ws.loadingHabits" class="surface-card today-strip">
+      <div class="ts-left">
+        <span class="badge" :class="allDoneToday ? 'badge-success' : 'badge-gold'">
+          {{ allDoneToday ? 'Purna Sadhana ✓' : `${todayDoneCount}/${ws.habits.length} done today` }}
+        </span>
+        <span class="ts-text">
+          {{ allDoneToday ? 'Every daily ritual complete — your flame burns steady.' : 'Tap today’s circles to protect your streaks (+10 XP each).' }}
+        </span>
+      </div>
+      <div class="progress-track ts-track">
+        <div class="progress-fill" :class="{ done: allDoneToday }" :style="{ width: Math.round((todayDoneCount / ws.habits.length) * 100) + '%' }"></div>
+      </div>
+    </div>
+
     <div v-if="ws.loadingHabits" class="loading-state">
       <div class="spinner"></div>
     </div>
@@ -267,6 +297,30 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.today-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.ts-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ts-text {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.ts-track {
+  min-width: 180px;
+  flex: 0 1 260px;
+  height: 8px;
+}
 .today-col {
   background: rgba(182, 138, 45, 0.08);
 }

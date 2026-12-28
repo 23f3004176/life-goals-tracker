@@ -6,6 +6,8 @@ import { useAppStore } from '@/stores/app'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import CommandPalette from '@/components/Common/CommandPalette.vue'
+import FocusTimerModal from '@/components/Common/FocusTimerModal.vue'
+import { isSoundEnabled, setSoundEnabled } from '@/utils/celebrate'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,6 +16,9 @@ const app = useAppStore()
 
 const showNotifs = ref(false)
 const cmdOpen = ref(false)
+const focusOpen = ref(false)
+const focusState = ref({ running: false, formatted: '25:00', completed: false })
+const soundOn = ref(isSoundEnabled())
 const notifAnchorRef = ref(null)
 
 const navItems = computed(() => {
@@ -78,6 +83,21 @@ function handleDocumentClick(e) {
   }
 }
 
+function toggleSound() {
+  soundOn.value = setSoundEnabled(!soundOn.value)
+  app.toast(soundOn.value ? 'Celebration chimes enabled.' : 'Celebration chimes muted.', 'info')
+}
+
+function onOpenFocus() {
+  focusOpen.value = true
+  showNotifs.value = false
+  cmdOpen.value = false
+}
+
+function onSoundChanged(e) {
+  soundOn.value = Boolean(e?.detail)
+}
+
 function handleKeydown(e) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
@@ -88,6 +108,7 @@ function handleKeydown(e) {
   if (e.key === 'Escape') {
     showNotifs.value = false
     cmdOpen.value = false
+    focusOpen.value = false
     app.sidebarOpen = false
   }
 }
@@ -97,11 +118,15 @@ onMounted(() => {
   app.fetchHealth()
   document.addEventListener('click', handleDocumentClick)
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('sankalp:open-focus', onOpenFocus)
+  window.addEventListener('sankalp:sound-changed', onSoundChanged)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', handleDocumentClick)
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('sankalp:open-focus', onOpenFocus)
+  window.removeEventListener('sankalp:sound-changed', onSoundChanged)
 })
 </script>
 
@@ -192,6 +217,25 @@ onUnmounted(() => {
           </button>
           <router-link to="/" class="btn btn-ghost btn-sm hide-sm">Home Page</router-link>
           <button
+            type="button"
+            class="focus-pill"
+            :class="{ running: focusState.running }"
+            @click="focusOpen = true"
+            aria-label="Open Dhyana focus timer"
+            title="Dhyana Focus Timer"
+          >
+            <HeritageIcon name="clock" :size="14" />
+            <span>{{ focusState.running ? focusState.formatted : 'Focus' }}</span>
+          </button>
+          <button
+            class="icon-btn hide-sm"
+            @click="toggleSound"
+            :title="soundOn ? 'Mute celebration chimes' : 'Enable celebration chimes'"
+            aria-label="Toggle celebration chimes"
+          >
+            <HeritageIcon :name="soundOn ? 'volume' : 'volume-x'" :size="16" />
+          </button>
+          <button
             class="icon-btn"
             @click="app.toggleTheme()"
             :title="app.theme === 'dark' ? 'Switch to Royal Parchment' : 'Switch to Night Darbar'"
@@ -246,6 +290,7 @@ onUnmounted(() => {
     </div>
 
     <CommandPalette :open="cmdOpen" @close="cmdOpen = false" />
+    <FocusTimerModal :open="focusOpen" @close="focusOpen = false" @tick="focusState = $event" />
   </div>
 </template>
 
@@ -591,6 +636,31 @@ onUnmounted(() => {
 
 .sidebar-backdrop {
   display: none;
+}
+
+.focus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: all var(--t-fast);
+}
+.focus-pill:hover {
+  border-color: var(--gold);
+  color: var(--sindoor);
+}
+.focus-pill.running {
+  background: linear-gradient(135deg, #1b4346 0%, #102a2c 100%);
+  color: #f4d382;
+  border-color: rgba(217, 170, 78, 0.72);
+  box-shadow: 0 2px 10px rgba(16, 42, 44, 0.25);
 }
 
 @media (max-width: 960px) {

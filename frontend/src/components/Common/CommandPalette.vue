@@ -3,6 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
+import { isSoundEnabled, setSoundEnabled } from '@/utils/celebrate'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 
 const props = defineProps({
@@ -26,6 +27,8 @@ const actions = computed(() => {
     { id: 'nav-tpl', label: 'Go to Sankalp Blueprints', group: 'Navigate', icon: 'scroll', run: () => router.push('/app/templates') },
     { id: 'nav-an', label: 'Go to Drishti Analytics', group: 'Navigate', icon: 'chart', run: () => router.push('/app/analytics') },
     { id: 'nav-set', label: 'Go to Profile & Settings', group: 'Navigate', icon: 'settings', run: () => router.push('/app/settings') },
+    { id: 'act-focus', label: 'Start Dhyana Focus Timer (25m)', group: 'Actions', icon: 'clock', run: () => window.dispatchEvent(new CustomEvent('sankalp:open-focus', { detail: { minutes: 25 } })) },
+    { id: 'act-sound', label: 'Toggle Celebration Chimes', group: 'Actions', icon: 'volume', run: () => { const next = !isSoundEnabled(); setSoundEnabled(next); app.toast(next ? 'Celebration chimes enabled.' : 'Celebration chimes muted.', 'info') } },
     { id: 'act-new', label: 'New Sankalp Goal', group: 'Actions', icon: 'plus', run: () => router.push({ path: '/app/goals', query: { new: '1' } }) },
     { id: 'act-theme', label: app.theme === 'dark' ? 'Switch to Royal Parchment (Light)' : 'Switch to Night Darbar (Dark)', group: 'Actions', icon: app.theme === 'dark' ? 'sun' : 'moon', run: () => app.toggleTheme() },
     { id: 'act-out', label: 'Sign Out', group: 'Actions', icon: 'logout', run: async () => { await auth.signOut(); router.push('/login') } }
