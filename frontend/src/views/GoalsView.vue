@@ -10,6 +10,7 @@ import EmptyState from '@/components/Common/EmptyState.vue'
 import GoalCard from '@/components/Goals/GoalCard.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
 import GoalDetailDrawer from '@/components/Goals/GoalDetailDrawer.vue'
+import GoalDecomposerModal from '@/components/Goals/GoalDecomposerModal.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
 
 const route = useRoute()
@@ -19,6 +20,7 @@ const app = useAppStore()
 
 const viewMode = ref('grid') // 'grid' | 'list' | 'kanban'
 const showForm = ref(false)
+const showDecomposer = ref(false)
 const editingGoal = ref(null)
 const selectedGoalId = ref(null)
 const showExports = ref(false)
@@ -258,8 +260,8 @@ async function queueAsyncExport() {
     const job = await goalsStore.requestAsyncExport()
     app.toast(
       job.status === 'completed'
-        ? 'Celery CSV export completed & ready!'
-        : 'Queued Celery export job via Redis!',
+        ? 'Your CSV export is ready to download!'
+        : 'Preparing your CSV export in the background…',
       'success'
     )
     showExports.value = true
@@ -305,10 +307,34 @@ watch(
   }
 )
 
+watch(
+  () => route.query.decompose,
+  (val) => {
+    if (val === '1') {
+      showDecomposer.value = true
+      router.replace({ path: '/app/goals', query: {} })
+    }
+  }
+)
+
+async function exportCalendar() {
+  try {
+    await goalsStore.downloadBlob('/calendar/sankalp.ics', 'sankalp.ics')
+    app.toast('Downloaded sankalp.ics — import into Google or Apple Calendar!', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not export calendar.'), 'error')
+  }
+}
+
 onMounted(async () => {
   try {
     await goalsStore.fetchGoals()
     await goalsStore.fetchExportJobs()
+    if (route.query.decompose === '1') {
+      showDecomposer.value = true
+      router.replace({ path: '/app/goals', query: {} })
+      return
+    }
     if (route.query.new === '1') {
       openCreate()
       router.replace({ path: '/app/goals', query: {} })
@@ -339,11 +365,17 @@ onMounted(async () => {
         <button class="btn btn-outline btn-sm" @click="exportInstant('json')">
           <HeritageIcon name="download" :size="15" /> JSON
         </button>
-        <button class="btn btn-peacock btn-sm" @click="queueAsyncExport">
-          <HeritageIcon name="server" :size="15" /> Celery Export
+        <button class="btn btn-outline btn-sm" @click="exportCalendar" title="Export Calendar (.ics)">
+          <HeritageIcon name="calendar" :size="15" /> .ics
+        </button>
+        <button class="btn btn-outline btn-sm" @click="queueAsyncExport">
+          <HeritageIcon name="server" :size="15" /> Background CSV
         </button>
         <button class="btn btn-outline btn-sm" @click="printPage" title="Print Report" aria-label="Print Report">
           <HeritageIcon name="print" :size="15" />
+        </button>
+        <button class="btn btn-peacock btn-sm" @click="showDecomposer = true">
+          <HeritageIcon name="sparkles" :size="15" /> Smart Plan
         </button>
         <button class="btn btn-primary btn-sm" @click="openCreate">
           <HeritageIcon name="plus" :size="15" /> New Sankalp
@@ -354,7 +386,7 @@ onMounted(async () => {
     <!-- Async Export Jobs Bar -->
     <div v-if="showExports && goalsStore.exportJobs.length" class="surface-card card-pad export-panel no-print">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px">
-        <strong>Background Export Jobs (Celery / Redis)</strong>
+        <strong>Background Export Jobs</strong>
         <button class="btn btn-ghost btn-sm" @click="showExports = false">Hide</button>
       </div>
       <div class="export-list">
@@ -610,6 +642,12 @@ onMounted(async () => {
     />
 
     <GoalFormModal :open="showForm" :goal="editingGoal" @close="showForm = false" @save="handleSave" />
+
+    <GoalDecomposerModal
+      :open="showDecomposer"
+      @close="showDecomposer = false"
+      @adopted="() => goalsStore.fetchGoals()"
+    />
 
     <GoalDetailDrawer
       :goal="selectedGoal"

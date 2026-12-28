@@ -67,6 +67,10 @@ class Config:
     EMAIL_FROM = os.getenv("EMAIL_FROM", "").strip()
     APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:5173").strip().rstrip("/")
     SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
     EXPORTS_DIR = os.path.join(INSTANCE_DIR, "exports")
     os.makedirs(EXPORTS_DIR, exist_ok=True)
 

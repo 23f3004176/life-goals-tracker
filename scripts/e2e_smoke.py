@@ -82,30 +82,45 @@ def main():
             )
             page.on("pageerror", lambda err: page_errors.append(str(err)))
 
-            # 1. Landing page & themed 404 route
+            # 1. Landing page, Purushartha Quiz (no login) & themed 404 route
             page.goto(f"{BASE}/", wait_until="networkidle")
             assert "Sankalp" in page.title()
+            for _ in range(4):
+                page.locator(".q-opt").nth(2).click()
+            page.wait_for_selector(".quiz-result", timeout=5000)
+            assert "Download 9:16 Story Card" in page.content()
             page.goto(f"{BASE}/this-route-does-not-exist", wait_until="networkidle")
             assert "Path Not Found" in page.content()
-            print("[OK] Landing & themed 404")
+            print("[OK] Landing quiz (no login) & themed 404")
 
             # 2. Forgot password view reachable
             page.goto(f"{BASE}/forgot-password", wait_until="networkidle")
             assert "Reset Password" in page.content()
             print("[OK] Forgot password view")
 
-            # 3. Aspirant demo login -> Dashboard (Tapasya bar + Focus Timer modal)
+            # 3. Aspirant demo login -> Dashboard (Tapasya bar + Focus Timer modal + no dev chrome)
             page.goto(f"{BASE}/login", wait_until="networkidle")
             page.get_by_role("button", name="Aspirant Demo").click()
             page.wait_for_url("**/app/dashboard", timeout=15000)
             page.wait_for_selector(".tapasya-bar", timeout=10000)
-            assert "XP" in page.content()
-            assert "Today’s Sadhana Rituals" in page.content()
+            dash_html = page.content()
+            assert "XP" in dash_html
+            assert "Today’s Sadhana Rituals" in dash_html
+            assert "Flask API Live" not in dash_html
+            assert "Redis + Celery Live" not in dash_html
             page.get_by_role("button", name="Focus 25m").click()
             page.get_by_role("dialog", name="Dhyana Focus Timer").wait_for(timeout=5000)
             assert "25:00" in page.content()
             page.get_by_role("button", name="Close").click()
-            print("[OK] Aspirant demo login -> Dashboard cockpit & Focus Timer")
+            print("[OK] Aspirant demo login -> Dashboard cockpit, Focus Timer & calm consumer UI")
+
+            # 3b. Vrata Challenges & Sangha Circles route
+            page.goto(f"{BASE}/app/challenges", wait_until="networkidle")
+            page.wait_for_selector(".vrata-card", timeout=10000)
+            assert "21-Day Brahma Muhurta" in page.content()
+            page.get_by_role("button", name="Sangha Circles").click()
+            assert "Create a Private Circle" in page.content()
+            print("[OK] Vrata Challenges & Sangha Circles tabs")
 
             # 4. Cmd+K Command Palette opens & jumps to Sadhana
             page.keyboard.press("Control+k")

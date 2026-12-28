@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sankalp — New Tab</title>
+  <link rel="stylesheet" href="newtab.css" />
+</head>
+<body>
+  <main class="canvas">
+    <header class="top">
+      <div class="brand">
+        <span class="om">ॐ</span>
+        <span class="brand-name">Sankalp</span>
+      </div>
+      <div class="clock" id="clock">00:00</div>
+      <a class="open-btn" id="open-app" href="https://life-goals-tracker-gamma.vercel.app/app/dashboard" target="_blank" rel="noreferrer">Open Workspace →</a>
+    </header>
+
+    <section class="center">
+      <p class="shloka" id="shloka"></p>
+      <p class="meaning" id="meaning"></p>
+      <span class="source" id="source"></span>
+
+      <div class="intention-wrap">
+        <label for="intention">Today's Single Sankalp</label>
+        <input id="intention" type="text" placeholder="Write the one vow that matters most today…" maxlength="140" />
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Daily Checklist</h2>
+            <button type="button" class="link-btn" id="reset-checks">Reset</button>
+          </div>
+          <ul id="checklist" class="checklist"></ul>
+          <form id="add-form" class="add-row">
+            <input id="add-input" type="text" placeholder="Add tiny ritual…" maxlength="80" />
+            <button type="submit">+</button>
+          </form>
+        </div>
+
+        <div class="card timer-card">
+          <h2>Dhyana Focus</h2>
+          <div class="timer-display" id="timer">25:00</div>
+          <div class="timer-actions">
+            <button type="button" class="btn-primary" id="timer-toggle">Start 25m</button>
+            <button type="button" class="btn-ghost" id="timer-reset">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <button type="button" class="link-btn" id="next-quote">Next Subhashita ↻</button>
+      <span>Zero feeds · Zero tracking · Saved locally in your browser</span>
+    </footer>
+  </main>
+  <script src="newtab.js"></script>
+</body>
+</html>

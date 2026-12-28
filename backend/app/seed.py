@@ -12,6 +12,7 @@ from .models import (
     GoalTemplate,
     Notification,
     ActivityLog,
+    Challenge,
 )
 
 
@@ -21,9 +22,75 @@ def _d(offset_days: int) -> str:
 
 from sqlalchemy.exc import IntegrityError
 
+DEFAULT_CHALLENGES = [
+    {
+        "slug": "brahma-muhurta-21",
+        "title": "21-Day Brahma Muhurta",
+        "devanagari": "ब्रह्म मुहूर्त व्रत",
+        "description": "Greet the dawn with intention before the world wakes. Build calm mental clarity and unhurried morning ownership.",
+        "pillar": "dharma",
+        "duration_days": 21,
+        "daily_ritual_title": "Wake before sunrise & drink warm water",
+    },
+    {
+        "slug": "phone-free-mornings-30",
+        "title": "30-Day Phone-Free Mornings",
+        "devanagari": "मौन प्रभात",
+        "description": "Protect your first 45 minutes from feeds, alerts, and reactive noise. Start each day as the author of your attention.",
+        "pillar": "kama",
+        "duration_days": 30,
+        "daily_ritual_title": "First 45 minutes completely phone-free",
+    },
+    {
+        "slug": "daily-swadhyaya-40",
+        "title": "40-Day Daily Swadhyaya",
+        "devanagari": "स्वाध्याय साधना",
+        "description": "Read or reflect for 15 mindful minutes every day to deepen wisdom, self-awareness, and emotional steadiness.",
+        "pillar": "moksha",
+        "duration_days": 40,
+        "daily_ritual_title": "15 min Swadhyaya reading or reflection",
+    },
+    {
+        "slug": "craft-and-coding-108",
+        "title": "108-Day Craft & Deep Work",
+        "devanagari": "एक सौ आठ दिन तपस्या",
+        "description": "A complete Mandala of focused craft. Commit one distraction-free deep-work block daily toward your life's finest work.",
+        "pillar": "artha",
+        "duration_days": 108,
+        "daily_ritual_title": "45 min uninterrupted deep craft block",
+    },
+]
+
+
+def ensure_default_challenges():
+    """Idempotently ensure curated Vrata challenges exist (safe on already-seeded DBs)."""
+    existing_slugs = {c.slug for c in Challenge.query.all()}
+    added = False
+    for item in DEFAULT_CHALLENGES:
+        if item["slug"] not in existing_slugs:
+            db.session.add(
+                Challenge(
+                    slug=item["slug"],
+                    title=item["title"],
+                    devanagari=item["devanagari"],
+                    description=item["description"],
+                    pillar=item["pillar"],
+                    duration_days=item["duration_days"],
+                    daily_ritual_title=item["daily_ritual_title"],
+                    featured=True,
+                )
+            )
+            added = True
+    if added:
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+
 
 def seed_database():
     """Idempotent rich heritage seed data (safe under multi-worker startup)."""
+    ensure_default_challenges()
     if User.query.first() is not None:
         return
     try:

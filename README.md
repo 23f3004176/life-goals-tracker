@@ -8,8 +8,8 @@
     <a href="https://life-goals-tracker-gamma.vercel.app">
       <img src="https://img.shields.io/badge/Live_Demo-Vercel_%2B_Render-9b2c2c.svg?style=for-the-badge" alt="Live Demo" />
     </a>
-    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v2.3.0">
-      <img src="https://img.shields.io/badge/Release-v2.3.0-b68a2d.svg?style=for-the-badge" alt="Release v2.3.0" />
+    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v3.0.0">
+      <img src="https://img.shields.io/badge/Release-v3.0.0-b68a2d.svg?style=for-the-badge" alt="Release v3.0.0" />
     </a>
   </p>
 
@@ -27,18 +27,18 @@
     <img src="https://img.shields.io/badge/Redis-7-9b2c2c.svg?logo=redis&logoColor=white" alt="Redis" />
     <img src="https://img.shields.io/badge/Celery-5.4-37814a.svg?logo=celery&logoColor=white" alt="Celery" />
     <img src="https://img.shields.io/badge/PWA-Installable-c86d1f.svg" alt="Installable PWA" />
+    <img src="https://img.shields.io/badge/Extension-MV3-174e52.svg" alt="Browser Extension" />
     <img src="https://img.shields.io/badge/Docker-Compose-174e52.svg?logo=docker&logoColor=white" alt="Docker Compose" />
   </p>
 
   <p>
     <a href="https://life-goals-tracker-gamma.vercel.app"><strong>Open Live App</strong></a> •
     <a href="#preview">Preview</a> •
+    <a href="#whats-new-in-v300">What's New (v3.0.0)</a> •
     <a href="#features">Features</a> •
-    <a href="#architecture">Architecture</a> •
-    <a href="#api-reference">API</a> •
     <a href="#quick-start">Quick Start</a> •
-    <a href="#demo-accounts">Demo</a> •
-    <a href="docs/ARCHITECTURE.md">Architecture</a> •
+    <a href="extensions/newtab/README.md">New-Tab Extension</a> •
+    <a href="docs/TELEGRAM_BOT.md">Telegram Bot</a> •
     <a href="docs/CRON_SETUP.md">Cron Setup</a>
   </p>
 </div>
@@ -88,6 +88,19 @@ Most productivity apps focus exclusively on relentless hustle. **Sankalp (सं
 | **Artha** | अर्थ | Craft & Prosperity | Career mastery, ventures, financial resilience |
 | **Kama** | काम | Vitality & Joy | Yoga, health, creative arts, loving bonds |
 | **Moksha** | मोक्ष | Wisdom & Stillness | Meditation, *Swadhyaya* reflection, equanimity |
+
+---
+
+## What's New in v3.0.0
+
+- **Consumer-First Polish:** Calm, anti-hustle positioning across landing and workspace; developer telemetry (`Redis`, `Celery`, `Flask API`) is now scoped strictly to the Sabha Admin Console.
+- **No-Signup Landing Hooks:** Interactive **4-question Purushartha Balance Quiz** with downloadable **`9:16` Story PNG** card (saved in `localStorage`) plus a live **5-minute Pranayama breath preview** right on `/`.
+- **Smart Sankalp Decomposer & AI Weekly Samiksha:** `POST /api/ai/decompose` and `GET /api/ai/weekly-narrative` support optional `GEMINI_API_KEY` REST generation with zero extra pip dependencies and smart deterministic domain fallbacks out of the box.
+- **Vrata Challenges (21 / 30 / 40 / 108 Days):** Curated challenges that auto-create a linked Sadhana habit, track live progress & participant counts, and generate a printable **Vrata Completion Certificate PNG**.
+- **Privacy-Safe Sangha Circles:** Invite-only circles with 8-character codes showing only display name, Tapasya rank, streak, and today's ritual percentage (zero private journals or goals exposed) plus daily **Shubhkamna** nudges.
+- **Voice-to-Swadhyaya:** Browser Web Speech API dictation button in the Swadhyaya journal (auto-hidden when unsupported) that routes cues into Gratitude, Wins, and Lessons.
+- **9:16 Sankalp Wrapped Story Card:** One-click vertical story export in **Drishti** analytics summarizing your rank, XP, focus time, streaks, and Purushartha bars.
+- **Calendar Blocking (`.ics`), New-Tab Extension & Telegram Bot:** Export recurring daily focus blocks + goal deadlines via `/api/calendar/sankalp.ics`, load the zero-build MV3 extension from [`extensions/newtab/`](extensions/newtab/README.md), or connect [`docs/TELEGRAM_BOT.md`](docs/TELEGRAM_BOT.md).
 
 ---
 

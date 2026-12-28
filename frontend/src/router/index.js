@@ -69,6 +69,12 @@ const routes = [
         meta: { title: 'Swadhyaya — Reflection Journal' }
       },
       {
+        path: 'challenges',
+        name: 'challenges',
+        component: () => import('@/views/ChallengesView.vue'),
+        meta: { title: 'Vrata & Sangha — Challenges & Circles' }
+      },
+      {
         path: 'templates',
         name: 'templates',
         component: () => import('@/views/TemplatesView.vue'),

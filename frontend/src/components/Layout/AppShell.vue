@@ -27,6 +27,7 @@ const navItems = computed(() => {
     { to: '/app/goals', label: 'Sankalp Patra', sub: 'My Goals', icon: 'target' },
     { to: '/app/sadhana', label: 'Daily Sadhana', sub: 'Habits', icon: 'flame' },
     { to: '/app/journal', label: 'Swadhyaya', sub: 'Journal', icon: 'book' },
+    { to: '/app/challenges', label: 'Vrata & Sangha', sub: 'Challenges', icon: 'users' },
     { to: '/app/templates', label: 'Blueprints', sub: 'Templates', icon: 'scroll' },
     { to: '/app/analytics', label: 'Drishti', sub: 'Insights', icon: 'chart' },
     { to: '/app/settings', label: 'Settings', sub: 'Profile', icon: 'settings' }
@@ -49,6 +50,9 @@ const initials = computed(() => {
 })
 
 const serviceLabel = computed(() => {
+  if (!auth.isAdmin) {
+    return app.health?.status === 'ok' ? 'Synced & Private' : 'Working Offline'
+  }
   const s = app.health?.services
   if (!s) return 'API Connected'
   if (s.redis === 'connected') return 'Redis + Celery Live'

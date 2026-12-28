@@ -43,6 +43,8 @@ class User(db.Model):
     token_version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
     email_verified = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     digest_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    telegram_chat_id = db.Column(db.String(64), nullable=True, unique=True)
+    telegram_link_code = db.Column(db.String(32), nullable=True, unique=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
@@ -539,3 +541,97 @@ class FocusSession(db.Model):
             "completedAt": self.completed_at.isoformat() if self.completed_at else None,
         }
 
+
+class Challenge(db.Model):
+    """Curated 21 / 30 / 40 / 108-day Vrata community challenges."""
+
+    __tablename__ = "challenges"
+
+    id = db.Column(db.Integer, primary_key=True)
+    slug = db.Column(db.String(80), unique=True, nullable=False, index=True)
+    title = db.Column(db.String(160), nullable=False)
+    devanagari = db.Column(db.String(120), nullable=False, default="")
+    description = db.Column(db.Text, nullable=False, default="")
+    pillar = db.Column(db.String(20), nullable=False, default="dharma")
+    duration_days = db.Column(db.Integer, nullable=False, default=21)
+    daily_ritual_title = db.Column(db.String(160), nullable=False)
+    featured = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    participants = db.relationship(
+        "ChallengeParticipant",
+        backref="challenge",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
+
+    def to_dict(self, participants_count: int = 0):
+        return {
+            "id": self.id,
+            "slug": self.slug,
+            "title": self.title,
+            "devanagari": self.devanagari,
+            "description": self.description,
+            "pillar": self.pillar,
+            "durationDays": int(self.duration_days),
+            "dailyRitualTitle": self.daily_ritual_title,
+            "featured": bool(self.featured),
+            "participantsCount": int(participants_count),
+        }
+
+
+class ChallengeParticipant(db.Model):
+    """Tracks an aspirant's enrollment and linked Sadhana habit inside a Vrata challenge."""
+
+    __tablename__ = "challenge_participants"
+    __table_args__ = (db.UniqueConstraint("challenge_id", "user_id", name="uq_challenge_user"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    challenge_id = db.Column(
+        db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    habit_id = db.Column(db.Integer, db.ForeignKey("habits.id", ondelete="SET NULL"), nullable=True)
+    start_date = db.Column(db.String(20), nullable=False)  # YYYY-MM-DD in user's tz
+    joined_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    habit = db.relationship("Habit", foreign_keys=[habit_id])
+
+
+class SanghaCircle(db.Model):
+    """Small private accountability circle joined via an 8-character invite code."""
+
+    __tablename__ = "sangha_circles"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    invite_code = db.Column(db.String(16), unique=True, nullable=False, index=True)
+    created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    members = db.relationship(
+        "SanghaMember",
+        backref="circle",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
+
+
+class SanghaMember(db.Model):
+    """Membership linking a user to a SanghaCircle."""
+
+    __tablename__ = "sangha_members"
+    __table_args__ = (db.UniqueConstraint("circle_id", "user_id", name="uq_sangha_circle_user"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    circle_id = db.Column(
+        db.Integer, db.ForeignKey("sangha_circles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    joined_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = db.relationship("User", foreign_keys=[user_id])

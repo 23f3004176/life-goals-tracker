@@ -96,6 +96,7 @@ const pulseRingOffset = computed(() => {
   return ringCircumference * (1 - Math.min(100, Math.max(0, pct)) / 100)
 })
 
+const showAdminCacheBadge = computed(() => auth.isAdmin && Boolean(goalsStore.analytics?.cached))
 const cacheLabel = computed(() =>
   app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached'
 )
@@ -593,13 +594,18 @@ onMounted(load)
         <div class="surface-card card-pad">
           <div class="card-head">
             <h3>Quick Rituals</h3>
-            <span class="badge badge-gold" v-if="goalsStore.analytics?.cached">{{ cacheLabel }}</span>
+            <span class="badge badge-gold" v-if="showAdminCacheBadge">{{ cacheLabel }}</span>
           </div>
           <div class="quick-grid">
             <button class="quick-tile" @click="showCreateModal = true">
               <HeritageIcon name="plus" :size="20" />
               <strong>New Sankalp</strong>
               <span>Create a goal with milestones</span>
+            </button>
+            <button class="quick-tile" @click="router.push({ path: '/app/goals', query: { decompose: '1' } })">
+              <HeritageIcon name="sparkles" :size="20" />
+              <strong>Smart Plan</strong>
+              <span>Turn a goal into 5 steps + habits</span>
             </button>
             <button class="quick-tile" @click="startFocusOn({ minutes: 25 })">
               <HeritageIcon name="clock" :size="20" />

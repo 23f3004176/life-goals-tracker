@@ -4,14 +4,17 @@ import { useRouter } from 'vue-router'
 import api, { extractError } from '@/services/api'
 import { useGoalsStore } from '@/stores/goals'
 import { useAppStore, PILLARS } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import Charts from '@/components/Common/Charts.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 
 const router = useRouter()
 const goalsStore = useGoalsStore()
 const app = useAppStore()
+const auth = useAuthStore()
 const loading = ref(false)
 const weekly = ref(null)
+const narrative = ref(null)
 
 const data = computed(() => goalsStore.analytics)
 const summary = computed(() => data.value?.summary || {})
@@ -63,16 +66,112 @@ function formatMinutes(mins) {
 async function refresh() {
   loading.value = true
   try {
-    const [, wr] = await Promise.all([
+    const [, wr, nr] = await Promise.all([
       goalsStore.fetchAnalytics(),
-      api.get('/analytics/weekly-review').catch(() => null)
+      api.get('/analytics/weekly-review').catch(() => null),
+      api.get('/ai/weekly-narrative').catch(() => null)
     ])
     if (wr?.data) weekly.value = wr.data
+    if (nr?.data) narrative.value = nr.data
   } catch (err) {
     app.toast(extractError(err, 'Could not load Drishti analytics.'), 'error')
   } finally {
     loading.value = false
   }
+}
+
+function downloadWrappedStoryCard() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1080
+  canvas.height = 1920
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 1920)
+  grad.addColorStop(0, '#143B40')
+  grad.addColorStop(0.55, '#0F2A2E')
+  grad.addColorStop(1, '#091A1D')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 1080, 1920)
+
+  ctx.strokeStyle = '#D9AA4E'
+  ctx.lineWidth = 8
+  ctx.strokeRect(56, 56, 968, 1808)
+
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#F0CA72'
+  ctx.font = 'bold 34px Georgia, serif'
+  ctx.fillText('संकल्प यात्रा · SANKALP WRAPPED', 540, 200)
+
+  ctx.fillStyle = '#FFF6E5'
+  ctx.font = 'bold 62px Georgia, serif'
+  ctx.fillText(auth.user?.name || 'Aspirant', 540, 290)
+
+  ctx.fillStyle = '#D9AA4E'
+  ctx.font = 'bold 52px Georgia, serif'
+  ctx.fillText(
+    tapasya.value ? `Lv ${tapasya.value.level} ${tapasya.value.title}` : 'Sadhaka',
+    540,
+    400
+  )
+  ctx.fillStyle = '#E6D7BE'
+  ctx.font = '32px sans-serif'
+  ctx.fillText(`${tapasya.value?.xp || 0} Tapasya XP`, 540, 455)
+
+  const tiles = [
+    ['GOALS COMPLETED', String(summary.value.completedGoals || 0)],
+    ['BEST STREAK', `${summary.value.bestStreak || 0} Days`],
+    ['DEEP FOCUS', formatMinutes(focusStats.value.totalMinutes)],
+    ['PERFECT DAYS (30D)', String(delta.value.perfectDaysLast30 || 0)]
+  ]
+  tiles.forEach(([label, val], idx) => {
+    const col = idx % 2
+    const row = Math.floor(idx / 2)
+    const x = 120 + col * 440
+    const y = 550 + row * 220
+    ctx.fillStyle = 'rgba(255, 246, 229, 0.08)'
+    ctx.fillRect(x, y, 400, 175)
+    ctx.strokeStyle = 'rgba(217, 170, 78, 0.4)'
+    ctx.lineWidth = 2
+    ctx.strokeRect(x, y, 400, 175)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#FFF6E5'
+    ctx.font = 'bold 56px Georgia, serif'
+    ctx.fillText(val, x + 200, y + 92)
+    ctx.fillStyle = '#F0CA72'
+    ctx.font = '22px sans-serif'
+    ctx.fillText(label, x + 200, y + 140)
+  })
+
+  let by = 1090
+  const barColors = { dharma: '#D97B4F', artha: '#E6B84C', kama: '#3FA796', moksha: '#6C91C2' }
+  for (const p of pillarItems.value) {
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#FFF6E5'
+    ctx.font = 'bold 34px Georgia, serif'
+    ctx.fillText(`${p.label} (${p.devanagari})`, 130, by)
+    ctx.textAlign = 'right'
+    ctx.fillStyle = '#F0CA72'
+    ctx.fillText(`${p.avgProgress}%`, 950, by)
+    ctx.fillStyle = 'rgba(255, 246, 229, 0.14)'
+    ctx.fillRect(130, by + 22, 820, 28)
+    ctx.fillStyle = barColors[p.key] || '#D9AA4E'
+    ctx.fillRect(130, by + 22, Math.round(820 * (p.avgProgress / 100)), 28)
+    by += 135
+  }
+
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#CBBDA6'
+  ctx.font = 'italic 30px Georgia, serif'
+  ctx.fillText('Steady effort turns intention into reality.', 540, 1705)
+  ctx.font = '26px sans-serif'
+  ctx.fillText('sankalp · Calm Life OS', 540, 1775)
+
+  const link = document.createElement('a')
+  link.download = 'sankalp-wrapped-story.png'
+  link.href = canvas.toDataURL('image/png')
+  link.click()
+  app.toast('Downloaded your 9:16 Sankalp Wrapped story card!', 'success')
 }
 
 function downloadAchievementCard(badge) {
@@ -142,9 +241,12 @@ onMounted(refresh)
       </div>
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
         <span v-if="data?.timezone" class="badge badge-neutral">{{ data.timezone }}</span>
-        <span v-if="data?.cached" class="badge badge-gold">
+        <span v-if="auth.isAdmin && data?.cached" class="badge badge-gold">
           {{ app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached' }}
         </span>
+        <button class="btn btn-peacock btn-sm" :disabled="!data" @click="downloadWrappedStoryCard">
+          <HeritageIcon name="download" :size="14" /> 9:16 Story Card
+        </button>
         <button class="btn btn-outline btn-sm" :disabled="loading" @click="refresh">
           <HeritageIcon name="refresh" :size="14" /> Refresh
         </button>
@@ -207,6 +309,17 @@ onMounted(refresh)
           <div><strong>{{ weekly.perfectDays }}/7</strong><span>Perfect Days</span></div>
           <div><strong>{{ formatMinutes(weekly.focusMinutes) }}</strong><span>Deep Focus</span></div>
           <div><strong>{{ weekly.journalEntries }}</strong><span>Reflections</span></div>
+        </div>
+        <div v-if="narrative?.narrative" class="wk-narrative">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px">
+            <span class="badge badge-gold">Weekly Samiksha Narrative</span>
+            <span style="font-size: 0.72rem; color: var(--text-muted)">
+              {{ narrative.source === 'gemini' ? 'Gemini Synthesis' : 'Grounded Summary' }}
+            </span>
+          </div>
+          <p class="editorial-serif" style="font-size: 0.96rem; line-height: 1.55; color: var(--text-primary)">
+            {{ narrative.narrative }}
+          </p>
         </div>
         <div class="wk-bottom">
           <div class="wk-col">
@@ -581,5 +694,12 @@ onMounted(refresh)
   .wk-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.wk-narrative {
+  margin: 14px 0 6px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 10%, var(--bg-surface-muted));
+  border-left: 3px solid var(--gold);
 }
 </style>

@@ -36,6 +36,62 @@ const form = ref({
   lessons: ''
 })
 
+// Voice-to-Swadhyaya (browser Web Speech API — gracefully hidden if unsupported)
+const SpeechRec =
+  typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null
+const voiceSupported = Boolean(SpeechRec)
+const listening = ref(false)
+let recognition = null
+
+function applyVoiceTranscript(raw) {
+  const text = (raw || '').trim()
+  if (!text) return
+  if (!form.value.title.trim()) {
+    form.value.title = text.split(/[.!?]/)[0].slice(0, 72) || 'Voice Reflection'
+  }
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  for (const s of sentences) {
+    const low = s.toLowerCase()
+    if (/grate|thank|bless|appreciat/.test(low)) {
+      form.value.gratitude = `${form.value.gratitude} ${s}`.trim()
+    } else if (/lesson|learn|tomorrow|next time|realized|need to/.test(low)) {
+      form.value.lessons = `${form.value.lessons} ${s}`.trim()
+    } else {
+      form.value.wins = `${form.value.wins} ${s}`.trim()
+    }
+  }
+}
+
+function toggleVoice() {
+  if (!SpeechRec) return
+  if (listening.value && recognition) {
+    recognition.stop()
+    listening.value = false
+    return
+  }
+  recognition = new SpeechRec()
+  recognition.lang = 'en-IN'
+  recognition.interimResults = false
+  recognition.maxAlternatives = 1
+  recognition.onresult = (e) => {
+    const transcript = e.results?.[0]?.[0]?.transcript || ''
+    applyVoiceTranscript(transcript)
+    app.toast('Voice reflection transcribed into Swadhyaya fields.', 'success')
+  }
+  recognition.onerror = () => {
+    listening.value = false
+    app.toast('Could not capture voice right now. Please try typing.', 'warning')
+  }
+  recognition.onend = () => {
+    listening.value = false
+  }
+  listening.value = true
+  recognition.start()
+}
+
 function openNew() {
   editing.value = null
   form.value = {
@@ -155,7 +211,19 @@ onMounted(async () => {
     </div>
 
     <form v-if="showForm" @submit.prevent="save" class="manuscript-panel j-form">
-      <h3>{{ editing ? 'Edit Reflection' : 'Record Today’s Swadhyaya' }}</h3>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap">
+        <h3>{{ editing ? 'Edit Reflection' : 'Record Today’s Swadhyaya' }}</h3>
+        <button
+          v-if="voiceSupported"
+          type="button"
+          class="btn btn-sm"
+          :class="listening ? 'btn-danger' : 'btn-peacock'"
+          @click="toggleVoice"
+        >
+          <HeritageIcon name="sparkles" :size="14" />
+          {{ listening ? 'Stop Listening…' : 'Dictate Entry' }}
+        </button>
+      </div>
       <div class="form-grid-3" style="margin-top: 12px">
         <div class="field">
           <label for="j-title">Title *</label>

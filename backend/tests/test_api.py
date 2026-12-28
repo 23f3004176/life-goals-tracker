@@ -701,3 +701,156 @@ def test_v230_timezone_focus_habit_goal_and_weekly_review(client):
     assert sessions_after[0]["goalId"] is None
 
 
+def test_v300_ai_challenges_sangha_calendar_telegram(client):
+    from app.seed import ensure_default_challenges
+
+    with client.application.app_context():
+        ensure_default_challenges()
+
+    reg1 = client.post(
+        "/api/auth/register",
+        json={"name": "Kavya One", "email": "kavya@test.local", "password": "Password@1"},
+    )
+    h1 = {"Authorization": f"Bearer {reg1.get_json()['accessToken']}"}
+
+    reg2 = client.post(
+        "/api/auth/register",
+        json={"name": "Vikram Two", "email": "vikram@test.local", "password": "Password@2"},
+    )
+    h2 = {"Authorization": f"Bearer {reg2.get_json()['accessToken']}"}
+    u2_id = reg2.get_json()["user"]["id"]
+
+    # 1. AI decompose (deterministic domain fallback when GEMINI_API_KEY unset)
+    dec_bad = client.post("/api/ai/decompose", headers=h1, json={"prompt": "hi"})
+    assert dec_bad.status_code == 400
+    dec = client.post(
+        "/api/ai/decompose",
+        headers=h1,
+        json={"prompt": "Train calmly for a half marathon", "durationDays": 90},
+    )
+    assert dec.status_code == 200
+    plan = dec.get_json()["plan"]
+    assert dec.get_json()["source"] == "local"
+    assert plan["pillar"] == "kama"
+    assert plan["category"] == "health"
+    assert len(plan["milestones"]) == 5
+    assert len(plan["habits"]) == 2
+
+    # 2. Vrata Challenges: public list -> join creates linked habit -> leave preserves habit
+    pub_ch = client.get("/api/challenges")
+    assert pub_ch.status_code == 200
+    challenges = pub_ch.get_json()["challenges"]
+    assert len(challenges) == 4
+    slug = challenges[0]["slug"]
+
+    join_res = client.post(f"/api/challenges/{slug}/join", headers=h1)
+    assert join_res.status_code == 201
+    habit_id = join_res.get_json()["habitId"]
+    assert habit_id is not None
+
+    # Idempotent second join returns 200
+    assert client.post(f"/api/challenges/{slug}/join", headers=h1).status_code == 200
+
+    # Log linked habit today (in default user timezone Asia/Kolkata) and verify progress
+    from app.auth_utils import user_today
+
+    today_iso = user_today().isoformat()
+    assert client.post(f"/api/habits/{habit_id}/toggle", headers=h1, json={"date": today_iso}).status_code == 200
+    my_ch = client.get("/api/challenges", headers=h1).get_json()["challenges"]
+    joined_row = next(c for c in my_ch if c["slug"] == slug)
+    assert joined_row["joined"] is True
+    assert joined_row["completedDays"] == 1
+    assert joined_row["completedToday"] is True
+    assert joined_row["participantsCount"] == 1
+
+    # Private goal & journal for Kavya (must NOT leak in Sangha)
+    client.post("/api/goals", headers=h1, json={"title": "SUPER SECRET GOAL", "pillar": "artha"})
+    client.post("/api/journal", headers=h1, json={"title": "PRIVATE DIARY", "wins": "Secret diary line"})
+
+    # 3. Sangha Circles: create -> join -> privacy check -> nudge dedupe -> leave
+    cc = client.post("/api/sangha/circles", headers=h1, json={"name": "Dawn Readers"})
+    assert cc.status_code == 201
+    circle = cc.get_json()["circle"]
+    code = circle["inviteCode"]
+    cid = circle["id"]
+    assert len(code) == 8
+
+    jc = client.post("/api/sangha/join", headers=h2, json={"inviteCode": code.lower()})
+    assert jc.status_code == 200
+    payload_str = jc.get_data(as_text=True)
+    assert "SUPER SECRET GOAL" not in payload_str
+    assert "PRIVATE DIARY" not in payload_str
+    assert "kavya@test.local" not in payload_str
+    assert len(jc.get_json()["circle"]["members"]) == 2
+
+    nudge1 = client.post(f"/api/sangha/circles/{cid}/nudge/{u2_id}", headers=h1)
+    assert nudge1.status_code == 200
+    assert "Shubhkamna sent" in nudge1.get_json()["message"]
+    nudge2 = client.post(f"/api/sangha/circles/{cid}/nudge/{u2_id}", headers=h1)
+    assert "already sent" in nudge2.get_json()["message"]
+
+    # 4. AI Weekly Narrative
+    narr = client.get("/api/ai/weekly-narrative", headers=h1)
+    assert narr.status_code == 200
+    assert len(narr.get_json()["narrative"]) > 30
+    assert narr.get_json()["stats"]["checkins7d"] >= 1
+
+    # 5. Calendar .ics export
+    ics_res = client.get("/api/calendar/sankalp.ics", headers=h1)
+    assert ics_res.status_code == 200
+    assert "text/calendar" in ics_res.content_type
+    ics_text = ics_res.get_data(as_text=True)
+    assert "BEGIN:VCALENDAR" in ics_text
+    assert "RRULE:FREQ=DAILY" in ics_text
+
+    # 6. Telegram webhook: 503 when secret unset, 401 on wrong secret, full flow when valid
+    assert client.post("/api/integrations/telegram/webhook", json={}).status_code == 503
+    client.application.config["TELEGRAM_WEBHOOK_SECRET"] = "test-tg-secret"
+    assert (
+        client.post(
+            "/api/integrations/telegram/webhook",
+            headers={"X-Telegram-Bot-Api-Secret-Token": "wrong"},
+            json={},
+        ).status_code
+        == 401
+    )
+
+    lc = client.post("/api/integrations/telegram/link-code", headers=h1)
+    assert lc.status_code == 200
+    link_code = lc.get_json()["linkCode"]
+
+    tg_headers = {"X-Telegram-Bot-Api-Secret-Token": "test-tg-secret"}
+    start_res = client.post(
+        "/api/integrations/telegram/webhook",
+        headers=tg_headers,
+        json={"message": {"chat": {"id": 999888}, "text": f"/start {link_code}"}},
+    )
+    assert start_res.status_code == 200
+    assert "linked" in start_res.get_json()["reply"].lower()
+
+    today_res = client.post(
+        "/api/integrations/telegram/webhook",
+        headers=tg_headers,
+        json={"message": {"chat": {"id": 999888}, "text": "/today"}},
+    )
+    assert "Today's Sadhana" in today_res.get_json()["reply"]
+
+    done_res = client.post(
+        "/api/integrations/telegram/webhook",
+        headers=tg_headers,
+        json={"message": {"chat": {"id": 999888}, "text": "done wake"}},
+    )
+    assert "✅ Logged" in done_res.get_json()["reply"]
+
+    win_res = client.post(
+        "/api/integrations/telegram/webhook",
+        headers=tg_headers,
+        json={"message": {"chat": {"id": 999888}, "text": "win: Stayed calm before dawn"}},
+    )
+    assert "Swadhyaya wins" in win_res.get_json()["reply"]
+
+    # Leave challenge & circle cleanly
+    assert client.delete(f"/api/challenges/{slug}/leave", headers=h1).status_code == 200
+    assert client.delete(f"/api/sangha/circles/{cid}/leave", headers=h1).status_code == 200
+    assert client.delete(f"/api/sangha/circles/{cid}/leave", headers=h2).status_code == 200
+    assert client.post("/api/integrations/telegram/unlink", headers=h1).status_code == 200

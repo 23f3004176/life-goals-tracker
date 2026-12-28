@@ -1,15 +1,59 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore, PILLARS } from '@/stores/app'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import LotusDivider from '@/components/Common/LotusDivider.vue'
+import PurusharthaQuiz from '@/components/Common/PurusharthaQuiz.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
 const app = useAppStore()
+
+// Lightweight no-signup 5-minute breath preview timer (4-4-4-4 box breathing)
+const breathOpen = ref(false)
+const breathRunning = ref(false)
+const breathLeft = ref(300)
+let breathHandle = null
+
+const breathFormatted = computed(() => {
+  const m = Math.floor(breathLeft.value / 60)
+  const s = breathLeft.value % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+})
+
+const breathCue = computed(() => {
+  const phase = Math.floor((300 - breathLeft.value) / 4) % 4
+  return ['Inhale gently · 4s', 'Hold softly · 4s', 'Exhale slowly · 4s', 'Rest in stillness · 4s'][phase]
+})
+
+function toggleBreath() {
+  if (breathRunning.value) {
+    clearInterval(breathHandle)
+    breathRunning.value = false
+    return
+  }
+  breathRunning.value = true
+  breathHandle = setInterval(() => {
+    if (breathLeft.value <= 1) {
+      clearInterval(breathHandle)
+      breathRunning.value = false
+      breathLeft.value = 300
+    } else {
+      breathLeft.value -= 1
+    }
+  }, 1000)
+}
+
+function resetBreath() {
+  clearInterval(breathHandle)
+  breathRunning.value = false
+  breathLeft.value = 300
+}
+
+onUnmounted(() => clearInterval(breathHandle))
 
 const previewMilestones = ref([
   { id: 1, title: 'Define daily 5:30 AM Brahma Muhurta study rhythm', done: true },
@@ -27,19 +71,19 @@ const openFaq = ref(0)
 const faqs = [
   {
     q: 'What does "Sankalp" mean and how is it different from ordinary to-do lists?',
-    a: 'In classical Indian wisdom, a Sankalp is a heartfelt, unwavering vow anchored in purpose rather than a fleeting checklist. Sankalp organizes your ambitions holistically across Dharma, Artha, Kama, and Moksha so growth stays deeply balanced.'
+    a: 'In classical Indian wisdom, a Sankalp is a heartfelt, unwavering vow anchored in purpose rather than a frantic checklist. Sankalp organizes your ambitions holistically across Dharma, Artha, Kama, and Moksha so growth stays deeply balanced.'
   },
   {
-    q: 'What technology powers this platform for developers and institutions?',
-    a: 'Sankalp is engineered with a modern Vue 3 + Vite + Pinia frontend, a modular Python Flask REST API with SQLAlchemy and JWT RBAC, Redis for caching and message brokering, and Celery + Celery Beat for background exports, digests, and overdue sweeps.'
+    q: 'Do I need to pay or create an account just to try it?',
+    a: 'No. Take the 60-second Purushartha Balance quiz and try the 5-minute breath timer right on this page without signing up. The core workspace, Vrata challenges, and exports are completely free.'
   },
   {
-    q: 'Can I explore both the Aspirant workspace and Admin Sabha console right away?',
-    a: 'Yes! Click "Try Aspirant Demo" or "Explore Admin Sabha" on this page or on the login screen to step directly into rich pre-seeded workspaces with real API persistence.'
+    q: 'How do Sangha circles protect my privacy?',
+    a: 'Private journals and personal goals are never shared in a Sangha circle. Friends only see your display name, Tapasya rank, streak count, and today’s ritual completion percentage — plus a warm one-tap Shubhkamna nudge.'
   },
   {
-    q: 'Is my data private, exportable, and printable?',
-    a: 'Absolutely. Every aspirant can export their goals as instant CSV, JSON, or queued Celery CSV exports, and print a clean manuscript report directly from the workspace.'
+    q: 'Is my data private, exportable, and usable offline?',
+    a: 'Absolutely. Export your goals as CSV, JSON, or Calendar (.ics) files anytime, print clean manuscript reports, and log daily habits offline with automatic sync when you reconnect.'
   }
 ]
 
@@ -86,7 +130,7 @@ async function enterDemo(role = 'user') {
         <nav class="nav-links" aria-label="Landing navigation">
           <a href="#purushartha">Purushartha</a>
           <a href="#features">Features</a>
-          <a href="#preview">Try It</a>
+          <a href="#quiz">Balance Quiz</a>
           <a href="#stories">Aspirants</a>
           <a href="#faq">FAQ</a>
         </nav>
@@ -116,36 +160,40 @@ async function enterDemo(role = 'user') {
       <div class="container hero-grid">
         <div class="hero-copy">
           <p class="hero-shloka sanskrit">उद्यमेन हि सिध्यन्ति कार्याणि न मनोरथैः</p>
-          <h1>Turn Sacred Intention Into Enduring Achievement</h1>
+          <h1>Turn Big Intentions Into Daily Rituals &amp; Deep Focus</h1>
           <p class="hero-desc">
-            A calm, comprehensive life goals sanctuary inspired by timeless Indian culture.
-            Align your ambitions across <strong>Dharma, Artha, Kama &amp; Moksha</strong> with milestones,
-            daily Sadhana streaks, Swadhyaya journaling, and insightful analytics.
+            The calm, anti-hustle life OS inspired by timeless Indian wisdom.
+            Balance <strong>Dharma, Artha, Kama &amp; Moksha</strong> with smart goal plans,
+            gentle Sadhana streaks, voice-guided Swadhyaya, and mindful accountability circles.
           </p>
           <div class="hero-actions">
             <template v-if="app.demoEnabled">
               <button class="btn btn-primary btn-lg" :disabled="auth.loading" @click="enterDemo('user')">
                 <HeritageIcon name="sparkles" :size="18" />
-                Try Aspirant Demo
+                Try Free Demo
               </button>
-              <button class="btn btn-peacock btn-lg" :disabled="auth.loading" @click="enterDemo('admin')">
-                <HeritageIcon name="shield" :size="18" />
-                Admin Sabha Demo
-              </button>
+              <a href="#quiz" class="btn btn-peacock btn-lg">
+                <HeritageIcon name="lotus" :size="18" />
+                Take Balance Quiz
+              </a>
             </template>
             <template v-else>
               <router-link to="/register" class="btn btn-primary btn-lg">Begin Your Sankalp</router-link>
-              <router-link to="/login" class="btn btn-peacock btn-lg">Sign In</router-link>
+              <a href="#quiz" class="btn btn-peacock btn-lg">Take Balance Quiz</a>
             </template>
+            <button type="button" class="btn btn-outline btn-lg" @click="breathOpen = true">
+              <HeritageIcon name="clock" :size="18" />
+              5m Breath
+            </button>
           </div>
           <div class="hero-trust">
-            <span><strong>Vue 3</strong> Frontend</span>
+            <span><strong>Free Core</strong></span>
             <span class="dot">•</span>
-            <span><strong>Python Flask</strong> API</span>
+            <span><strong>Private &amp; Exportable</strong></span>
             <span class="dot">•</span>
-            <span><strong>Redis + Celery</strong> Ready</span>
+            <span><strong>Offline PWA</strong></span>
             <span class="dot">•</span>
-            <span><strong>100% Free</strong> Core</span>
+            <span><strong>No Dark Patterns</strong></span>
           </div>
         </div>
 
@@ -211,48 +259,60 @@ async function enterDemo(role = 'user') {
     <section id="features" class="section section-tint">
       <div class="container">
         <div class="section-head">
-          <LotusDivider label="Built For Aspirants, Admins & Developers" compact />
+          <LotusDivider label="Calm Tools For Whole-Life Growth" compact />
           <h2>Every Tool You Need, Crafted With Warmth</h2>
-          <p>Seamless experience from first morning intention to institutional governance.</p>
+          <p>Thoughtfully designed to build real consistency without noise, guilt, or hustle.</p>
         </div>
 
         <div class="features-grid">
           <div class="feat-card surface-card">
-            <div class="feat-ico badge-dharma"><HeritageIcon name="target" :size="20" /></div>
-            <h3>Sankalp Patra Goals</h3>
-            <p>Full CRUD with Grid, List, and Kanban views, priority sorting, intentions, tags, and auto-calculated milestone checklists.</p>
+            <div class="feat-ico badge-dharma"><HeritageIcon name="sparkles" :size="20" /></div>
+            <h3>Smart Sankalp Decomposer</h3>
+            <p>Turn a fuzzy intention into a balanced pillar plan, five realistic milestones, and two daily rituals in one click.</p>
           </div>
           <div class="feat-card surface-card">
             <div class="feat-ico badge-kama"><HeritageIcon name="flame" :size="20" /></div>
-            <h3>Daily Sadhana Streaks</h3>
-            <p>Interactive 7-day habit grid with automatic streak counting for Brahma Muhurta, pranayama, deep study, and riyaz.</p>
+            <h3>Gentle Sadhana Streaks</h3>
+            <p>Interactive 7-day ritual grid with built-in grace days so life's busy seasons never wipe out your hard-won momentum.</p>
           </div>
           <div class="feat-card surface-card">
             <div class="feat-ico badge-moksha"><HeritageIcon name="book" :size="20" /></div>
-            <h3>Swadhyaya Journal</h3>
-            <p>Quiet self-reflection entries capturing mood, gratitude, daily wins, lessons learned, and linked Sankalp goals.</p>
+            <h3>Voice-to-Swadhyaya</h3>
+            <p>Speak or write daily reflections capturing gratitude, wins, and lessons — automatically linked to your Sankalp goals.</p>
           </div>
           <div class="feat-card surface-card">
-            <div class="feat-ico badge-artha"><HeritageIcon name="scroll" :size="20" /></div>
-            <h3>Curated Blueprints</h3>
-            <p>Adopt proven roadmaps for competitive exams, engineering mastery, 40-day yoga mandalas, savings reserves, and reading goals.</p>
+            <div class="feat-ico badge-artha"><HeritageIcon name="users" :size="20" /></div>
+            <h3>Vrata Challenges &amp; Sangha</h3>
+            <p>Join 21, 30, 40, or 108-day Vrata vows with completion certificates and private invite-only circles that protect your journals.</p>
           </div>
           <div class="feat-card surface-card">
             <div class="feat-ico badge-dharma"><HeritageIcon name="chart" :size="20" /></div>
-            <h3>Drishti Insights &amp; Badges</h3>
-            <p>Cached Flask analytics with bespoke SVG charts, Purushartha balance, momentum bars, and unlockable Sanskrit badges.</p>
+            <h3>Drishti &amp; Story Cards</h3>
+            <p>Weekly Samiksha narrative, Tapasya rank progression, focus hours, and vertical 9:16 share cards you can save anywhere.</p>
           </div>
           <div class="feat-card surface-card">
-            <div class="feat-ico badge-moksha"><HeritageIcon name="shield" :size="20" /></div>
-            <h3>Sabha Admin &amp; Celery</h3>
-            <p>Role-based user management, content oversight, quote &amp; blueprint curation, audit logs, and Redis/Celery background jobs.</p>
+            <div class="feat-ico badge-moksha"><HeritageIcon name="calendar" :size="20" /></div>
+            <h3>Calendar, Offline &amp; More</h3>
+            <p>Export recurring focus blocks as .ics files, log rituals offline, install the new-tab extension, or connect Telegram quick-log.</p>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- No-Signup Purushartha Balance Quiz -->
+    <section id="quiz" class="section">
+      <div class="container" style="max-width: 820px">
+        <div class="section-head">
+          <LotusDivider label="Try Before You Sign Up" compact />
+          <h2>Check Your Balance in 60 Seconds</h2>
+          <p>No account required. Get a personalized starting Vrata and a shareable 9:16 story card right now.</p>
+        </div>
+        <PurusharthaQuiz @start-demo="enterDemo('user')" />
+      </div>
+    </section>
+
     <!-- Interactive Milestone Preview -->
-    <section id="preview" class="section">
+    <section id="preview" class="section section-tint">
       <div class="container preview-grid">
         <div class="preview-visual">
           <img
@@ -296,7 +356,7 @@ async function enterDemo(role = 'user') {
     </section>
 
     <!-- Aspirant Stories -->
-    <section id="stories" class="section section-tint">
+    <section id="stories" class="section">
       <div class="container">
         <div class="section-head">
           <LotusDivider label="Sangha Voices" compact />
@@ -314,24 +374,24 @@ async function enterDemo(role = 'user') {
       </div>
     </section>
 
-    <!-- Architecture Strip (Developer Perspective) -->
+    <!-- Calm Principles Strip -->
     <section class="section arch-band">
       <div class="container arch-inner">
         <div>
-          <span class="badge badge-gold">Developer Perspective · 10/10 Architecture</span>
-          <h2>Production-Grade Full-Stack Foundation</h2>
+          <span class="badge badge-gold">Open &amp; Respectful By Design</span>
+          <h2>Your Attention &amp; Data Belong to You</h2>
           <p>
-            Cleanly separated monorepo with JWT refresh tokens, RBAC guards, Redis caching,
-            Celery + Beat scheduled digests, pytest API coverage, and Docker Compose orchestration.
+            Built to feel like a serene personal sanctuary — never an ad-driven feed.
+            Export everything anytime, practice offline, or invite a tiny trusted circle.
           </p>
         </div>
         <div class="arch-pills">
-          <div class="arch-pill">Vue 3 + Vite + Pinia</div>
-          <div class="arch-pill">Python 3.12 + Flask 3</div>
-          <div class="arch-pill">SQLAlchemy ORM</div>
-          <div class="arch-pill">Redis Cache &amp; Broker</div>
-          <div class="arch-pill">Celery Worker &amp; Beat</div>
-          <div class="arch-pill">Docker Compose Ready</div>
+          <div class="arch-pill">Zero Ads or Feeds</div>
+          <div class="arch-pill">Private Sangha Mode</div>
+          <div class="arch-pill">Grace-Day Streaks</div>
+          <div class="arch-pill">CSV · JSON · .ics Export</div>
+          <div class="arch-pill">Browser New-Tab Pack</div>
+          <div class="arch-pill">Offline-Ready PWA</div>
         </div>
       </div>
     </section>
@@ -361,7 +421,7 @@ async function enterDemo(role = 'user') {
         <div>
           <BrandCrest :size="40" light />
           <p class="footer-tagline">
-            Crafted with devotion to timeless Indian wisdom and modern software excellence.
+            Crafted with devotion to timeless Indian wisdom and calm, thoughtful living.
           </p>
           <p class="sanskrit footer-bless">सर्वे भवन्तु सुखिनः । सर्वे सन्तु निरामयाः ॥</p>
         </div>
@@ -370,21 +430,48 @@ async function enterDemo(role = 'user') {
             <h4>Workspace</h4>
             <router-link to="/register">Create Account</router-link>
             <router-link to="/login">Sign In</router-link>
-            <a href="#purushartha">Purushartha</a>
+            <a href="#quiz">Balance Quiz</a>
           </div>
           <div>
             <h4>Modules</h4>
             <a href="#features">Sankalp Patra</a>
-            <a href="#features">Daily Sadhana</a>
+            <a href="#features">Vrata &amp; Sangha</a>
             <a href="#features">Swadhyaya Journal</a>
           </div>
         </div>
       </div>
       <div class="container footer-bottom">
-        <span>© {{ new Date().getFullYear() }} Sankalp — Life Goals Tracker</span>
-        <span>Vue.js · Python Flask · Redis · Celery</span>
+        <span>© {{ new Date().getFullYear() }} Sankalp — Calm Life OS</span>
+        <span>Private · Exportable · Open Source</span>
       </div>
     </footer>
+
+    <!-- No-Signup 5-Minute Breath Preview Modal -->
+    <div v-if="breathOpen" class="modal-backdrop" @click.self="breathOpen = false">
+      <div class="modal-card breath-modal">
+        <div class="modal-header">
+          <div>
+            <span class="badge badge-gold">No Signup Needed</span>
+            <h3 style="margin-top: 6px">5-Minute Pranayama Breath</h3>
+          </div>
+          <button class="icon-btn" @click="breathOpen = false" aria-label="Close breath timer">
+            <HeritageIcon name="x" :size="16" />
+          </button>
+        </div>
+        <div class="breath-center">
+          <div class="breath-orb" :class="{ active: breathRunning }">
+            <strong>{{ breathFormatted }}</strong>
+          </div>
+          <p class="editorial-serif breath-cue">{{ breathRunning ? breathCue : 'Pause, soften your shoulders, and breathe evenly.' }}</p>
+          <div style="display: flex; gap: 10px; justify-content: center; margin-top: 16px">
+            <button type="button" class="btn btn-primary" @click="toggleBreath">
+              {{ breathRunning ? 'Pause' : 'Begin 5m Breath' }}
+            </button>
+            <button type="button" class="btn btn-outline" @click="resetBreath">Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -862,5 +949,41 @@ async function enterDemo(role = 'user') {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+.breath-modal {
+  max-width: 440px;
+}
+.breath-center {
+  padding: 20px 12px 10px;
+  text-align: center;
+}
+.breath-orb {
+  width: 164px;
+  height: 164px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid color-mix(in srgb, var(--gold) 65%, transparent);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--gold) 22%, var(--bg-surface)), color-mix(in srgb, var(--peacock) 14%, var(--bg-surface)));
+  transition: transform 0.6s ease;
+}
+.breath-orb strong {
+  font-size: 2.1rem;
+  color: var(--peacock);
+  font-variant-numeric: tabular-nums;
+}
+.breath-orb.active {
+  animation: breath-pulse 16s ease-in-out infinite;
+}
+.breath-cue {
+  color: var(--text-secondary);
+  font-size: 1.02rem;
+}
+@keyframes breath-pulse {
+  0%, 100% { transform: scale(0.92); }
+  25%, 50% { transform: scale(1.08); }
+  75% { transform: scale(0.92); }
 }
 </style>

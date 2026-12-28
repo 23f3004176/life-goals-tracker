@@ -61,6 +61,43 @@ const importing = ref(false)
 const deleting = ref(false)
 const verifying = ref(false)
 const importInputRef = ref(null)
+const telegram = ref({ configured: false, linked: false, linkCode: null })
+const telegramBusy = ref(false)
+
+async function exportCalendar() {
+  try {
+    await goalsStore.downloadBlob('/calendar/sankalp.ics', 'sankalp.ics')
+    app.toast('Downloaded sankalp.ics — import into Google or Apple Calendar!', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not export calendar.'), 'error')
+  }
+}
+
+async function generateTelegramCode() {
+  telegramBusy.value = true
+  try {
+    const res = await api.post('/integrations/telegram/link-code')
+    telegram.value.linkCode = res.data.linkCode
+    app.toast(`Generated code ${res.data.linkCode}. Send "/start ${res.data.linkCode}" to the bot.`, 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not generate link code.'), 'error')
+  } finally {
+    telegramBusy.value = false
+  }
+}
+
+async function unlinkTelegram() {
+  telegramBusy.value = true
+  try {
+    await api.post('/integrations/telegram/unlink')
+    telegram.value = { ...telegram.value, linked: false, linkCode: null }
+    app.toast('Telegram disconnected.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not disconnect Telegram.'), 'error')
+  } finally {
+    telegramBusy.value = false
+  }
+}
 
 async function saveProfile() {
   saving.value = true
@@ -181,6 +218,12 @@ onMounted(async () => {
     }
   } catch (err) {
     app.toast(extractError(err, 'Could not load profile details.'), 'error')
+  }
+  try {
+    const tg = await api.get('/integrations/telegram/status')
+    telegram.value = tg.data
+  } catch {
+    // optional integration
   }
   await app.fetchHealth()
 })
@@ -314,7 +357,7 @@ onMounted(async () => {
         </form>
 
         <div class="surface-card card-pad set-card">
-          <h3>Data Portability &amp; Stack Health</h3>
+          <h3>Data Portability &amp; Calendar</h3>
           <div style="display: flex; gap: 8px; flex-wrap: wrap">
             <button type="button" class="btn btn-outline btn-sm" @click="exportFile('csv')">
               <HeritageIcon name="download" :size="14" /> Export CSV
@@ -322,17 +365,58 @@ onMounted(async () => {
             <button type="button" class="btn btn-outline btn-sm" @click="exportFile('json')">
               <HeritageIcon name="download" :size="14" /> Export JSON
             </button>
+            <button type="button" class="btn btn-outline btn-sm" @click="exportCalendar">
+              <HeritageIcon name="calendar" :size="14" /> Calendar (.ics)
+            </button>
             <button type="button" class="btn btn-peacock btn-sm" :disabled="importing" @click="triggerImport">
               <HeritageIcon name="plus" :size="14" /> {{ importing ? 'Importing...' : 'Import JSON / CSV' }}
             </button>
             <input ref="importInputRef" type="file" accept=".json,.csv,application/json,text/csv" style="display: none" @change="handleImportFile" />
           </div>
-          <div v-if="app.health" class="health-grid">
+          <div v-if="auth.isAdmin && app.health" class="health-grid">
             <div><span>Backend</span><strong>{{ app.health.stack?.backend }}</strong></div>
             <div><span>Database</span><strong>{{ app.health.services?.database }}</strong></div>
             <div><span>Redis</span><strong>{{ app.health.services?.redis }}</strong></div>
             <div><span>Celery</span><strong>{{ app.health.services?.celery }}</strong></div>
           </div>
+        </div>
+
+        <div class="surface-card card-pad set-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+            <h3>Telegram Quick-Log</h3>
+            <span class="badge" :class="telegram.linked ? 'badge-success' : 'badge-neutral'">
+              {{ telegram.linked ? 'Linked' : 'Not Linked' }}
+            </span>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--text-secondary)">
+            Log habits with <code>done &lt;habit&gt;</code>, check <code>/today</code>, or save wins with <code>win: &lt;note&gt;</code> straight from Telegram.
+          </p>
+          <div v-if="telegram.linkCode && !telegram.linked" class="tg-code-box">
+            Send to your Sankalp bot: <code>/start {{ telegram.linkCode }}</code>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button
+              v-if="!telegram.linked"
+              type="button"
+              class="btn btn-peacock btn-sm"
+              :disabled="telegramBusy"
+              @click="generateTelegramCode"
+            >
+              {{ telegram.linkCode ? 'Regenerate Code' : 'Generate Link Code' }}
+            </button>
+            <button
+              v-else
+              type="button"
+              class="btn btn-outline btn-sm"
+              :disabled="telegramBusy"
+              @click="unlinkTelegram"
+            >
+              Disconnect Telegram
+            </button>
+          </div>
+          <p v-if="!telegram.configured" style="font-size: 0.76rem; color: var(--text-muted)">
+            Optional server setup: set <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_WEBHOOK_SECRET</code> to activate live replies.
+          </p>
         </div>
       </div>
     </div>
@@ -390,5 +474,12 @@ onMounted(async () => {
   .set-grid {
     grid-template-columns: 1fr;
   }
+}
+.tg-code-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--peacock) 10%, var(--bg-surface-muted));
+  border: 1px dashed color-mix(in srgb, var(--gold) 55%, var(--border));
+  font-size: 0.86rem;
 }
 </style>

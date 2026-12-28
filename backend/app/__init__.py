@@ -128,6 +128,10 @@ def create_app(config_name: str | None = None) -> Flask:
     from .routes.analytics import analytics_bp
     from .routes.focus import focus_bp
     from .routes.admin import admin_bp
+    from .routes.ai import ai_bp
+    from .routes.challenges import challenges_bp
+    from .routes.sangha import sangha_bp
+    from .routes.integrations import integrations_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
@@ -138,6 +142,10 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(analytics_bp)
     app.register_blueprint(focus_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(ai_bp)
+    app.register_blueprint(challenges_bp)
+    app.register_blueprint(sangha_bp)
+    app.register_blueprint(integrations_bp)
 
     # JWT blocklist & error handlers
     @jwt.token_in_blocklist_loader
@@ -230,8 +238,12 @@ def create_app(config_name: str | None = None) -> Flask:
             db.create_all()
         if app.config.get("AUTO_SEED"):
             from sqlalchemy import inspect
+            from .seed import ensure_default_challenges
 
-            if inspect(db.engine).has_table("users"):
+            inspector = inspect(db.engine)
+            if inspector.has_table("challenges"):
+                ensure_default_challenges()
+            if inspector.has_table("users"):
                 seed_database()
 
     return app
