@@ -8,8 +8,8 @@
     <a href="https://life-goals-tracker-gamma.vercel.app">
       <img src="https://img.shields.io/badge/Live_Demo-Vercel_%2B_Render-9b2c2c.svg?style=for-the-badge" alt="Live Demo" />
     </a>
-    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v2.2.0">
-      <img src="https://img.shields.io/badge/Release-v2.2.0-b68a2d.svg?style=for-the-badge" alt="Release v2.2.0" />
+    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v2.3.0">
+      <img src="https://img.shields.io/badge/Release-v2.3.0-b68a2d.svg?style=for-the-badge" alt="Release v2.3.0" />
     </a>
   </p>
 
@@ -38,7 +38,8 @@
     <a href="#api-reference">API</a> •
     <a href="#quick-start">Quick Start</a> •
     <a href="#demo-accounts">Demo</a> •
-    <a href="docs/ARCHITECTURE.md">Docs</a>
+    <a href="docs/ARCHITECTURE.md">Architecture</a> •
+    <a href="docs/CRON_SETUP.md">Cron Setup</a>
   </p>
 </div>
 
@@ -53,12 +54,12 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/dashboard-light.png" alt="Samiksha Dashboard — Royal Parchment Theme" />
-      <br /><sub><strong>Samiksha Dashboard</strong> (Royal Parchment)</sub>
+      <img src="docs/screenshots/dashboard-light.png" alt="Samiksha Daily Cockpit — Tapasya XP, Rituals & Insights" />
+      <br /><sub><strong>Samiksha Daily Cockpit</strong> (Tapasya XP, Rituals &amp; Insights)</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/goals-kanban.png" alt="Sankalp Patra — Drag-and-Drop Kanban Board" />
-      <br /><sub><strong>Sankalp Patra</strong> (Drag-and-Drop Kanban)</sub>
+      <img src="docs/screenshots/focus-timer.png" alt="Dhyana Deep Focus Timer Modal" />
+      <br /><sub><strong>Dhyana Focus Timer</strong> (Persistent + Goal/Habit Anchoring)</sub>
     </td>
   </tr>
   <tr>
@@ -67,13 +68,13 @@
       <br /><sub><strong>Daily Sadhana</strong> (7-Day Rituals + 365-Day Heatmap)</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/analytics-dark.png" alt="Drishti Analytics & Honors — Night Darbar Dark Theme" />
-      <br /><sub><strong>Drishti Analytics</strong> (Night Darbar + Shareable Cards)</sub>
+      <img src="docs/screenshots/analytics-dark.png" alt="Drishti Analytics — Rank Ladder & Weekly Samiksha" />
+      <br /><sub><strong>Drishti Analytics</strong> (Rank Ladder, Weekly Samiksha &amp; Dark Theme)</sub>
     </td>
   </tr>
 </table>
 
-> Dual-theme heritage experience: **Royal Parchment** (warm ivory *bhojpatra*, sindoor vermilion, temple gold & Mayura peacock teal) and **Night Darbar** (candlelit palace dark mode). Installable as a **Progressive Web App (PWA)** on desktop & mobile.
+> Dual-theme heritage experience: **Royal Parchment** (warm ivory *bhojpatra*, sindoor vermilion, temple gold & Mayura peacock teal) and **Night Darbar** (candlelit palace dark mode). Installable as a **Progressive Web App (PWA)** with optimistic offline sync on desktop & mobile.
 
 ---
 

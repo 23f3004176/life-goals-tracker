@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { useWorkspaceStore } from '@/stores/workspace'
 import api from '@/services/api'
 import { flushOfflineQueue } from '@/services/offlineQueue'
 import ToastStack from '@/components/Common/ToastStack.vue'
@@ -38,6 +39,9 @@ async function syncOfflineMutations() {
   if (!auth.accessToken) return
   const { flushed } = await flushOfflineQueue(api)
   if (flushed > 0) {
+    const ws = useWorkspaceStore()
+    ws.clearPendingSync()
+    ws.fetchHabits().catch(() => {})
     app.toast(`Synced ${flushed} offline change${flushed === 1 ? '' : 's'}.`, 'success')
     window.dispatchEvent(new CustomEvent('sankalp:offline-synced', { detail: { flushed } }))
   }

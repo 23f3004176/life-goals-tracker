@@ -4,7 +4,9 @@ import api from '@/services/api'
 export const useWorkspaceStore = defineStore('workspace', {
   state: () => ({
     days: [],
+    today: '',
     habits: [],
+    pendingSyncKeys: [],
     heatmap: { days: [], maxCount: 0, totalCheckins: 0, activeDays: 0 },
     entries: [],
     journalPagination: { page: 1, perPage: 12, total: 0, totalPages: 1, hasNext: false, hasPrev: false },
@@ -12,11 +14,18 @@ export const useWorkspaceStore = defineStore('workspace', {
     loadingJournal: false
   }),
   actions: {
+    clearPendingSync() {
+      this.pendingSyncKeys = []
+    },
+    isPendingSync(habitId, dateStr) {
+      return this.pendingSyncKeys.includes(`habit:${habitId}:${dateStr}`)
+    },
     async fetchHabits() {
       this.loadingHabits = true
       try {
         const res = await api.get('/habits')
         this.days = res.data.days || []
+        this.today = res.data.today || this.days[this.days.length - 1] || ''
         this.habits = res.data.habits || []
       } finally {
         this.loadingHabits = false
@@ -43,11 +52,33 @@ export const useWorkspaceStore = defineStore('workspace', {
       this.habits = this.habits.filter((h) => h.id !== id)
     },
     async toggleHabit(id, dateStr) {
-      const res = await api.post(`/habits/${id}/toggle`, { date: dateStr })
-      const idx = this.habits.findIndex((h) => h.id === id)
-      if (idx !== -1) this.habits[idx] = res.data.habit
-      this.fetchHeatmap().catch(() => {})
-      return res.data.habit
+      try {
+        const res = await api.post(`/habits/${id}/toggle`, { date: dateStr })
+        const idx = this.habits.findIndex((h) => h.id === id)
+        if (idx !== -1) this.habits[idx] = res.data.habit
+        this.pendingSyncKeys = this.pendingSyncKeys.filter((k) => k !== `habit:${id}:${dateStr}`)
+        this.fetchHeatmap().catch(() => {})
+        return res.data.habit
+      } catch (err) {
+        // Optimistic offline toggle so PWA feels instant even without connectivity
+        if (err?.isOfflineQueued) {
+          const idx = this.habits.findIndex((h) => h.id === id)
+          if (idx !== -1) {
+            const h = this.habits[idx]
+            const prev = Boolean(h.weekStatus?.[dateStr])
+            this.habits[idx] = {
+              ...h,
+              weekStatus: { ...(h.weekStatus || {}), [dateStr]: !prev }
+            }
+          }
+          const key = `habit:${id}:${dateStr}`
+          if (!this.pendingSyncKeys.includes(key)) {
+            this.pendingSyncKeys.push(key)
+          }
+          return { queued: true }
+        }
+        throw err
+      }
     },
     async fetchJournal(params = {}) {
       this.loadingJournal = true

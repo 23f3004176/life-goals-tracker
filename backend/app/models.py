@@ -39,6 +39,7 @@ class User(db.Model):
     )
     preferred_theme = db.Column(db.String(20), nullable=False, default="light")
     daily_focus_time = db.Column(db.String(40), nullable=False, default="05:30 AM (Brahma Muhurta)")
+    timezone = db.Column(db.String(64), nullable=False, default="Asia/Kolkata", server_default="Asia/Kolkata")
     token_version = db.Column(db.Integer, nullable=False, default=1, server_default="1")
     email_verified = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     digest_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
@@ -58,6 +59,9 @@ class User(db.Model):
     )
     action_tokens = db.relationship(
         "ActionToken", backref="owner", lazy="dynamic", cascade="all, delete-orphan"
+    )
+    focus_sessions = db.relationship(
+        "FocusSession", backref="owner", lazy="dynamic", cascade="all, delete-orphan"
     )
 
     def set_password(self, raw_password: str):
@@ -82,6 +86,7 @@ class User(db.Model):
             "motto": self.motto,
             "preferredTheme": self.preferred_theme,
             "dailyFocusTime": self.daily_focus_time,
+            "timezone": self.timezone or "Asia/Kolkata",
             "emailVerified": bool(self.email_verified),
             "digestEnabled": bool(self.digest_enabled),
             "createdAt": self.created_at.isoformat() if self.created_at else None,
@@ -251,14 +256,16 @@ class Habit(db.Model):
     time_of_day = db.Column(db.String(40), nullable=False, default="Morning")
     target_per_week = db.Column(db.Integer, nullable=False, default=7)
     grace_days_per_week = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    goal_id = db.Column(db.Integer, db.ForeignKey("goals.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     logs = db.relationship("HabitLog", backref="habit", lazy="dynamic", cascade="all, delete-orphan")
+    linked_goal = db.relationship("Goal", foreign_keys=[goal_id])
 
     def completed_dates(self) -> set[str]:
         return {log.log_date for log in self.logs.all() if log.completed}
 
-    def calculate_streak(self, dates: set[str] | None = None) -> int:
+    def calculate_streak(self, dates: set[str] | None = None, today: date | None = None) -> int:
         from datetime import timedelta
 
         dates = dates if dates is not None else self.completed_dates()
@@ -266,7 +273,7 @@ class Habit(db.Model):
             return 0
         streak = 0
         misses_remaining = max(0, int(self.grace_days_per_week or 0))
-        cursor = date.today()
+        cursor = today or date.today()
         if cursor.isoformat() not in dates:
             cursor = cursor - timedelta(days=1)
         while True:
@@ -280,7 +287,7 @@ class Habit(db.Model):
                 break
         return streak
 
-    def to_dict(self, last_days: list[str] | None = None):
+    def to_dict(self, last_days: list[str] | None = None, today: date | None = None):
         dates = self.completed_dates()
         return {
             "id": self.id,
@@ -290,7 +297,9 @@ class Habit(db.Model):
             "timeOfDay": self.time_of_day,
             "targetPerWeek": self.target_per_week,
             "graceDaysPerWeek": int(self.grace_days_per_week or 0),
-            "streak": self.calculate_streak(dates),
+            "goalId": self.goal_id,
+            "goalTitle": self.linked_goal.title if self.linked_goal else None,
+            "streak": self.calculate_streak(dates, today=today),
             "completedDates": sorted(dates),
             "weekStatus": (
                 {d: d in dates for d in last_days} if last_days is not None else {}
@@ -503,3 +512,30 @@ class ActionToken(db.Model):
     expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
     used_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class FocusSession(db.Model):
+    """Completed Dhyana Focus Timer blocks persisted for stats, XP, and Weekly Samiksha."""
+
+    __tablename__ = "focus_sessions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    goal_id = db.Column(db.Integer, db.ForeignKey("goals.id", ondelete="SET NULL"), nullable=True)
+    habit_id = db.Column(db.Integer, db.ForeignKey("habits.id", ondelete="SET NULL"), nullable=True)
+    label = db.Column(db.String(180), nullable=False, default="Dhyana Focus Session")
+    duration_minutes = db.Column(db.Integer, nullable=False, default=25)
+    session_date = db.Column(db.String(20), nullable=False, index=True)  # YYYY-MM-DD in user's tz
+    completed_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "goalId": self.goal_id,
+            "habitId": self.habit_id,
+            "label": self.label,
+            "durationMinutes": int(self.duration_minutes or 0),
+            "sessionDate": self.session_date,
+            "completedAt": self.completed_at.isoformat() if self.completed_at else None,
+        }
+

@@ -58,7 +58,9 @@ def create_entry():
         mood = "determined"
 
     try:
-        entry_date = parse_iso_date(data.get("entryDate")) or date.today().isoformat()
+        from ..auth_utils import user_today
+
+        entry_date = parse_iso_date(data.get("entryDate")) or user_today(user).isoformat()
         goal_id = _resolve_goal_id(data.get("goalId"), user.id)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400

@@ -39,14 +39,56 @@ const greeting = computed(() => {
   return 'Shubh Sandhya'
 })
 
-const todayIso = computed(() => ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
+const todayIso = computed(() => ws.today || ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
 const summary = computed(() => goalsStore.analytics?.summary || {})
 const tapasya = computed(() => goalsStore.analytics?.tapasya || null)
 const pulse = computed(() => goalsStore.analytics?.dailyPulse || {})
 const delta = computed(() => goalsStore.analytics?.momentumDelta || {})
+const focusStats = computed(() => goalsStore.analytics?.focusStats || {})
 const nextMilestone = computed(() => goalsStore.analytics?.nextMilestone || null)
 const nextBadge = computed(() => goalsStore.analytics?.nextBadge || null)
 const insights = computed(() => goalsStore.analytics?.insights || [])
+
+const onboardingDismissed = ref(
+  typeof localStorage !== 'undefined' && localStorage.getItem('sankalp_onboarding_done') === '1'
+)
+const onboardingSteps = computed(() => [
+  {
+    id: 'goal',
+    label: 'Pledge your first Sankalp',
+    hint: 'Create a goal or adopt a curated Blueprint',
+    done: (summary.value.totalGoals || 0) >= 1,
+    action: () => (showCreateModal.value = true),
+    cta: 'New Sankalp'
+  },
+  {
+    id: 'habit',
+    label: 'Add a Daily Sadhana ritual',
+    hint: 'Small daily actions compound into mastery',
+    done: (summary.value.habitsCount || 0) >= 1,
+    action: () => router.push('/app/sadhana'),
+    cta: 'Add Ritual'
+  },
+  {
+    id: 'focus',
+    label: 'Complete 1 Dhyana Focus block',
+    hint: 'Even a 5m Breath session earns +15 XP',
+    done: (summary.value.focusSessionsCount || 0) >= 1,
+    action: () => startFocusOn({ minutes: 5 }),
+    cta: 'Try 5m Focus'
+  }
+])
+const showOnboarding = computed(
+  () => !onboardingDismissed.value && onboardingSteps.value.some((s) => !s.done)
+)
+function dismissOnboarding() {
+  onboardingDismissed.value = true
+  try {
+    localStorage.setItem('sankalp_onboarding_done', '1')
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const ringCircumference = 2 * Math.PI * 26
 const pulseRingOffset = computed(() => {
@@ -107,11 +149,17 @@ async function toggleTodayHabit(habit) {
   busyHabitId.value = habit.id
   const wasChecked = Boolean(habit.weekStatus?.[todayIso.value])
   try {
-    await ws.toggleHabit(habit.id, todayIso.value)
+    const res = await ws.toggleHabit(habit.id, todayIso.value)
+    if (res?.queued) {
+      app.toast('Saved offline — will sync automatically when online.', 'info')
+      return
+    }
     await goalsStore.fetchAnalytics()
     if (!wasChecked) {
       if (pulse.value.allDoneToday) {
         celebrate({ xp: 10, label: 'Purna Sadhana! All rituals done 🔥', tone: 'complete', intense: true })
+      } else if (habit.goalTitle) {
+        celebrate({ xp: 10, label: `→ ${habit.goalTitle}`, tone: 'tick' })
       } else {
         celebrate({ xp: 10, label: habit.title, tone: 'tick' })
       }
@@ -246,6 +294,9 @@ onMounted(load)
               <span v-if="delta.perfectDaysLast30 > 0" class="tap-meta">
                 · {{ delta.perfectDaysLast30 }} perfect day{{ delta.perfectDaysLast30 === 1 ? '' : 's' }} (30d)
               </span>
+              <span v-if="focusStats.totalMinutes > 0" class="tap-meta">
+                · {{ focusStats.totalMinutes }}m focused
+              </span>
             </div>
             <div class="progress-track tap-track">
               <div class="progress-fill" :class="{ done: !tapasya.nextTitle }" :style="{ width: tapasya.progressPct + '%' }"></div>
@@ -261,6 +312,32 @@ onMounted(load)
             <div class="progress-fill" :style="{ width: nextBadge.progressPct + '%' }"></div>
           </div>
           <div class="tnb-sub">{{ nextBadge.current }}/{{ nextBadge.target }} · {{ nextBadge.remaining }} more to unlock</div>
+        </div>
+      </section>
+
+      <!-- First-Run Day-1 Onboarding Checklist -->
+      <section v-if="showOnboarding" class="surface-card card-pad onb-card">
+        <div class="card-head" style="margin-bottom: 12px">
+          <div>
+            <h3>Prarambh — Start in 60 Seconds</h3>
+            <p class="head-sub">Complete these 3 small steps to unlock your full daily rhythm.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" @click="dismissOnboarding">Dismiss</button>
+        </div>
+        <div class="onb-grid">
+          <div v-for="step in onboardingSteps" :key="step.id" class="onb-step" :class="{ done: step.done }">
+            <span class="ti-check" :class="{ checked: step.done }">
+              <HeritageIcon v-if="step.done" name="check" :size="13" />
+            </span>
+            <div class="onb-body">
+              <strong>{{ step.label }}</strong>
+              <span>{{ step.hint }}</span>
+            </div>
+            <button v-if="!step.done" type="button" class="btn btn-outline btn-sm" @click="step.action()">
+              {{ step.cta }}
+            </button>
+            <span v-else class="badge badge-success">Done</span>
+          </div>
         </div>
       </section>
 
@@ -286,7 +363,7 @@ onMounted(load)
               :key="h.id"
               type="button"
               class="today-item"
-              :class="{ done: h.weekStatus?.[todayIso], risk: isAtRisk(h) }"
+              :class="{ done: h.weekStatus?.[todayIso], risk: isAtRisk(h), pending: ws.isPendingSync(h.id, todayIso) }"
               :disabled="busyHabitId === h.id"
               @click="toggleTodayHabit(h)"
             >
@@ -297,7 +374,9 @@ onMounted(load)
                 <strong>{{ h.title }}</strong>
                 <span class="ti-meta">
                   {{ h.timeOfDay }}
-                  <span v-if="isAtRisk(h)" class="risk-text">· Protect {{ h.streak }}d flame!</span>
+                  <span v-if="h.goalTitle"> · → {{ h.goalTitle }}</span>
+                  <span v-if="ws.isPendingSync(h.id, todayIso)" class="risk-text"> · Pending sync</span>
+                  <span v-else-if="isAtRisk(h)" class="risk-text"> · Protect {{ h.streak }}d flame!</span>
                 </span>
               </span>
               <span class="badge" :class="h.weekStatus?.[todayIso] ? 'badge-success' : 'badge-gold'">
@@ -637,6 +716,45 @@ onMounted(load)
   font-size: 0.74rem;
   color: var(--text-muted);
 }
+.onb-card {
+  margin-top: 18px;
+}
+.onb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.onb-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+}
+.onb-step.done {
+  opacity: 0.78;
+  background: var(--bg-surface);
+}
+.onb-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.onb-body strong {
+  font-size: 0.85rem;
+}
+.onb-body span {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.today-item.pending {
+  border-style: dashed;
+  border-color: #d97706;
+}
 .cockpit-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -937,6 +1055,7 @@ onMounted(load)
   font-size: 0.78rem;
 }
 @media (max-width: 980px) {
+  .onb-grid,
   .cockpit-grid,
   .dash-grid {
     grid-template-columns: 1fr;

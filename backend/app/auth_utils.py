@@ -1,8 +1,36 @@
+from datetime import date, datetime, timezone
 from functools import wraps
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import jsonify
 from flask_jwt_extended import verify_jwt_in_request, get_jwt, get_jwt_identity
 from .extensions import db
 from .models import User, ActivityLog
+
+DEFAULT_TIMEZONE = "Asia/Kolkata"
+
+
+def get_user_tz(user: User | None) -> ZoneInfo:
+    name = (getattr(user, "timezone", None) or DEFAULT_TIMEZONE).strip()
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("UTC")
+
+
+def user_today(user: User | None = None) -> date:
+    """Return today's local date in the user's configured IANA timezone."""
+    tz = get_user_tz(user)
+    return datetime.now(timezone.utc).astimezone(tz).date()
+
+
+def is_valid_timezone(name: str) -> bool:
+    if not name or len(name) > 64:
+        return False
+    try:
+        ZoneInfo(name)
+        return True
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
 
 
 def current_user() -> User | None:

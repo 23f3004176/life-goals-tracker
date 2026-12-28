@@ -625,3 +625,79 @@ def test_tapasya_xp_daily_pulse_and_insights(client):
     assert an2["dailyPulse"]["journaledToday"] is True
     assert an2["tapasya"]["xp"] == 25 + 40 + 20 + 20  # +1 checkin (10), +1 streak day (5), +1 journal (20)
 
+
+def test_v230_timezone_focus_habit_goal_and_weekly_review(client):
+    reg1 = client.post(
+        "/api/auth/register",
+        json={"name": "Rhea IST", "email": "rhea@test.local", "password": "Password@1"},
+    )
+    h1 = {"Authorization": f"Bearer {reg1.get_json()['accessToken']}"}
+    assert reg1.get_json()["user"]["timezone"] == "Asia/Kolkata"
+
+    # Reject invalid timezone, accept valid IANA timezone
+    assert client.put("/api/auth/profile", headers=h1, json={"timezone": "Mars/Olympus"}).status_code == 400
+    upd_tz = client.put("/api/auth/profile", headers=h1, json={"timezone": "Asia/Kolkata"})
+    assert upd_tz.status_code == 200
+    assert upd_tz.get_json()["user"]["timezone"] == "Asia/Kolkata"
+
+    # Create goal & second user to verify IDOR protection on Habit.goalId and FocusSession.goalId
+    g1 = client.post("/api/goals", headers=h1, json={"title": "Ship Backend API", "pillar": "artha", "priority": "high"})
+    gid1 = g1.get_json()["goal"]["id"]
+
+    reg2 = client.post(
+        "/api/auth/register",
+        json={"name": "Other User", "email": "other23@test.local", "password": "Password@2"},
+    )
+    h2 = {"Authorization": f"Bearer {reg2.get_json()['accessToken']}"}
+    assert client.post("/api/habits", headers=h2, json={"title": "Steal", "goalId": gid1}).status_code == 400
+    assert client.post("/api/focus/sessions", headers=h2, json={"durationMinutes": 25, "goalId": gid1}).status_code == 404
+
+    # Link habit to own goal
+    hab = client.post("/api/habits", headers=h1, json={"title": "45m Coding", "pillar": "artha", "goalId": gid1})
+    assert hab.status_code == 201
+    assert hab.get_json()["habit"]["goalId"] == gid1
+    assert hab.get_json()["habit"]["goalTitle"] == "Ship Backend API"
+    hid1 = hab.get_json()["habit"]["id"]
+
+    # Log persistent focus session (+15 XP)
+    fs = client.post(
+        "/api/focus/sessions",
+        headers=h1,
+        json={"durationMinutes": 25, "goalId": gid1, "habitId": hid1, "label": "Deep API Build"},
+    )
+    assert fs.status_code == 201
+    summary = client.get("/api/focus/sessions", headers=h1).get_json()["summary"]
+    assert summary["totalSessions"] == 1
+    assert summary["todayMinutes"] == 25
+    assert summary["monthMinutes"] == 25
+
+    # Analytics includes focus XP & full rank tier ladder
+    an = client.get("/api/analytics/me", headers=h1).get_json()
+    assert an["tapasya"]["xp"] == 15
+    assert len(an["tapasya"]["tiers"]) == 6
+    assert an["focusStats"]["totalMinutes"] == 25
+    assert an["summary"]["focusSessionsCount"] == 1
+
+    # Complete a goal and verify Weekly Samiksha review counts it without error
+    g_done = client.post("/api/goals", headers=h1, json={"title": "Finish Book", "pillar": "moksha"})
+    assert client.put(f"/api/goals/{g_done.get_json()['goal']['id']}", headers=h1, json={"status": "completed", "progress": 100}).status_code == 200
+
+    # Weekly Samiksha review endpoint
+    wr = client.get("/api/analytics/weekly-review", headers=h1)
+    assert wr.status_code == 200
+    wdata = wr.get_json()
+    assert wdata["goalsCompleted"] == 1
+    assert wdata["focusMinutes"] == 25
+    assert wdata["focusSessions"] == 1
+    assert wdata["topFocusGoals"][0]["title"] == "Ship Backend API"
+    assert wdata["neglectedPillar"] in ("dharma", "kama")
+
+    # Deleting goal safely nullifies Habit.goal_id and FocusSession.goal_id
+    assert client.delete(f"/api/goals/{gid1}", headers=h1).status_code == 200
+    habits_after = client.get("/api/habits", headers=h1).get_json()["habits"]
+    assert habits_after[0]["goalId"] is None
+    assert habits_after[0]["goalTitle"] is None
+    sessions_after = client.get("/api/focus/sessions", headers=h1).get_json()["sessions"]
+    assert sessions_after[0]["goalId"] is None
+
+

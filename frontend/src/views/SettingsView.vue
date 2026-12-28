@@ -31,11 +31,25 @@ const focusOptions = computed(() => {
   return defaultFocusOptions
 })
 
+const TIMEZONE_OPTIONS = [
+  { value: 'Asia/Kolkata', label: 'India Standard Time (Asia/Kolkata, UTC+5:30)' },
+  { value: 'UTC', label: 'UTC (Coordinated Universal Time)' },
+  { value: 'Asia/Dubai', label: 'Gulf Standard Time (Asia/Dubai, UTC+4)' },
+  { value: 'Asia/Singapore', label: 'Singapore (Asia/Singapore, UTC+8)' },
+  { value: 'Europe/London', label: 'London (Europe/London)' },
+  { value: 'Europe/Berlin', label: 'Central Europe (Europe/Berlin)' },
+  { value: 'America/New_York', label: 'US Eastern (America/New_York)' },
+  { value: 'America/Chicago', label: 'US Central (America/Chicago)' },
+  { value: 'America/Los_Angeles', label: 'US Pacific (America/Los_Angeles)' },
+  { value: 'Australia/Sydney', label: 'Sydney (Australia/Sydney)' }
+]
+
 const profile = ref({
   name: '',
   title: '',
   motto: '',
   dailyFocusTime: '05:30 AM (Brahma Muhurta)',
+  timezone: 'Asia/Kolkata',
   digestEnabled: true
 })
 
@@ -162,6 +176,7 @@ onMounted(async () => {
       title: u.title || '',
       motto: u.motto || '',
       dailyFocusTime: u.dailyFocusTime || '05:30 AM (Brahma Muhurta)',
+      timezone: u.timezone || 'Asia/Kolkata',
       digestEnabled: u.digestEnabled !== false
     }
   } catch (err) {
@@ -201,11 +216,19 @@ onMounted(async () => {
             <label for="set-motto">Guiding Motto</label>
             <textarea id="set-motto" v-model="profile.motto" class="textarea" rows="2"></textarea>
           </div>
-          <div class="field">
-            <label for="set-focus">Preferred Daily Focus Hour</label>
-            <select id="set-focus" v-model="profile.dailyFocusTime" class="select">
-              <option v-for="opt in focusOptions" :key="opt" :value="opt">{{ opt }}</option>
-            </select>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="set-focus">Preferred Daily Focus Hour</label>
+              <select id="set-focus" v-model="profile.dailyFocusTime" class="select">
+                <option v-for="opt in focusOptions" :key="opt" :value="opt">{{ opt }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-tz">Your Timezone</label>
+              <select id="set-tz" v-model="profile.timezone" class="select">
+                <option v-for="tz in TIMEZONE_OPTIONS" :key="tz.value" :value="tz.value">{{ tz.label }}</option>
+              </select>
+            </div>
           </div>
           <label class="digest-check">
             <input type="checkbox" v-model="profile.digestEnabled" />

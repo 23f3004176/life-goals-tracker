@@ -1,14 +1,18 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { extractError } from '@/services/api'
 import { celebrate } from '@/utils/celebrate'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useGoalsStore } from '@/stores/goals'
 import { useAppStore, PILLARS } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import SadhanaHeatmap from '@/components/Common/SadhanaHeatmap.vue'
 
+const router = useRouter()
 const ws = useWorkspaceStore()
+const goalsStore = useGoalsStore()
 const app = useAppStore()
 
 const showForm = ref(false)
@@ -20,13 +24,15 @@ const form = ref({
   pillar: 'dharma',
   timeOfDay: 'Morning',
   targetPerWeek: 7,
-  graceDaysPerWeek: 1
+  graceDaysPerWeek: 1,
+  goalId: ''
 })
 
-const todayIso = computed(() => ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
+const todayIso = computed(() => ws.today || ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
 const filteredHabits = computed(() =>
   pillarFilter.value ? ws.habits.filter((h) => h.pillar === pillarFilter.value) : ws.habits
 )
+const activeGoals = computed(() => goalsStore.goals.filter((g) => g.status !== 'completed'))
 
 function shortDay(iso) {
   const d = new Date(iso + 'T00:00:00')
@@ -43,7 +49,7 @@ function weekDoneCount(habit) {
 
 function openCreate() {
   editingHabit.value = null
-  form.value = { title: '', sanskritName: '', pillar: 'dharma', timeOfDay: 'Morning', targetPerWeek: 7, graceDaysPerWeek: 1 }
+  form.value = { title: '', sanskritName: '', pillar: 'dharma', timeOfDay: 'Morning', targetPerWeek: 7, graceDaysPerWeek: 1, goalId: '' }
   showForm.value = true
 }
 
@@ -55,19 +61,24 @@ function openEdit(habit) {
     pillar: habit.pillar || 'dharma',
     timeOfDay: habit.timeOfDay || 'Morning',
     targetPerWeek: habit.targetPerWeek || 7,
-    graceDaysPerWeek: habit.graceDaysPerWeek ?? 1
+    graceDaysPerWeek: habit.graceDaysPerWeek ?? 1,
+    goalId: habit.goalId || ''
   }
   showForm.value = true
 }
 
 async function saveHabit() {
   if (!form.value.title.trim()) return
+  const payload = {
+    ...form.value,
+    goalId: form.value.goalId ? Number(form.value.goalId) : null
+  }
   try {
     if (editingHabit.value) {
-      await ws.updateHabit(editingHabit.value.id, form.value)
+      await ws.updateHabit(editingHabit.value.id, payload)
       app.toast('Sadhana ritual updated!', 'success')
     } else {
-      await ws.createHabit(form.value)
+      await ws.createHabit(payload)
       app.toast('New Sadhana ritual added!', 'success')
     }
     editingHabit.value = null
@@ -87,10 +98,16 @@ const allDoneToday = computed(
 async function toggle(habit, day) {
   const wasChecked = Boolean(habit.weekStatus?.[day])
   try {
-    await ws.toggleHabit(habit.id, day)
+    const res = await ws.toggleHabit(habit.id, day)
+    if (res?.queued) {
+      app.toast('Saved offline — will sync automatically when online.', 'info')
+      return
+    }
     if (!wasChecked) {
       if (day === todayIso.value && allDoneToday.value) {
         celebrate({ xp: 10, label: 'Purna Sadhana! All rituals done 🔥', tone: 'complete', intense: true })
+      } else if (habit.goalTitle) {
+        celebrate({ xp: 10, label: `→ ${habit.goalTitle}`, tone: 'tick' })
       } else {
         celebrate({ xp: 10, label: habit.title, tone: 'tick' })
       }
@@ -118,8 +135,11 @@ async function removeHabit(habit) {
 
 onMounted(async () => {
   try {
-    await ws.fetchHabits()
-    await ws.fetchHeatmap()
+    await Promise.all([
+      ws.fetchHabits(),
+      ws.fetchHeatmap(),
+      goalsStore.goals.length ? Promise.resolve() : goalsStore.fetchGoals().catch(() => {})
+    ])
   } catch (err) {
     app.toast(extractError(err, 'Could not load Daily Sadhana.'), 'error')
   }
@@ -171,7 +191,7 @@ onMounted(async () => {
         </div>
       </div>
       <div style="display: flex; gap: 12px; align-items: flex-end; margin-top: 12px; flex-wrap: wrap">
-        <div class="field" style="min-width: 160px">
+        <div class="field" style="min-width: 150px">
           <label for="habit-tod">Time of Day</label>
           <select id="habit-tod" v-model="form.timeOfDay" class="select">
             <option>Morning</option>
@@ -180,18 +200,25 @@ onMounted(async () => {
             <option>Night</option>
           </select>
         </div>
-        <div class="field" style="min-width: 160px">
+        <div class="field" style="min-width: 150px">
           <label for="habit-target">Weekly Target</label>
           <select id="habit-target" v-model.number="form.targetPerWeek" class="select">
             <option v-for="n in 7" :key="n" :value="n">{{ n }} {{ n === 1 ? 'day' : 'days' }} / week</option>
           </select>
         </div>
-        <div class="field" style="min-width: 160px">
+        <div class="field" style="min-width: 150px">
           <label for="habit-grace">Streak Grace Days</label>
           <select id="habit-grace" v-model.number="form.graceDaysPerWeek" class="select">
             <option :value="0">Strict (0 grace)</option>
             <option :value="1">Gentle (1 grace day)</option>
             <option :value="2">Flexible (2 grace days)</option>
+          </select>
+        </div>
+        <div class="field" style="min-width: 210px; flex: 1">
+          <label for="habit-goal">Serve a Sankalp Goal (Optional)</label>
+          <select id="habit-goal" v-model="form.goalId" class="select">
+            <option value="">Standalone ritual</option>
+            <option v-for="g in activeGoals" :key="g.id" :value="g.id">{{ g.title }}</option>
           </select>
         </div>
         <button type="submit" class="btn btn-primary">{{ editingHabit ? 'Save Changes' : 'Save Sadhana' }}</button>
@@ -246,17 +273,26 @@ onMounted(async () => {
           <tr v-for="h in filteredHabits" :key="h.id">
             <td>
               <strong>{{ h.title }}</strong>
-              <div style="font-size: 0.78rem; color: var(--text-muted)">
-                <span v-if="h.sanskritName" class="sanskrit">{{ h.sanskritName }} · </span>
-                {{ h.timeOfDay }}
+              <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px">
+                <span v-if="h.sanskritName" class="sanskrit">{{ h.sanskritName }} ·</span>
+                <span>{{ h.timeOfDay }}</span>
+                <button
+                  v-if="h.goalId && h.goalTitle"
+                  type="button"
+                  class="linked-goal-chip"
+                  @click="router.push({ path: '/app/goals', query: { goal: h.goalId } })"
+                >
+                  → {{ h.goalTitle }}
+                </button>
               </div>
             </td>
             <td><span class="badge" :class="`badge-${h.pillar}`">{{ h.pillar }}</span></td>
             <td v-for="d in ws.days" :key="d" style="text-align: center" :class="{ 'today-col': d === todayIso }">
               <button
                 class="habit-dot"
-                :class="{ checked: h.weekStatus?.[d] }"
+                :class="{ checked: h.weekStatus?.[d], pending: ws.isPendingSync(h.id, d) }"
                 @click="toggle(h, d)"
+                :title="ws.isPendingSync(h.id, d) ? 'Pending offline sync' : ''"
                 :aria-label="`Toggle ${h.title} on ${d}`"
                 :aria-pressed="Boolean(h.weekStatus?.[d])"
               >
@@ -324,6 +360,18 @@ onMounted(async () => {
 .today-col {
   background: rgba(182, 138, 45, 0.08);
 }
+.linked-goal-chip {
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  color: var(--sindoor);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.linked-goal-chip:hover {
+  border-color: var(--gold);
+}
 .habit-dot {
   width: 32px;
   height: 32px;
@@ -344,5 +392,9 @@ onMounted(async () => {
   background: linear-gradient(135deg, var(--saffron), var(--sindoor));
   border-color: var(--gold);
   box-shadow: 0 2px 8px rgba(155, 44, 44, 0.28);
+}
+.habit-dot.pending {
+  outline: 2px dashed #d97706;
+  outline-offset: 2px;
 }
 </style>

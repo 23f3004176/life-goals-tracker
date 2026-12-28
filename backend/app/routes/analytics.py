@@ -1,8 +1,8 @@
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify
 from ..extensions import cache
-from ..models import Goal, Habit, JournalEntry, PURUSHARTHAS
-from ..auth_utils import active_user_required, current_user
+from ..models import FocusSession, Goal, Habit, JournalEntry, Milestone, PURUSHARTHAS
+from ..auth_utils import active_user_required, current_user, get_user_tz, user_today
 
 analytics_bp = Blueprint("analytics", __name__, url_prefix="/api/analytics")
 
@@ -24,6 +24,10 @@ def _compute_tapasya(xp: int) -> dict:
             current = tier
             next_tier = TAPASYA_TIERS[idx + 1] if idx + 1 < len(TAPASYA_TIERS) else None
     level, title, subtitle, start_xp = current
+    tiers_list = [
+        {"level": lv, "title": t, "subtitle": sub, "minXp": req, "reached": xp >= req}
+        for lv, t, sub, req in TAPASYA_TIERS
+    ]
     if next_tier:
         next_xp = next_tier[3]
         span = max(1, next_xp - start_xp)
@@ -38,6 +42,7 @@ def _compute_tapasya(xp: int) -> dict:
             "nextTierXp": next_xp,
             "xpToNext": max(0, next_xp - xp),
             "progressPct": progress_pct,
+            "tiers": tiers_list,
         }
     return {
         "level": level,
@@ -49,6 +54,7 @@ def _compute_tapasya(xp: int) -> dict:
         "nextTierXp": None,
         "xpToNext": 0,
         "progressPct": 100,
+        "tiers": tiers_list,
     }
 
 
@@ -64,9 +70,12 @@ def my_analytics():
     goals = Goal.query.filter_by(user_id=user.id).all()
     habits = Habit.query.filter_by(user_id=user.id).all()
     journal_count = JournalEntry.query.filter_by(user_id=user.id).count()
+    focus_sessions = FocusSession.query.filter_by(user_id=user.id).all()
 
-    today = date.today()
+    today = user_today(user)
     today_str = today.isoformat()
+    week_start = (today - timedelta(days=6)).isoformat()
+    month_start = (today - timedelta(days=29)).isoformat()
     journaled_today = (
         JournalEntry.query.filter_by(user_id=user.id, entry_date=today_str).first() is not None
     )
@@ -76,7 +85,11 @@ def my_analytics():
     in_progress = sum(1 for g in goals if g.status == "in_progress")
     active = sum(1 for g in goals if g.status == "active")
     paused = sum(1 for g in goals if g.status == "paused")
-    overdue = sum(1 for g in goals if g.is_overdue)
+    overdue = sum(
+        1
+        for g in goals
+        if g.target_date and g.status != "completed" and g.target_date < today_str
+    )
     avg_progress = round(sum(g.progress for g in goals) / total_goals) if total_goals else 0
     total_milestones = sum(len(g.milestones) for g in goals)
     done_milestones = sum(sum(1 for m in g.milestones if m.completed) for g in goals)
@@ -99,9 +112,19 @@ def my_analytics():
         p_data.pop("_sum", None)
 
     habit_dates = [(h, h.completed_dates()) for h in habits]
-    streaks = [h.calculate_streak(dates) for h, dates in habit_dates]
+    streaks = [h.calculate_streak(dates, today=today) for h, dates in habit_dates]
     best_streak = max(streaks) if streaks else 0
     total_checkins = sum(len(dates) for _h, dates in habit_dates)
+
+    # Focus session rollups
+    focus_count = len(focus_sessions)
+    focus_stats = {
+        "totalSessions": focus_count,
+        "totalMinutes": sum(s.duration_minutes for s in focus_sessions),
+        "todayMinutes": sum(s.duration_minutes for s in focus_sessions if s.session_date == today_str),
+        "weekMinutes": sum(s.duration_minutes for s in focus_sessions if s.session_date >= week_start),
+        "monthMinutes": sum(s.duration_minutes for s in focus_sessions if s.session_date >= month_start),
+    }
 
     # Daily Pulse & ethical streak-at-risk detection
     done_today = sum(1 for _h, dates in habit_dates if today_str in dates)
@@ -238,12 +261,13 @@ def my_analytics():
             "remaining": max(0, nb["target"] - nb["current"]),
         }
 
-    # Tapasya XP derived directly from real actions (no DB migration required)
+    # Tapasya XP derived directly from real persisted actions
     xp = (
         completed_goals * 100
         + done_milestones * 25
         + total_checkins * 10
         + journal_count * 20
+        + focus_count * 15
         + best_streak * 5
     )
     tapasya = _compute_tapasya(xp)
@@ -322,8 +346,13 @@ def my_analytics():
             "habitsCount": total_habits,
             "totalCheckins": total_checkins,
             "journalCount": journal_count,
+            "focusSessionsCount": focus_count,
+            "focusMinutes": focus_stats["totalMinutes"],
         },
+        "timezone": user.timezone or "Asia/Kolkata",
+        "today": today_str,
         "tapasya": tapasya,
+        "focusStats": focus_stats,
         "dailyPulse": {
             "doneToday": done_today,
             "totalHabits": total_habits,
@@ -351,3 +380,117 @@ def my_analytics():
     }
     cache.set(cache_key, payload, timeout=45)
     return jsonify({**payload, "cached": False})
+
+
+@analytics_bp.get("/weekly-review")
+@active_user_required
+def weekly_review():
+    """Guided Weekly Samiksha summary for the last 7 days in the user's timezone."""
+    user = current_user()
+    tz = get_user_tz(user)
+    today = user_today(user)
+    week_start = today - timedelta(days=6)
+    prev_start = today - timedelta(days=13)
+    week_start_iso = week_start.isoformat()
+    prev_start_iso = prev_start.isoformat()
+
+    goals = Goal.query.filter_by(user_id=user.id).all()
+    habits = Habit.query.filter_by(user_id=user.id).all()
+    journal_entries = JournalEntry.query.filter(
+        JournalEntry.user_id == user.id, JournalEntry.entry_date >= week_start_iso
+    ).count()
+    focus_sessions = FocusSession.query.filter(
+        FocusSession.user_id == user.id, FocusSession.session_date >= week_start_iso
+    ).all()
+
+    def _to_local_date(dt):
+        if not dt:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(tz).date()
+
+    goals_completed = sum(
+        1
+        for g in goals
+        if g.status == "completed" and g.updated_at and _to_local_date(g.updated_at) >= week_start
+    )
+    milestones_completed = sum(
+        1
+        for g in goals
+        for m in g.milestones
+        if m.completed and m.completed_at and _to_local_date(m.completed_at) >= week_start
+    )
+
+    habit_dates = [(h, h.completed_dates()) for h in habits]
+    this_week = 0
+    prev_week = 0
+    perfect_days = 0
+    for i in range(7):
+        d = (week_start + timedelta(days=i)).isoformat()
+        day_done = sum(1 for _h, dates in habit_dates if d in dates)
+        this_week += day_done
+        if habits and day_done == len(habits):
+            perfect_days += 1
+    for i in range(7):
+        d = (prev_start + timedelta(days=i)).isoformat()
+        prev_week += sum(1 for _h, dates in habit_dates if d in dates)
+
+    if prev_week > 0:
+        delta_pct = round(((this_week - prev_week) / prev_week) * 100)
+    elif this_week > 0:
+        delta_pct = 100
+    else:
+        delta_pct = 0
+
+    # Top streak habit
+    top_habit = None
+    if habit_dates:
+        scored = [(h.calculate_streak(dates, today=today), h) for h, dates in habit_dates]
+        scored.sort(key=lambda x: x[0], reverse=True)
+        if scored[0][0] > 0:
+            top_habit = {"id": scored[0][1].id, "title": scored[0][1].title, "streak": scored[0][0]}
+
+    # Neglected pillar (lowest average progress among all 4)
+    pillar_avgs = {}
+    for p in PURUSHARTHAS:
+        pg = [g for g in goals if g.pillar == p]
+        pillar_avgs[p] = round(sum(g.progress for g in pg) / len(pg)) if pg else -1
+    neglected = min(PURUSHARTHAS, key=lambda p: pillar_avgs[p])
+
+    # Top 3 active/in-progress goals to prioritize next week (high priority + closest finish)
+    priority_rank = {"high": 3, "medium": 2, "low": 1}
+    top_focus = sorted(
+        [g for g in goals if g.status in ("active", "in_progress")],
+        key=lambda g: (priority_rank.get(g.priority, 0), g.progress),
+        reverse=True,
+    )[:3]
+
+    return jsonify(
+        {
+            "periodStart": week_start_iso,
+            "periodEnd": today.isoformat(),
+            "timezone": user.timezone or "Asia/Kolkata",
+            "goalsCompleted": goals_completed,
+            "milestonesCompleted": milestones_completed,
+            "habitCheckins": this_week,
+            "habitCheckinsPrev": prev_week,
+            "deltaPct": delta_pct,
+            "perfectDays": perfect_days,
+            "focusSessions": len(focus_sessions),
+            "focusMinutes": sum(s.duration_minutes for s in focus_sessions),
+            "journalEntries": journal_entries,
+            "neglectedPillar": neglected,
+            "topStreakHabit": top_habit,
+            "topFocusGoals": [
+                {
+                    "id": g.id,
+                    "title": g.title,
+                    "pillar": g.pillar,
+                    "priority": g.priority,
+                    "progress": g.progress,
+                }
+                for g in top_focus
+            ],
+        }
+    )

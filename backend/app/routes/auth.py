@@ -187,7 +187,7 @@ def refresh():
 
 
 @auth_bp.post("/forgot-password")
-@limiter.limit("10 per minute")
+@limiter.limit("5 per minute; 15 per hour")
 def forgot_password():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
@@ -328,6 +328,15 @@ def update_profile():
         user.daily_focus_time = (data["dailyFocusTime"] or "").strip()[:40]
     if "digestEnabled" in data:
         user.digest_enabled = bool(data["digestEnabled"])
+    if "timezone" in data:
+        from ..auth_utils import is_valid_timezone
+        from ..extensions import cache
+
+        tz_name = (data["timezone"] or "").strip()
+        if not is_valid_timezone(tz_name):
+            return jsonify({"error": "Invalid IANA timezone (e.g., Asia/Kolkata, UTC)."}), 400
+        user.timezone = tz_name
+        cache.delete(f"analytics_user_{user.id}")
 
     db.session.commit()
     log_activity("PROFILE_UPDATED", "Updated personal profile & preferences.", user, "info")

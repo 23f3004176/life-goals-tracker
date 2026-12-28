@@ -126,6 +126,7 @@ def create_app(config_name: str | None = None) -> Flask:
     from .routes.journal import journal_bp
     from .routes.content import content_bp
     from .routes.analytics import analytics_bp
+    from .routes.focus import focus_bp
     from .routes.admin import admin_bp
 
     app.register_blueprint(health_bp)
@@ -135,6 +136,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(journal_bp)
     app.register_blueprint(content_bp)
     app.register_blueprint(analytics_bp)
+    app.register_blueprint(focus_bp)
     app.register_blueprint(admin_bp)
 
     # JWT blocklist & error handlers

@@ -30,10 +30,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html'],
       thresholds: {
-        lines: 30,
-        statements: 28,
-        branches: 35,
-        functions: 24
+        lines: 38,
+        statements: 36,
+        branches: 38,
+        functions: 30
       }
     }
   }

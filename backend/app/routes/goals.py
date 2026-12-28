@@ -278,7 +278,11 @@ def delete_goal(goal_id: int):
         return jsonify({"error": "Goal not found."}), 404
     title = goal.title
     owner_id = goal.user_id
+    from ..models import FocusSession, Habit
+
     JournalEntry.query.filter_by(goal_id=goal.id).update({"goal_id": None})
+    Habit.query.filter_by(goal_id=goal.id).update({"goal_id": None})
+    FocusSession.query.filter_by(goal_id=goal.id).update({"goal_id": None})
     db.session.delete(goal)
     db.session.commit()
     _invalidate_user_cache(owner_id)

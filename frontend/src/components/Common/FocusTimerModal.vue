@@ -3,9 +3,11 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useGoalsStore } from '@/stores/goals'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAppStore } from '@/stores/app'
-import { extractError } from '@/services/api'
+import api, { extractError } from '@/services/api'
 import { celebrate } from '@/utils/celebrate'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+
+const TIMER_KEY = 'sankalp_focus_timer'
 
 const props = defineProps({
   open: { type: Boolean, default: false }
@@ -29,6 +31,7 @@ const running = ref(false)
 const completed = ref(false)
 const linkType = ref('') // '' | 'habit:<id>' | 'goal:<id>'
 let timerHandle = null
+let endTimestamp = null
 const baseTitle = ref(typeof document !== 'undefined' ? document.title : 'Sankalp')
 
 const radius = 84
@@ -56,6 +59,25 @@ const linkedGoal = computed(() => {
   return goalsStore.goals.find((g) => g.id === id) || null
 })
 
+function persistState() {
+  try {
+    if (running.value && endTimestamp) {
+      localStorage.setItem(
+        TIMER_KEY,
+        JSON.stringify({
+          endTimestamp,
+          totalSeconds: totalSeconds.value,
+          linkType: linkType.value
+        })
+      )
+    } else {
+      localStorage.removeItem(TIMER_KEY)
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function syncParent() {
   emit('tick', {
     running: running.value,
@@ -65,11 +87,40 @@ function syncParent() {
   })
 }
 
+async function recordCompletedSession() {
+  const mins = Math.max(1, Math.round(totalSeconds.value / 60))
+  const label = linkedHabit.value?.title || linkedGoal.value?.title || `${mins}m Dhyana Focus`
+  try {
+    await api.post('/focus/sessions', {
+      durationMinutes: mins,
+      label,
+      goalId: linkedGoal.value?.id || linkedHabit.value?.goalId || null,
+      habitId: linkedHabit.value?.id || null
+    })
+    goalsStore.fetchAnalytics().catch(() => {})
+  } catch {
+    // keep completion UX smooth even if logging fails transiently
+  }
+}
+
+function finishSession() {
+  remaining.value = 0
+  endTimestamp = null
+  stopTimer()
+  completed.value = true
+  persistState()
+  celebrate({ xp: 15, label: 'Dhyana Complete!', tone: 'focus', intense: true })
+  app.toast('Focus session saved! Take a calm breath.', 'success', 5000)
+  recordCompletedSession()
+  syncParent()
+}
+
 function setPreset(mins) {
   stopTimer()
   completed.value = false
   totalSeconds.value = mins * 60
   remaining.value = mins * 60
+  persistState()
   syncParent()
 }
 
@@ -80,7 +131,24 @@ function stopTimer() {
   }
   running.value = false
   if (typeof document !== 'undefined') document.title = baseTitle.value
+  persistState()
   syncParent()
+}
+
+function startCountdownInterval() {
+  if (timerHandle) clearInterval(timerHandle)
+  timerHandle = setInterval(() => {
+    const left = endTimestamp ? Math.max(0, Math.ceil((endTimestamp - Date.now()) / 1000)) : remaining.value - 1
+    if (left <= 0) {
+      finishSession()
+      return
+    }
+    remaining.value = left
+    if (typeof document !== 'undefined') {
+      document.title = `${formatted.value} · ${baseTitle.value}`
+    }
+    syncParent()
+  }, 1000)
 }
 
 function startTimer() {
@@ -89,22 +157,13 @@ function startTimer() {
   }
   completed.value = false
   running.value = true
-  baseTitle.value = document.title.replace(/^\d{2}:\d{2}\s·\s/, '')
+  endTimestamp = Date.now() + remaining.value * 1000
+  if (typeof document !== 'undefined') {
+    baseTitle.value = document.title.replace(/^\d{2}:\d{2}\s·\s/, '')
+  }
+  persistState()
   syncParent()
-  timerHandle = setInterval(() => {
-    if (remaining.value <= 1) {
-      remaining.value = 0
-      stopTimer()
-      completed.value = true
-      celebrate({ xp: 15, label: 'Dhyana Complete!', tone: 'focus', intense: true })
-      app.toast('Focus session complete! Take a calm breath.', 'success', 5000)
-      syncParent()
-      return
-    }
-    remaining.value -= 1
-    document.title = `${formatted.value} · ${baseTitle.value}`
-    syncParent()
-  }, 1000)
+  startCountdownInterval()
 }
 
 function toggleRun() {
@@ -114,14 +173,16 @@ function toggleRun() {
 
 function resetTimer() {
   stopTimer()
+  endTimestamp = null
   completed.value = false
   remaining.value = totalSeconds.value
+  persistState()
   syncParent()
 }
 
 async function markLinkedHabitDone() {
   if (!linkedHabit.value) return
-  const today = new Date().toISOString().slice(0, 10)
+  const today = ws.today || new Date().toISOString().slice(0, 10)
   try {
     if (!linkedHabit.value.weekStatus?.[today]) {
       await ws.toggleHabit(linkedHabit.value.id, today)
@@ -142,9 +203,9 @@ async function logFocusWin() {
   try {
     await ws.createEntry({
       title: `Completed ${Math.round(totalSeconds.value / 60)}m focus: ${focusName}`,
-      entryDate: new Date().toISOString().slice(0, 10),
+      entryDate: ws.today || new Date().toISOString().slice(0, 10),
       mood: 'determined',
-      goalId: linkedGoal.value?.id || null,
+      goalId: linkedGoal.value?.id || linkedHabit.value?.goalId || null,
       wins: `Finished a dedicated ${Math.round(totalSeconds.value / 60)}-minute Dhyana focus block.`
     })
     celebrate({ xp: 20, label: 'Swadhyaya logged!', tone: 'milestone' })
@@ -164,6 +225,30 @@ function onOpenFocus(e) {
   else if (d.goalId) linkType.value = `goal:${d.goalId}`
 }
 
+function restoreTimerFromStorage() {
+  try {
+    const raw = localStorage.getItem(TIMER_KEY)
+    if (!raw) return
+    const saved = JSON.parse(raw)
+    if (!saved?.endTimestamp || !saved?.totalSeconds) return
+    totalSeconds.value = Number(saved.totalSeconds)
+    linkType.value = saved.linkType || ''
+    const left = Math.ceil((Number(saved.endTimestamp) - Date.now()) / 1000)
+    if (left > 0) {
+      remaining.value = left
+      endTimestamp = Number(saved.endTimestamp)
+      running.value = true
+      syncParent()
+      startCountdownInterval()
+    } else {
+      localStorage.removeItem(TIMER_KEY)
+      finishSession()
+    }
+  } catch {
+    // ignore invalid persisted data
+  }
+}
+
 watch(
   () => props.open,
   async (val) => {
@@ -174,12 +259,20 @@ watch(
   }
 )
 
+watch(linkType, () => {
+  if (running.value) persistState()
+})
+
 onMounted(() => {
   window.addEventListener('sankalp:open-focus', onOpenFocus)
+  restoreTimerFromStorage()
 })
 
 onUnmounted(() => {
-  stopTimer()
+  if (timerHandle) {
+    clearInterval(timerHandle)
+    timerHandle = null
+  }
   window.removeEventListener('sankalp:open-focus', onOpenFocus)
 })
 </script>
@@ -226,7 +319,7 @@ onUnmounted(() => {
         <div class="ft-center">
           <div class="ft-time">{{ formatted }}</div>
           <div class="ft-sub">
-            {{ completed ? 'Siddha!' : running ? 'Stay present…' : 'Ready when you are' }}
+            {{ completed ? 'Siddha! Saved (+15 XP)' : running ? 'Stay present…' : 'Ready when you are' }}
           </div>
         </div>
       </div>
@@ -249,7 +342,7 @@ onUnmounted(() => {
       </div>
 
       <div v-if="completed" class="ft-complete">
-        <p><strong>Session Complete.</strong> Lock your progress in while the momentum is warm:</p>
+        <p><strong>Session Saved (+15 XP).</strong> Lock in your momentum:</p>
         <div class="ft-actions">
           <button v-if="linkedHabit" type="button" class="btn btn-primary" @click="markLinkedHabitDone">
             <HeritageIcon name="check" :size="15" /> Mark Ritual Done

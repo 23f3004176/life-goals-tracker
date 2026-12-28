@@ -105,25 +105,32 @@ def generate_goals_csv_export(job_id: int):
 
 
 def execute_overdue_sweep() -> dict:
-    today = date.today().isoformat()
-    dedupe_key = f"overdue:{today}"
-    overdue_goals = (
+    from .auth_utils import user_today
+
+    candidates = (
         Goal.query.filter(
             Goal.status != "completed",
             Goal.target_date.isnot(None),
             Goal.target_date != "",
-            Goal.target_date < today,
         ).all()
     )
-    existing_keys = {
-        uid
-        for (uid,) in db.session.query(Notification.user_id)
-        .filter(Notification.dedupe_key == dedupe_key)
+    users_by_id = {u.id: u for u in User.query.all()}
+    overdue_goals = []
+    for g in candidates:
+        u_today = user_today(users_by_id.get(g.user_id)).isoformat()
+        if g.target_date < u_today:
+            overdue_goals.append((g, u_today))
+
+    notified_users = set()
+    existing_pairs = {
+        (uid, key)
+        for uid, key in db.session.query(Notification.user_id, Notification.dedupe_key)
+        .filter(Notification.dedupe_key.like("overdue:%"))
         .all()
     }
-    notified_users = set()
-    for g in overdue_goals:
-        if g.user_id not in notified_users and g.user_id not in existing_keys:
+    for g, u_today in overdue_goals:
+        dedupe_key = f"overdue:{u_today}"
+        if g.user_id not in notified_users and (g.user_id, dedupe_key) not in existing_pairs:
             db.session.add(
                 Notification(
                     user_id=g.user_id,

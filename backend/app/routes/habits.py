@@ -1,25 +1,35 @@
 from datetime import date, timedelta
 from flask import Blueprint, request, jsonify
 from ..extensions import db, cache
-from ..models import Habit, HabitLog, PURUSHARTHAS
-from ..auth_utils import active_user_required, current_user, log_activity
+from ..models import Goal, Habit, HabitLog, PURUSHARTHAS
+from ..auth_utils import active_user_required, current_user, log_activity, user_today
 from ..validators import parse_int, parse_iso_date
 
 habits_bp = Blueprint("habits", __name__, url_prefix="/api/habits")
 
 
-def _last_7_days() -> list[str]:
-    today = date.today()
+def _last_7_days(today: date) -> list[str]:
     return [(today - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+
+
+def _resolve_goal_id(raw_goal_id, user_id: int) -> int | None:
+    if raw_goal_id in (None, "", 0, "0"):
+        return None
+    gid = parse_int(raw_goal_id, min_val=1)
+    goal = db.session.get(Goal, gid)
+    if not goal or goal.user_id != user_id:
+        raise ValueError("Linked Sankalp goal not found.")
+    return gid
 
 
 @habits_bp.get("")
 @active_user_required
 def list_habits():
     user = current_user()
-    days = _last_7_days()
+    today = user_today(user)
+    days = _last_7_days(today)
     habits = Habit.query.filter_by(user_id=user.id).order_by(Habit.created_at.asc()).all()
-    return jsonify({"days": days, "habits": [h.to_dict(last_days=days) for h in habits]})
+    return jsonify({"days": days, "today": today.isoformat(), "habits": [h.to_dict(last_days=days, today=today) for h in habits]})
 
 
 @habits_bp.get("/heatmap")
@@ -29,7 +39,7 @@ def habit_heatmap():
     from sqlalchemy import func
 
     user = current_user()
-    today = date.today()
+    today = user_today(user)
     start = today - timedelta(days=364)
     start_iso = start.isoformat()
     end_iso = today.isoformat()
@@ -75,6 +85,7 @@ def habit_heatmap():
 @active_user_required
 def create_habit():
     user = current_user()
+    today = user_today(user)
     data = request.get_json(silent=True) or {}
     title = (data.get("title") or "").strip()
     if not title:
@@ -85,6 +96,7 @@ def create_habit():
     try:
         target_per_week = parse_int(data.get("targetPerWeek"), 7, min_val=1, max_val=7)
         grace_days = parse_int(data.get("graceDaysPerWeek"), 1, min_val=0, max_val=2)
+        goal_id = _resolve_goal_id(data.get("goalId"), user.id)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -96,18 +108,20 @@ def create_habit():
         time_of_day=(data.get("timeOfDay") or "Morning").strip()[:40] or "Morning",
         target_per_week=target_per_week,
         grace_days_per_week=grace_days,
+        goal_id=goal_id,
     )
     db.session.add(habit)
     db.session.commit()
     cache.delete(f"analytics_user_{user.id}")
     log_activity("HABIT_CREATED", f"Added daily Sadhana: '{habit.title}'", user, "success")
-    return jsonify({"habit": habit.to_dict(last_days=_last_7_days())}), 201
+    return jsonify({"habit": habit.to_dict(last_days=_last_7_days(today), today=today)}), 201
 
 
 @habits_bp.put("/<int:habit_id>")
 @active_user_required
 def update_habit(habit_id: int):
     user = current_user()
+    today = user_today(user)
     habit = db.session.get(Habit, habit_id)
     if not habit or habit.user_id != user.id:
         return jsonify({"error": "Habit not found."}), 404
@@ -133,9 +147,14 @@ def update_habit(habit_id: int):
             habit.grace_days_per_week = parse_int(data["graceDaysPerWeek"], min_val=0, max_val=2)
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
+    if "goalId" in data:
+        try:
+            habit.goal_id = _resolve_goal_id(data.get("goalId"), user.id)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
     db.session.commit()
     cache.delete(f"analytics_user_{user.id}")
-    return jsonify({"habit": habit.to_dict(last_days=_last_7_days())})
+    return jsonify({"habit": habit.to_dict(last_days=_last_7_days(today), today=today)})
 
 
 @habits_bp.delete("/<int:habit_id>")
@@ -155,6 +174,7 @@ def delete_habit(habit_id: int):
 @active_user_required
 def toggle_habit(habit_id: int):
     user = current_user()
+    today = user_today(user)
     habit = db.session.get(Habit, habit_id)
     if not habit or habit.user_id != user.id:
         return jsonify({"error": "Habit not found."}), 404
@@ -165,10 +185,10 @@ def toggle_habit(habit_id: int):
             log_date = parse_iso_date(raw_date)
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
-        if date.fromisoformat(log_date) > date.today() + timedelta(days=1):
+        if date.fromisoformat(log_date) > today + timedelta(days=1):
             return jsonify({"error": "Cannot log Sadhana for a future date."}), 400
     else:
-        log_date = date.today().isoformat()
+        log_date = today.isoformat()
 
     existing = HabitLog.query.filter_by(habit_id=habit.id, log_date=log_date).first()
     if existing:
@@ -177,4 +197,4 @@ def toggle_habit(habit_id: int):
         db.session.add(HabitLog(habit_id=habit.id, log_date=log_date, completed=True))
     db.session.commit()
     cache.delete(f"analytics_user_{user.id}")
-    return jsonify({"habit": habit.to_dict(last_days=_last_7_days())})
+    return jsonify({"habit": habit.to_dict(last_days=_last_7_days(today), today=today)})
