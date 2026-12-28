@@ -56,14 +56,7 @@ jobs:
           fi
 
           summarize_body() {
-            python3 -c "
-import re, sys
-raw = sys.stdin.read()
-cleaned = re.sub(r'<(style|script)[^>]*>.*?</\1>', ' ', raw, flags=re.S | re.I)
-cleaned = re.sub(r'<[^>]+>', ' ', cleaned)
-cleaned = re.sub(r'\s+', ' ', cleaned).strip()
-print(cleaned[:320])
-" 2>/dev/null || head -c 320
+            python3 -c "import re, sys; raw = sys.stdin.read(); c = re.sub(r'<(style|script)[^>]*>.*?</\1>', ' ', raw, flags=re.S|re.I); c = re.sub(r'<[^>]+>', ' ', c); print(re.sub(r'\s+', ' ', c).strip()[:320])" 2>/dev/null || head -c 320
           }
 
           # 1. Warm up Render free tier + Neon Serverless Postgres before POSTing
