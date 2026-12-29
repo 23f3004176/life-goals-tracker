@@ -486,20 +486,26 @@ async function enterDemo(role = 'user') {
 </template>
 
 <style scoped>
+.landing {
+  overflow-x: clip;
+}
 .land-nav {
   position: sticky;
   top: 0;
   z-index: 50;
   background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
 .nav-inner {
-  height: 70px;
+  min-height: 70px;
+  padding: 10px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
 }
 .nav-links {
   display: flex;
@@ -514,7 +520,8 @@ async function enterDemo(role = 'user') {
 .nav-cta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Hero */
@@ -898,7 +905,8 @@ async function enterDemo(role = 'user') {
 }
 .footer-links {
   display: flex;
-  gap: 48px;
+  flex-wrap: wrap;
+  gap: 28px 44px;
 }
 .footer-links h4 {
   color: #f7f0e2;
@@ -958,6 +966,17 @@ async function enterDemo(role = 'user') {
   .art-caption {
     flex-direction: column;
     align-items: flex-start;
+  }
+  .nav-cta {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .hero-band {
+    padding: 34px 0 44px;
+  }
+  .hero-actions .btn-lg {
+    width: 100%;
+    justify-content: center;
   }
 }
 
