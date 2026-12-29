@@ -1,15 +1,9 @@
 name: Scheduled Maintenance Jobs
 
+# Automated IST scheduling & 12-minute keep-warm pings run on cron-job.org
+# (see docs/CRON_SETUP.md) for exact timing and zero cold-start jitter.
+# Keep workflow_dispatch here for one-click manual runs from GitHub Actions.
 on:
-  schedule:
-    # 06:00 AM IST (00:30 UTC) — Morning Daily Sadhana Digest (AM focus windows)
-    - cron: "30 0 * * *"
-    # 08:30 AM IST (03:00 UTC) — Overdue Goal Sweep
-    - cron: "0 3 * * *"
-    # 09:00 AM IST (03:30 UTC) — Prune expired tokens & stale exports
-    - cron: "30 3 * * *"
-    # 07:00 PM IST (13:30 UTC) — Evening Daily Sadhana Digest (PM focus windows)
-    - cron: "30 13 * * *"
   workflow_dispatch:
     inputs:
       job:
@@ -31,7 +25,6 @@ jobs:
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
           CRON_JOB_SECRET: ${{ secrets.CRON_JOB_SECRET }}
           DISPATCH_JOB: ${{ github.event.inputs.job }}
-          SCHEDULE_EXPR: ${{ github.event.schedule }}
         run: |
           if [ -z "$BACKEND_URL" ] || [ -z "$CRON_JOB_SECRET" ]; then
             echo "Skipping: configure BACKEND_URL and CRON_JOB_SECRET repository secrets after deploying."
@@ -39,21 +32,8 @@ jobs:
           fi
 
           BASE_URL="${BACKEND_URL%/}"
-          JOB="$DISPATCH_JOB"
+          JOB="${DISPATCH_JOB:-analytics_refresh}"
           QUERY=""
-          if [ -z "$JOB" ]; then
-            if [ "$SCHEDULE_EXPR" = "30 0 * * *" ]; then
-              JOB="sadhana_digest"
-              QUERY="?window=morning"
-            elif [ "$SCHEDULE_EXPR" = "30 13 * * *" ]; then
-              JOB="sadhana_digest"
-              QUERY="?window=evening"
-            elif [ "$SCHEDULE_EXPR" = "30 3 * * *" ]; then
-              JOB="purge_expired_tokens"
-            else
-              JOB="overdue_sweep"
-            fi
-          fi
 
           summarize_body() {
             python3 -c "import re, sys; raw = sys.stdin.read(); c = re.sub(r'<(style|script)[^>]*>.*?</\1>', ' ', raw, flags=re.S|re.I); c = re.sub(r'<[^>]+>', ' ', c); print(re.sub(r'\s+', ' ', c).strip()[:320])" 2>/dev/null || head -c 320
