@@ -59,16 +59,20 @@ jobs:
             python3 -c "import re, sys; raw = sys.stdin.read(); c = re.sub(r'<(style|script)[^>]*>.*?</\1>', ' ', raw, flags=re.S|re.I); c = re.sub(r'<[^>]+>', ' ', c); print(re.sub(r'\s+', ' ', c).strip()[:320])" 2>/dev/null || head -c 320
           }
 
-          # 1. Warm up Render free tier + Neon Serverless Postgres before POSTing
+          # 1. Warm up Render free tier + Neon Serverless Postgres before POSTing.
+          # Cold starts in Singapore (including Alembic db upgrade + Neon wake) can
+          # emit instant HTTP 502 for 2–3+ minutes before readiness passes.
           HEALTH_OK=0
-          for attempt in 1 2 3 4 5; do
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
             HEALTH_CODE="$(curl -sS -o /tmp/sankalp_health.txt -w "%{http_code}" --max-time 60 "${BASE_URL}/api/health" || echo "000")"
-            echo "Warm-up attempt ${attempt}/5: HTTP ${HEALTH_CODE}"
+            echo "Warm-up attempt ${attempt}/10: HTTP ${HEALTH_CODE}"
             if [ "$HEALTH_CODE" = "200" ]; then
               HEALTH_OK=1
               break
             fi
-            sleep 10
+            if [ "$attempt" -lt 10 ]; then
+              sleep 20
+            fi
           done
           if [ "$HEALTH_OK" != "1" ]; then
             echo "Health warm-up summary: $(summarize_body < /tmp/sankalp_health.txt)"
@@ -76,12 +80,12 @@ jobs:
 
           # 2. Trigger idempotent job with transient-error retries & concise error logging
           TARGET_URL="${BASE_URL}/api/admin/jobs/run/${JOB}${QUERY}"
-          for attempt in 1 2 3 4; do
+          for attempt in 1 2 3 4 5; do
             HTTP_CODE="$(curl -sS -o /tmp/sankalp_cron.txt -w "%{http_code}" --max-time 90 \
               -X POST "$TARGET_URL" \
               -H "X-Cron-Secret: ${CRON_JOB_SECRET}" \
               -H "Content-Type: application/json" || echo "000")"
-            echo "Cron attempt ${attempt}/4 (${JOB}${QUERY}): HTTP ${HTTP_CODE}"
+            echo "Cron attempt ${attempt}/5 (${JOB}${QUERY}): HTTP ${HTTP_CODE}"
             if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
               cat /tmp/sankalp_cron.txt
               echo ""
@@ -90,9 +94,9 @@ jobs:
             fi
             echo "Response summary: $(summarize_body < /tmp/sankalp_cron.txt)"
             if [ "$HTTP_CODE" = "000" ] || [ "$HTTP_CODE" = "502" ] || [ "$HTTP_CODE" = "503" ] || [ "$HTTP_CODE" = "504" ]; then
-              if [ "$attempt" -lt 4 ]; then
-                echo "Transient error (${HTTP_CODE}), retrying in 15s..."
-                sleep 15
+              if [ "$attempt" -lt 5 ]; then
+                echo "Transient error (${HTTP_CODE}), retrying in 20s..."
+                sleep 20
                 continue
               fi
             fi
