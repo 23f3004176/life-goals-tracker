@@ -1074,3 +1074,50 @@ def test_v320_export_badge_profile_habit_floor_gzip(client):
         assert send_web_push_to_user(uid, "Test", "Body") == 0
 
 
+def test_v330_markdown_export_and_og_cards(client):
+    reg = client.post(
+        "/api/auth/register",
+        json={"name": "Meera V33", "email": "meera33@test.local", "password": "Password@1"},
+    )
+    tok = reg.get_json()["accessToken"]
+    h = {"Authorization": f"Bearer {tok}"}
+
+    # 1. Markdown journal export (Obsidian/Notion frontmatter)
+    client.post(
+        "/api/journal",
+        headers=h,
+        json={"title": "Dawn Clarity", "mood": "calm", "gratitude": "Quiet air", "wins": "Finished reading", "lessons": "Start early"},
+    )
+    md_res = client.get("/api/journal/export/markdown", headers=h)
+    assert md_res.status_code == 200
+    assert md_res.mimetype == "text/markdown"
+    assert "attachment" in md_res.headers.get("Content-Disposition", "")
+    assert b"Dawn Clarity" in md_res.data and b"Quiet air" in md_res.data
+
+    # 2. Dynamic SVG OG preview card for shared goal
+    g = client.post("/api/goals", headers=h, json={"title": "Complete Gita Study", "pillar": "moksha", "progress": 50})
+    gid = g.get_json()["goal"]["id"]
+    sh = client.post(f"/api/goals/{gid}/share", headers=h)
+    share_token = sh.get_json()["shareToken"]
+    og_goal = client.get(f"/api/og/share/{share_token}.svg")
+    assert og_goal.status_code == 200
+    assert og_goal.content_type.startswith("image/svg+xml")
+    assert b"Complete Gita Study" in og_goal.data and b"50%" in og_goal.data
+    assert client.get("/api/og/share/nonexistent-token-1234.svg").status_code == 404
+
+    # 3. Dynamic SVG OG preview card for public creator blueprint
+    bp = client.post(
+        "/api/blueprints",
+        headers=h,
+        json={"title": "21-Day Quiet Focus", "pillar": "dharma", "durationDays": 21, "milestones": ["Day 1", "Day 2"]},
+    )
+    assert bp.status_code == 201
+    slug = bp.get_json()["blueprint"]["slug"]
+    og_bp = client.get(f"/api/og/blueprint/{slug}.svg")
+    assert og_bp.status_code == 200
+    assert og_bp.content_type.startswith("image/svg+xml")
+    assert b"21-Day Quiet Focus" in og_bp.data
+    assert client.get("/api/og/blueprint/no-such-slug.svg").status_code == 404
+
+
+

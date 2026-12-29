@@ -443,8 +443,10 @@ async function enterDemo(role = 'user') {
             <h4>Trust &amp; Info</h4>
             <router-link to="/privacy">Privacy Policy</router-link>
             <router-link to="/terms">Terms of Use</router-link>
+            <router-link to="/security">Security</router-link>
+            <router-link to="/roadmap">Roadmap</router-link>
+            <router-link to="/status">System Status</router-link>
             <router-link to="/changelog">Changelog</router-link>
-            <router-link to="/register">Create Free Account</router-link>
           </div>
         </div>
       </div>

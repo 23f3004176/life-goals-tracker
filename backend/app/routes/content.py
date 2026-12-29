@@ -251,3 +251,76 @@ def get_public_profile(user_id: int):
         }
     )
 
+
+def _render_og_svg(kicker: str, title: str, subtitle: str, badge: str, progress: int | None = None) -> str:
+    from xml.sax.saxutils import escape
+
+    k_esc = escape((kicker or "SANKALP").upper()[:40])
+    t_esc = escape((title or "Sankalp")[:68])
+    s_esc = escape((subtitle or "Calm Life OS · Dharma · Artha · Kama · Moksha")[:90])
+    b_esc = escape((badge or "Sankalp")[:28])
+    bar = ""
+    if progress is not None:
+        pct = max(0, min(100, int(progress)))
+        fill_w = int(9.2 * pct)
+        bar = (
+            f'<rect x="140" y="455" width="920" height="18" rx="9" fill="rgba(255,246,229,0.18)"/>'
+            f'<rect x="140" y="455" width="{fill_w}" height="18" rx="9" fill="#d9aa4e"/>'
+            f'<text x="1060" y="470" text-anchor="end" fill="#f0ca72" font-family="Georgia,serif" font-size="22" font-weight="700">{pct}%</text>'
+        )
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">'
+        '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0%" stop-color="#143b40"/><stop offset="100%" stop-color="#0b2226"/>'
+        '</linearGradient></defs>'
+        '<rect width="1200" height="630" fill="url(#bg)"/>'
+        '<rect x="42" y="42" width="1116" height="546" rx="28" fill="none" stroke="#d9aa4e" stroke-width="2.5" stroke-opacity="0.55"/>'
+        f'<text x="140" y="150" fill="#f0ca72" font-family="Georgia,serif" font-size="24" letter-spacing="4">{k_esc}</text>'
+        f'<text x="140" y="255" fill="#fff6e5" font-family="Georgia,serif" font-size="52" font-weight="700">{t_esc}</text>'
+        f'<text x="140" y="330" fill="#d9ceba" font-family="sans-serif" font-size="26">{s_esc}</text>'
+        f'<rect x="140" y="382" width="{max(160, len(b_esc) * 14 + 44)}" height="42" rx="21" fill="rgba(217,170,78,0.22)" stroke="#d9aa4e" stroke-width="1"/>'
+        f'<text x="162" y="410" fill="#fff6e5" font-family="sans-serif" font-size="20" font-weight="600">{b_esc}</text>'
+        f'{bar}'
+        '<text x="140" y="542" fill="#c9bfa9" font-family="Georgia,serif" font-size="22">ॐ संकल्प · Sankalp Calm Life OS</text>'
+        '</svg>'
+    )
+
+
+@content_bp.get("/og/share/<share_token>.svg")
+def og_shared_goal(share_token: str):
+    """Dynamic 1200x630 SVG social preview card for a public shared goal."""
+    from flask import Response
+
+    token = (share_token or "").strip()
+    goal = Goal.query.filter_by(share_token=token).first() if len(token) >= 16 else None
+    if not goal:
+        return jsonify({"error": "Shared Sankalp not found."}), 404
+    pub = goal.to_public_dict()
+    svg = _render_og_svg(
+        "Shared Sankalp",
+        pub.get("title", "Sankalp"),
+        f"Shared by {pub.get('ownerName', 'Aspirant')} · {pub.get('pillar', '').title()}",
+        pub.get("status", "active").replace("_", " ").title(),
+        progress=int(pub.get("progress", 0) or 0),
+    )
+    return Response(svg, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=300"})
+
+
+@content_bp.get("/og/blueprint/<slug>.svg")
+def og_public_blueprint(slug: str):
+    """Dynamic 1200x630 SVG social preview card for a public creator blueprint."""
+    from flask import Response
+
+    bp = GoalTemplate.query.filter_by(slug=(slug or "").strip(), is_public=True).first()
+    if not bp:
+        return jsonify({"error": "Blueprint not found."}), 404
+    d = bp.to_dict()
+    svg = _render_og_svg(
+        "Creator Blueprint",
+        d.get("title", "Blueprint"),
+        f"{d.get('durationDays', 30)} Days · Crafted by {d.get('authorName', 'Sankalp')}",
+        f"{d.get('adoptCount', 0)} adopted",
+    )
+    return Response(svg, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=300"})
+
+

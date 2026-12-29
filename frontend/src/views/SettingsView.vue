@@ -7,6 +7,7 @@ import { useAppStore } from '@/stores/app'
 import { useGoalsStore } from '@/stores/goals'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import LanguagePicker from '@/components/Common/LanguagePicker.vue'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -323,8 +324,8 @@ onMounted(async () => {
   <div>
     <div class="page-head">
       <div>
-        <h1>Profile &amp; Settings</h1>
-        <p>Personalize your Sankalp experience, appearance, security, and data portability.</p>
+        <h1>{{ t('settings_title') }}</h1>
+        <p>{{ t('settings_sub') }}</p>
       </div>
     </div>
 
@@ -369,7 +370,7 @@ onMounted(async () => {
           </label>
           <div style="display: flex; gap: 10px; flex-wrap: wrap">
             <button type="submit" class="btn btn-primary" :disabled="saving">
-              {{ saving ? 'Saving...' : 'Save Profile' }}
+              {{ saving ? 'Saving...' : t('btn_save_profile') }}
             </button>
             <button
               v-if="!auth.user?.emailVerified"

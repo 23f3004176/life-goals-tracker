@@ -35,6 +35,8 @@ describe('v3.2.0 Universal Polish, 9 Indian Languages & SEO Tools', () => {
       setLocale(code)
       expect(locale.value).toBe(code)
       expect(t('hero_title').length).toBeGreaterThan(10)
+      expect(t('goals_title').length).toBeGreaterThan(0)
+      expect(t('dinacharya_title').length).toBeGreaterThan(0)
       expect(t('tab_today').length).toBeGreaterThan(0)
       expect(document.documentElement.lang).toBe(code === 'hinglish' ? 'en-IN' : code)
     }
@@ -75,7 +77,7 @@ describe('v3.2.0 Universal Polish, 9 Indian Languages & SEO Tools', () => {
     expect(active.attributes('aria-hidden')).toBe('false')
   })
 
-  it('calculates Brahma Muhurta window offline for Indian cities', async () => {
+  it('calculates Brahma Muhurta window and Panchang/Ritu offline for Indian cities', async () => {
     const router = makeRouter()
     await router.push('/tools/brahma-muhurta-calculator')
     await router.isReady()
@@ -85,5 +87,7 @@ describe('v3.2.0 Universal Polish, 9 Indian Languages & SEO Tools', () => {
     expect(wrapper.text()).toContain('Brahma Muhurta Calculator')
     expect(wrapper.text()).toContain('AM')
     expect(wrapper.text()).toContain('Local Sunrise')
+    expect(wrapper.text()).toContain('Lunar Rhythm')
+    expect(wrapper.text()).toContain('Vedic Ritu')
   })
 })

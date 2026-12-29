@@ -188,3 +188,50 @@ def coach_prompt():
         }
     )
 
+
+@journal_bp.get("/export/markdown")
+@active_user_required
+def export_journal_markdown():
+    """Export all Swadhyaya entries as clean YAML-frontmatter Markdown (Obsidian/Notion ready)."""
+    from flask import Response
+
+    user = current_user()
+    entries = (
+        JournalEntry.query.filter_by(user_id=user.id)
+        .order_by(JournalEntry.entry_date.desc(), JournalEntry.id.desc())
+        .all()
+    )
+    parts = [
+        "---",
+        f"title: Swadhyaya Journal — {user.name}",
+        "source: Sankalp Calm Life OS",
+        f"entries: {len(entries)}",
+        "---",
+        "",
+        f"# Swadhyaya Journal ({len(entries)} reflections)",
+        "",
+    ]
+    for e in entries:
+        parts.append(f"## {e.entry_date} — {e.title}")
+        parts.append(f"- **Mood:** {e.mood}")
+        if e.linked_goal:
+            parts.append(f"- **Sankalp Goal:** {e.linked_goal.title}")
+        if e.gratitude:
+            parts.append(f"\n### Gratitude\n{e.gratitude}")
+        if e.wins:
+            parts.append(f"\n### Wins\n{e.wins}")
+        if e.lessons:
+            parts.append(f"\n### Lessons\n{e.lessons}")
+        parts.append("\n---\n")
+
+    md = "\n".join(parts)
+    return Response(
+        md,
+        mimetype="text/markdown; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="swadhyaya_journal.md"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+

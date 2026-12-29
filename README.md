@@ -8,8 +8,8 @@
     <a href="https://life-goals-tracker-gamma.vercel.app">
       <img src="https://img.shields.io/badge/Live_Demo-Vercel_%2B_Render-9b2c2c.svg?style=for-the-badge" alt="Live Demo" />
     </a>
-    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v3.2.0">
-      <img src="https://img.shields.io/badge/Release-v3.2.0-b68a2d.svg?style=for-the-badge" alt="Release v3.2.0" />
+    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v3.3.0">
+      <img src="https://img.shields.io/badge/Release-v3.3.0-b68a2d.svg?style=for-the-badge" alt="Release v3.3.0" />
     </a>
   </p>
 
@@ -35,7 +35,7 @@
   <p>
     <a href="https://life-goals-tracker-gamma.vercel.app"><strong>Open Live App</strong></a> •
     <a href="#preview">Preview</a> •
-    <a href="#whats-new-in-v320">What's New (v3.2.0)</a> •
+    <a href="#whats-new-in-v330">What's New (v3.3.0)</a> •
     <a href="CHANGELOG.md">Changelog</a> •
     <a href="CONTRIBUTING.md">Contributing</a> •
     <a href="SECURITY.md">Security</a> •
@@ -90,6 +90,16 @@ Most productivity apps focus exclusively on relentless hustle. **Sankalp (सं
 | **Moksha** | मोक्ष | Wisdom & Stillness | Meditation, *Swadhyaya* reflection, equanimity |
 
 ---
+
+## What's New in v3.3.0
+
+- **Live Voice-to-Swadhyaya Fix:** Updated `vercel.json` `Permissions-Policy` to `microphone=(self)` so voice dictation works on the live deployment (and fixed `totalFocusMinutes` on `/u/:id`).
+- **Full Skeleton Loading Coverage:** Replaced remaining `.spinner` loaders across `Goals`, `Analytics`, `Challenges`, `Focus Rooms`, `Admin`, `SharedGoal`, and `BlueprintPublic` with `.skeleton` shimmers.
+- **9-Language Workspace Localization:** Extended `i18n.js` (`EN`, `हिन्दी`, `Hinglish`, `मराठी`, `தமிழ்`, `తెలుగు`, `বাংলা`, `ಕನ್ನಡ`, `ગુજરાતી`) across all core workspace headings, subtitles, greetings, and primary CTAs.
+- **Dynamic 1200×630 SVG OG Cards:** `GET /api/og/share/<token>.svg` and `GET /api/og/blueprint/<slug>.svg` for clean social previews with zero extra image libraries.
+- **Obsidian / Notion Markdown Export:** `GET /api/journal/export/markdown` with YAML frontmatter plus a 1-click download button inside **Swadhyaya**.
+- **Daily *Dinacharya* Flow, Silent Reactions & Panchang:** Morning → Afternoon → Evening → Night timeline card on Dashboard, floating `🙏` / `🔥` / `🌸` encouragement taps inside **Dhyana Sabha**, and Lunar Rhythm (*Purnima / Amavasya / Ekadashi*) + Vedic *Ritu* season on `/tools/brahma-muhurta-calculator`.
+- **Trust & Live Status Pages + Multi-Viewport E2E:** Added `/security`, `/roadmap`, and live `/status`, plus zero-overflow checks at `360×800` (mobile), `768×1024` (tablet), and `1920×1080` (TV/4K).
 
 ## What's New in v3.2.0
 

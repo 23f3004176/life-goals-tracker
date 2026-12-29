@@ -93,6 +93,24 @@ const routes = [
     meta: { pageKey: 'changelog', title: 'Changelog — Sankalp' }
   },
   {
+    path: '/security',
+    name: 'security',
+    component: () => import('@/views/InfoPageView.vue'),
+    meta: { pageKey: 'security', title: 'Security — Sankalp' }
+  },
+  {
+    path: '/roadmap',
+    name: 'roadmap',
+    component: () => import('@/views/InfoPageView.vue'),
+    meta: { pageKey: 'roadmap', title: 'Public Roadmap — Sankalp' }
+  },
+  {
+    path: '/status',
+    name: 'status',
+    component: () => import('@/views/InfoPageView.vue'),
+    meta: { pageKey: 'status', title: 'System Status — Sankalp' }
+  },
+  {
     path: '/app',
     component: () => import('@/components/Layout/AppShell.vue'),
     meta: { requiresAuth: true },

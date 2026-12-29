@@ -6,6 +6,7 @@ import { useAppStore } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import { celebrate } from '@/utils/celebrate'
+import { t } from '@/utils/i18n'
 
 const auth = useAuthStore()
 const app = useAppStore()
@@ -216,8 +217,8 @@ onMounted(() => {
   <div>
     <div class="page-head">
       <div>
-        <h1>Vrata &amp; Sangha</h1>
-        <p>Join time-bound Vrata vows and walk beside trusted friends in private accountability circles.</p>
+        <h1>{{ t('challenges_title') }}</h1>
+        <p>{{ t('challenges_sub') }}</p>
       </div>
       <div class="tab-switch">
         <button class="tab-btn" :class="{ active: tab === 'vrata' }" @click="tab = 'vrata'">
@@ -231,7 +232,9 @@ onMounted(() => {
 
     <!-- Tab 1: Vrata Challenges -->
     <template v-if="tab === 'vrata'">
-      <div v-if="loadingChallenges" class="loading-state"><div class="spinner"></div></div>
+      <div v-if="loadingChallenges" class="vrata-grid" role="status" aria-label="Loading challenges">
+        <div v-for="n in 4" :key="n" class="skeleton" style="height: 195px; border-radius: 16px"></div>
+      </div>
       <div v-else class="vrata-grid">
         <article v-for="ch in challenges" :key="ch.slug" class="surface-card card-pad vrata-card">
           <div class="vrata-top">
@@ -301,7 +304,9 @@ onMounted(() => {
         </form>
       </div>
 
-      <div v-if="loadingCircles" class="loading-state"><div class="spinner"></div></div>
+      <div v-if="loadingCircles" class="circles-stack" role="status" aria-label="Loading circles">
+        <div v-for="n in 2" :key="n" class="skeleton" style="height: 150px; border-radius: 16px"></div>
+      </div>
       <EmptyState
         v-else-if="!circles.length"
         icon="users"

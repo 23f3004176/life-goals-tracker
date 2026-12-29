@@ -311,7 +311,9 @@ onMounted(loadAll)
       <button class="tab-btn" :class="{ active: tab === 'system' }" @click="tab = 'system'">Celery &amp; Health</button>
     </div>
 
-    <div v-if="loading" class="loading-state"><div class="spinner"></div></div>
+    <div v-if="loading" role="status" aria-label="Loading admin console" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+      <div v-for="n in 4" :key="n" class="skeleton" style="height: 112px; border-radius: 16px"></div>
+    </div>
 
     <!-- OVERVIEW -->
     <template v-else-if="tab === 'overview' && overview">

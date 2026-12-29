@@ -7,6 +7,7 @@ import SoundscapeMixer from '@/components/Common/SoundscapeMixer.vue'
 import { celebrate } from '@/utils/celebrate'
 import { playTempleBell } from '@/utils/soundscape'
 import { track } from '@/utils/telemetry'
+import { t } from '@/utils/i18n'
 
 const app = useAppStore()
 const rooms = ref([])
@@ -16,8 +17,19 @@ const statusNote = ref('Deep Focus')
 const selectedMinutes = ref(25)
 const secondsLeft = ref(25 * 60)
 const running = ref(false)
+const floatingReactions = ref([])
+let reactionSeq = 0
 let timerHandle = null
 let heartbeatHandle = null
+
+function sendReaction(glyph) {
+  const id = ++reactionSeq
+  const left = 18 + Math.round(Math.random() * 64)
+  floatingReactions.value.push({ id, glyph, left })
+  setTimeout(() => {
+    floatingReactions.value = floatingReactions.value.filter((r) => r.id !== id)
+  }, 1900)
+}
 
 const activeRoom = computed(() => rooms.value.find((r) => r.slug === activeSlug.value) || null)
 
@@ -120,15 +132,23 @@ onUnmounted(() => {
   <div>
     <div class="page-head">
       <div>
-        <h1>Dhyana Sabha — Co-Focus Rooms</h1>
-        <p>Silent, camera-free virtual study halls. Feel quiet company while you do your deepest work.</p>
+        <h1>{{ t('rooms_title') }}</h1>
+        <p>{{ t('rooms_sub') }}</p>
       </div>
       <button class="btn btn-outline btn-sm" :disabled="loading" @click="loadRooms">
-        <HeritageIcon name="refresh" :size="14" /> Refresh Presence
+        <HeritageIcon name="refresh" :size="14" /> {{ t('btn_refresh') }}
       </button>
     </div>
 
     <div v-if="activeRoom" class="manuscript-panel active-room">
+      <div class="reaction-stage" aria-hidden="true">
+        <span
+          v-for="r in floatingReactions"
+          :key="r.id"
+          class="reaction-float"
+          :style="{ left: r.left + '%' }"
+        >{{ r.glyph }}</span>
+      </div>
       <div class="active-room-top">
         <div>
           <span class="badge badge-gold">{{ activeRoom.activeCount }} focusing now</span>
@@ -138,11 +158,16 @@ onUnmounted(() => {
         <div class="sabha-clock">{{ formattedTimer }}</div>
       </div>
 
-      <div class="active-room-actions">
+      <div class="active-room-actions" style="flex-wrap: wrap; align-items: center">
         <button class="btn btn-primary btn-sm" @click="running = !running">
           {{ running ? 'Pause' : 'Resume' }}
         </button>
         <button class="btn btn-outline btn-sm" @click="leaveActiveRoom">Leave Room</button>
+        <div class="silent-reactions" role="group" aria-label="Send silent encouragement">
+          <button type="button" class="react-btn" title="Respectful bow" @click="sendReaction('🙏')">🙏</button>
+          <button type="button" class="react-btn" title="Keep the flame steady" @click="sendReaction('🔥')">🔥</button>
+          <button type="button" class="react-btn" title="Calm bloom" @click="sendReaction('🌸')">🌸</button>
+        </div>
       </div>
 
       <SoundscapeMixer :initial-preset="activeRoom.preset || 'deep'" style="margin-top: 14px" />
@@ -171,7 +196,9 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-if="loading && !rooms.length" class="loading-state"><div class="spinner"></div></div>
+    <div v-if="loading && !rooms.length" class="rooms-grid" role="status" aria-label="Loading co-focus rooms">
+      <div v-for="n in 4" :key="n" class="skeleton" style="height: 175px; border-radius: 16px"></div>
+    </div>
     <div v-else class="rooms-grid">
       <article v-for="room in rooms" :key="room.slug" class="surface-card card-pad room-card">
         <div class="room-top">
@@ -200,8 +227,43 @@ onUnmounted(() => {
 
 <style scoped>
 .active-room {
+  position: relative;
+  overflow: hidden;
   padding: 22px;
   margin-bottom: 18px;
+}
+.reaction-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.reaction-float {
+  position: absolute;
+  bottom: 16px;
+  font-size: 1.5rem;
+  animation: float-up 1.9s ease-out forwards;
+}
+@keyframes float-up {
+  0% { opacity: 0.95; transform: translateY(0) scale(0.9); }
+  100% { opacity: 0; transform: translateY(-130px) scale(1.25); }
+}
+.silent-reactions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.react-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  font-size: 1rem;
+  transition: transform var(--t-fast);
+}
+.react-btn:hover {
+  transform: scale(1.12);
 }
 .active-room-top {
   display: flex;

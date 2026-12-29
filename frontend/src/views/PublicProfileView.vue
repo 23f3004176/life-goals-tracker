@@ -76,7 +76,7 @@ onMounted(async () => {
             <div><strong>Lv {{ profile.rankLevel }}</strong><span>{{ profile.rankTitle }}</span></div>
             <div><strong>{{ profile.xp }}</strong><span>Total XP</span></div>
             <div><strong>{{ profile.bestStreak }}d</strong><span>Best Streak</span></div>
-            <div><strong>{{ profile.focusMinutes }}m</strong><span>Deep Focus</span></div>
+            <div><strong>{{ profile.totalFocusMinutes ?? profile.focusMinutes ?? 0 }}m</strong><span>Deep Focus</span></div>
             <div><strong>{{ profile.completedGoals }}</strong><span>Goals Siddha</span></div>
           </div>
           <button type="button" class="btn btn-peacock btn-sm" style="margin-top: 14px" @click="shareProfile">

@@ -8,6 +8,7 @@ import { useAppStore } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,6 +16,15 @@ const ws = useWorkspaceStore()
 const goalsStore = useGoalsStore()
 const app = useAppStore()
 const coach = ref(null)
+
+async function exportMarkdown() {
+  try {
+    await goalsStore.downloadBlob('/journal/export/markdown', 'swadhyaya_journal.md')
+    app.toast('Downloaded swadhyaya_journal.md (Obsidian/Notion ready)!', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not export Markdown.'), 'error')
+  }
+}
 
 const moods = [
   { key: 'calm', label: 'Calm' },
@@ -214,12 +224,17 @@ onMounted(async () => {
   <div>
     <div class="page-head">
       <div>
-        <h1>Swadhyaya Journal</h1>
-        <p>Self-study and quiet reflection — notice gratitude, small victories, and enduring lessons.</p>
+        <h1>{{ t('journal_title') }}</h1>
+        <p>{{ t('journal_sub') }}</p>
       </div>
-      <button class="btn btn-primary" @click="openNew">
-        <HeritageIcon name="plus" :size="16" /> New Reflection
-      </button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button type="button" class="btn btn-outline btn-sm" @click="exportMarkdown">
+          <HeritageIcon name="download" :size="14" /> {{ t('btn_export_md') }}
+        </button>
+        <button class="btn btn-primary" @click="openNew">
+          <HeritageIcon name="plus" :size="16" /> {{ t('btn_new_reflection') }}
+        </button>
+      </div>
     </div>
 
     <div v-if="coach?.prompt && !showForm" class="manuscript-panel" style="padding: 16px 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap">

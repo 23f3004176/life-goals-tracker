@@ -12,6 +12,7 @@ import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
 import GoalDetailDrawer from '@/components/Goals/GoalDetailDrawer.vue'
 import GoalDecomposerModal from '@/components/Goals/GoalDecomposerModal.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -355,8 +356,8 @@ onMounted(async () => {
   <div>
     <div class="page-head">
       <div>
-        <h1>Sankalp Patra</h1>
-        <p>Plan, prioritize, and fulfill your life goals across every pillar.</p>
+        <h1>{{ t('goals_title') }}</h1>
+        <p>{{ t('goals_sub') }}</p>
       </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap" class="no-print">
         <button class="btn btn-outline btn-sm" @click="exportInstant('csv')">
@@ -378,7 +379,7 @@ onMounted(async () => {
           <HeritageIcon name="sparkles" :size="15" /> Smart Plan
         </button>
         <button class="btn btn-primary btn-sm" @click="openCreate">
-          <HeritageIcon name="plus" :size="15" /> New Sankalp
+          <HeritageIcon name="plus" :size="15" /> {{ t('btn_new_sankalp') }}
         </button>
       </div>
     </div>
@@ -476,9 +477,8 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div v-if="goalsStore.loading" class="loading-state">
-      <div class="spinner"></div>
-      <span>Loading your Sankalp Patra...</span>
+    <div v-if="goalsStore.loading" class="goals-grid" role="status" aria-label="Loading goals">
+      <div v-for="n in 6" :key="n" class="skeleton" style="height: 190px; border-radius: 16px"></div>
     </div>
 
     <EmptyState

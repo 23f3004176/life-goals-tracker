@@ -7,6 +7,7 @@ import { useGoalsStore } from '@/stores/goals'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import { copyShareText, openWhatsAppShare } from '@/utils/share'
+import { t } from '@/utils/i18n'
 
 const router = useRouter()
 const app = useAppStore()
@@ -94,8 +95,8 @@ onMounted(() => app.fetchTemplates())
   <div>
     <div class="page-head">
       <div>
-        <h1>Sankalp Blueprints</h1>
-        <p>Adopt timeless roadmaps in one click or publish your own shareable blueprint.</p>
+        <h1>{{ t('templates_title') }}</h1>
+        <p>{{ t('templates_sub') }}</p>
       </div>
       <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
         <input

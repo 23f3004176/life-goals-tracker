@@ -8,4 +8,7 @@
   <url><loc>https://life-goals-tracker-gamma.vercel.app/privacy</loc><priority>0.4</priority></url>
   <url><loc>https://life-goals-tracker-gamma.vercel.app/terms</loc><priority>0.4</priority></url>
   <url><loc>https://life-goals-tracker-gamma.vercel.app/changelog</loc><priority>0.5</priority></url>
+  <url><loc>https://life-goals-tracker-gamma.vercel.app/security</loc><priority>0.4</priority></url>
+  <url><loc>https://life-goals-tracker-gamma.vercel.app/roadmap</loc><priority>0.5</priority></url>
+  <url><loc>https://life-goals-tracker-gamma.vercel.app/status</loc><priority>0.4</priority></url>
 </urlset>

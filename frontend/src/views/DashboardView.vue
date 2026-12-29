@@ -11,6 +11,7 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import Charts from '@/components/Common/Charts.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
 import AkhandDiya from '@/components/Common/AkhandDiya.vue'
+import { t } from '@/utils/i18n'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -35,9 +36,17 @@ const MOODS = [
 
 const greeting = computed(() => {
   const hr = new Date().getHours()
-  if (hr < 12) return 'Suprabhat'
-  if (hr < 17) return 'Namaste'
-  return 'Shubh Sandhya'
+  if (hr < 12) return t('greeting_morning')
+  if (hr < 17) return t('greeting_afternoon')
+  return t('greeting_evening')
+})
+
+const dinacharyaBlocks = computed(() => {
+  const slots = ['Morning', 'Afternoon', 'Evening', 'Night']
+  return slots.map((slot) => ({
+    slot,
+    items: ws.habits.filter((h) => (h.timeOfDay || 'Morning') === slot)
+  }))
 })
 
 const todayIso = computed(() => ws.today || ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
@@ -247,7 +256,7 @@ onMounted(load)
           <HeritageIcon name="clock" :size="16" /> Focus 25m
         </button>
         <button class="btn btn-primary" @click="showCreateModal = true">
-          <HeritageIcon name="plus" :size="16" /> New Sankalp
+          <HeritageIcon name="plus" :size="16" /> {{ t('btn_new_sankalp') }}
         </button>
       </div>
     </div>
@@ -474,6 +483,41 @@ onMounted(load)
           </section>
         </div>
       </div>
+
+      <!-- Daily Dinacharya Time-Block Flow -->
+      <section v-if="ws.habits.length" class="surface-card card-pad" style="margin-bottom: 18px">
+        <div class="card-head" style="margin-bottom: 12px">
+          <div>
+            <h3>{{ t('dinacharya_title') }}</h3>
+            <p class="head-sub">{{ t('dinacharya_sub') }}</p>
+          </div>
+          <router-link to="/app/sadhana" class="card-link">Edit →</router-link>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px">
+          <div
+            v-for="block in dinacharyaBlocks"
+            :key="block.slot"
+            style="padding: 10px 12px; border-radius: 12px; background: var(--bg-inset); border: 1px solid var(--border)"
+          >
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px">
+              <strong style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sindoor)">{{ block.slot }}</strong>
+              <span style="font-size: 0.72rem; color: var(--text-muted)">{{ block.items.filter((h) => h.weekStatus?.[todayIso]).length }}/{{ block.items.length }}</span>
+            </div>
+            <div v-if="!block.items.length" style="font-size: 0.76rem; color: var(--text-muted)">Open space</div>
+            <div v-else style="display: flex; flex-direction: column; gap: 4px">
+              <div
+                v-for="h in block.items"
+                :key="h.id"
+                style="font-size: 0.8rem; display: flex; align-items: center; gap: 6px"
+                :style="h.weekStatus?.[todayIso] ? 'opacity: 0.65; text-decoration: line-through' : ''"
+              >
+                <span>{{ h.weekStatus?.[todayIso] ? '✓' : '○' }}</span>
+                <span>{{ h.title }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- Smart Drishti Insights -->
       <section v-if="insights.length" class="insights-row">

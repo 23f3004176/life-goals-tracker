@@ -9,6 +9,7 @@ import { useAppStore, PILLARS } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import SadhanaHeatmap from '@/components/Common/SadhanaHeatmap.vue'
+import { t } from '@/utils/i18n'
 
 const router = useRouter()
 const ws = useWorkspaceStore()
@@ -154,8 +155,8 @@ onMounted(async () => {
   <div>
     <div class="page-head">
       <div>
-        <h1>Daily Sadhana</h1>
-        <p>Keep the sacred flame steady — track daily rituals and unbroken streaks.</p>
+        <h1>{{ t('sadhana_title') }}</h1>
+        <p>{{ t('sadhana_sub') }}</p>
       </div>
       <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
         <div class="tabs-bar">
@@ -171,7 +172,7 @@ onMounted(async () => {
           </button>
         </div>
         <button class="btn btn-primary" @click="showForm ? (showForm = false) : openCreate()">
-          <HeritageIcon :name="showForm ? 'x' : 'plus'" :size="16" /> {{ showForm ? 'Close Form' : 'Add Ritual' }}
+          <HeritageIcon :name="showForm ? 'x' : 'plus'" :size="16" /> {{ showForm ? 'Close Form' : t('btn_add_ritual') }}
         </button>
       </div>
     </div>

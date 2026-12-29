@@ -85,6 +85,29 @@ const timings = computed(() => {
   }
 })
 
+// Pure client-side synodic lunar rhythm & Vedic Ritu season indicator
+const panchang = computed(() => {
+  const d = new Date(`${dateStr.value}T12:00:00Z`)
+  const refNewMoon = Date.UTC(2000, 0, 6, 18, 14, 0)
+  const synodicMs = 29.530588853 * 86400000
+  const ageDays = ((((d.getTime() - refNewMoon) % synodicMs) + synodicMs) % synodicMs) / 86400000
+  let tithi = 'Regular Sadhana Day'
+  if (ageDays < 1.2 || ageDays > 28.3) tithi = 'Amavasya (New Moon · Rest & Reset)'
+  else if (Math.abs(ageDays - 14.76) < 1.0) tithi = 'Purnima (Full Moon · Gratitude)'
+  else if (Math.abs(ageDays - 10.8) < 0.9 || Math.abs(ageDays - 25.5) < 0.9) tithi = 'Near Ekadashi (Lightness & Focus)'
+
+  const m = d.getUTCMonth() + 1
+  const rituMap = {
+    1: 'Shishira (Winter Stillness)', 2: 'Shishira (Winter Stillness)',
+    3: 'Vasanta (Spring Renewal)', 4: 'Vasanta (Spring Renewal)',
+    5: 'Grishma (Summer Discipline)', 6: 'Grishma (Summer Discipline)',
+    7: 'Varsha (Monsoon Reflection)', 8: 'Varsha (Monsoon Reflection)',
+    9: 'Sharad (Autumn Clarity)', 10: 'Sharad (Autumn Clarity)',
+    11: 'Hemanta (Late Autumn Warmth)', 12: 'Hemanta (Late Autumn Warmth)'
+  }
+  return { tithi, ritu: rituMap[m] || 'Sharad' }
+})
+
 async function shareWindow() {
   const txt = `Brahma Muhurta in ${selectedCity.value.name} on ${dateStr.value}: ${timings.value.brahmaStart} – ${timings.value.brahmaEnd} (Sunrise ${timings.value.sunrise}). Calculated on Sankalp!`
   const res = await shareText({
@@ -148,6 +171,16 @@ async function shareWindow() {
           <div class="bm-stat surface-card">
             <span>Local Sunset</span>
             <strong>{{ timings.sunset }}</strong>
+          </div>
+        </div>
+        <div class="bm-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px">
+          <div class="bm-stat surface-card">
+            <span>Lunar Rhythm</span>
+            <strong style="font-size: 0.9rem">{{ panchang.tithi }}</strong>
+          </div>
+          <div class="bm-stat surface-card">
+            <span>Vedic Ritu (Season)</span>
+            <strong style="font-size: 0.9rem">{{ panchang.ritu }}</strong>
           </div>
         </div>
 

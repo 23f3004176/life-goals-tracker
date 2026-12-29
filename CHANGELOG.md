@@ -4,6 +4,21 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.3.0] — 2026-12-29
+
+### Fixed
+- **Live Voice-to-Swadhyaya Fix:** Changed `Permissions-Policy` in `vercel.json` from `microphone=()` to `microphone=(self)`.
+- **Public Profile Focus Minutes:** Fixed field mismatch (`totalFocusMinutes`) in `PublicProfileView.vue`.
+
+### Added
+- **Full Skeleton Loading Coverage:** Replaced remaining `.spinner` loaders in `GoalsView`, `AnalyticsView`, `ChallengesView`, `FocusRoomsView`, `AdminView`, `SharedGoalView`, and `BlueprintPublicView` with `.skeleton` shimmer cards.
+- **Full Workspace 9-Language i18n:** Extended `i18n.js` (`en`, `hi`, `hinglish`, `mr`, `ta`, `te`, `bn`, `kn`, `gu`) across `DashboardView`, `GoalsView`, `SadhanaView`, `JournalView`, `ChallengesView`, `FocusRoomsView`, `AnalyticsView`, `TemplatesView`, and `SettingsView`.
+- **Dynamic SVG OG Preview Cards:** Added `GET /api/og/share/<token>.svg` and `GET /api/og/blueprint/<slug>.svg` (1200×630 XML-safe heritage cards).
+- **Obsidian / Notion Markdown Export:** Added `GET /api/journal/export/markdown` (YAML frontmatter) and download button in `JournalView`.
+- **Daily *Dinacharya* Flow, Silent Reactions & Panchang:** Added 4-slot Morning/Afternoon/Evening/Night rhythm card in `DashboardView`, floating `🙏`/`🔥`/`🌸` reactions in `Dhyana Sabha`, and client-side Lunar Rhythm (Purnima/Amavasya/Ekadashi) + Vedic *Ritu* season in `BrahmaMuhurtaView`.
+- **Trust & Live Status Pages:** Added `/security`, `/roadmap`, and live `/status` health-check pages + sitemap & footer links.
+- **Multi-Viewport E2E Checks:** Verified zero horizontal overflow at `360×800` (mobile), `768×1024` (tablet), and `1920×1080` (TV/4K) in `scripts/e2e_smoke.py`.
+
 ## [3.2.0] — 2026-12-29
 
 ### Added

@@ -104,7 +104,22 @@ def main():
             assert "Pomodoro + Tanpura Studio" in page.content()
             page.goto(f"{BASE}/privacy", wait_until="networkidle")
             assert "Privacy Policy" in page.content()
-            print("[OK] Forgot password, Quiz, SEO tools & Privacy pages")
+            page.goto(f"{BASE}/security", wait_until="networkidle")
+            assert "Security Practices" in page.content()
+            page.goto(f"{BASE}/roadmap", wait_until="networkidle")
+            assert "Public Roadmap" in page.content()
+            page.goto(f"{BASE}/status", wait_until="networkidle")
+            assert "System Status" in page.content()
+            print("[OK] Forgot password, Quiz, SEO tools & Trust/Status pages")
+
+            # 2b. Multi-viewport horizontal overflow check (mobile 360, tablet 768, TV 1920)
+            for vw, vh, label in ((360, 800, "mobile"), (768, 1024, "tablet"), (1920, 1080, "TV")):
+                page.set_viewport_size({"width": vw, "height": vh})
+                page.goto(f"{BASE}/", wait_until="networkidle")
+                overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+                assert overflow <= 4, f"Horizontal overflow on {label} ({vw}x{vh}): {overflow}px"
+            page.set_viewport_size({"width": 1280, "height": 860})
+            print("[OK] Zero horizontal overflow across mobile, tablet, and TV viewports")
 
             # 3. Aspirant demo login -> Dashboard (Tapasya bar + Focus Timer modal + no dev chrome)
             page.goto(f"{BASE}/login", wait_until="networkidle")

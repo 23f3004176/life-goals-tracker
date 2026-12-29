@@ -31,7 +31,11 @@ onMounted(async () => {
         <span class="badge badge-gold">Sangha Shared View</span>
       </div>
 
-      <div v-if="loading" class="loading-state"><div class="spinner"></div></div>
+      <div v-if="loading" role="status" aria-label="Loading shared goal" style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px">
+        <div class="skeleton" style="height: 28px; width: 65%"></div>
+        <div class="skeleton" style="height: 18px; width: 45%"></div>
+        <div class="skeleton" style="height: 120px"></div>
+      </div>
 
       <div v-else-if="error" class="sh-empty">
         <h2>Link Unavailable</h2>

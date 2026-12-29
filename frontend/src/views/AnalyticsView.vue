@@ -9,6 +9,7 @@ import Charts from '@/components/Common/Charts.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import { shareOrDownloadCanvas } from '@/utils/share'
 import { track } from '@/utils/telemetry'
+import { t } from '@/utils/i18n'
 
 const router = useRouter()
 const goalsStore = useGoalsStore()
@@ -292,8 +293,8 @@ onMounted(refresh)
   <div>
     <div class="page-head">
       <div>
-        <h1>Drishti — Insights &amp; Honors</h1>
-        <p>Clear vision into your Tapasya rank, Weekly Samiksha, focus hours, and Sanskrit badges.</p>
+        <h1>{{ t('analytics_title') }}</h1>
+        <p>{{ t('analytics_sub') }}</p>
       </div>
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
         <span v-if="data?.timezone" class="badge badge-neutral">{{ data.timezone }}</span>
@@ -307,12 +308,18 @@ onMounted(refresh)
           <HeritageIcon name="download" :size="14" /> 9:16 Story Card
         </button>
         <button class="btn btn-outline btn-sm" :disabled="loading" @click="refresh">
-          <HeritageIcon name="refresh" :size="14" /> Refresh
+          <HeritageIcon name="refresh" :size="14" /> {{ t('btn_refresh') }}
         </button>
       </div>
     </div>
 
-    <div v-if="!data || loading" class="loading-state"><div class="spinner"></div></div>
+    <div v-if="!data || loading" role="status" aria-label="Loading analytics" style="display: flex; flex-direction: column; gap: 16px">
+      <div class="skeleton" style="height: 132px; border-radius: 18px"></div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px">
+        <div class="skeleton" style="height: 220px; border-radius: 16px"></div>
+        <div class="skeleton" style="height: 220px; border-radius: 16px"></div>
+      </div>
+    </div>
 
     <template v-else>
       <!-- Tapasya Rank Journey & Deep Focus Stats -->
