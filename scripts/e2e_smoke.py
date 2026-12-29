@@ -93,10 +93,18 @@ def main():
             assert "Path Not Found" in page.content()
             print("[OK] Landing quiz (no login) & themed 404")
 
-            # 2. Forgot password view reachable
+            # 2. Forgot password view & public SEO/trust routes reachable
             page.goto(f"{BASE}/forgot-password", wait_until="networkidle")
             assert "Reset Password" in page.content()
-            print("[OK] Forgot password view")
+            page.goto(f"{BASE}/quiz", wait_until="networkidle")
+            assert "Purushartha Balance Quiz" in page.content()
+            page.goto(f"{BASE}/tools/brahma-muhurta-calculator", wait_until="networkidle")
+            assert "Brahma Muhurta Calculator" in page.content()
+            page.goto(f"{BASE}/tools/pomodoro-tanpura", wait_until="networkidle")
+            assert "Pomodoro + Tanpura Studio" in page.content()
+            page.goto(f"{BASE}/privacy", wait_until="networkidle")
+            assert "Privacy Policy" in page.content()
+            print("[OK] Forgot password, Quiz, SEO tools & Privacy pages")
 
             # 3. Aspirant demo login -> Dashboard (Tapasya bar + Focus Timer modal + no dev chrome)
             page.goto(f"{BASE}/login", wait_until="networkidle")

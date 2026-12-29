@@ -10,6 +10,7 @@ import { celebrate } from '@/utils/celebrate'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import Charts from '@/components/Common/Charts.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
+import AkhandDiya from '@/components/Common/AkhandDiya.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -251,9 +252,12 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-if="loading" class="loading-state">
-      <div class="spinner"></div>
-      <span>Gathering your Samiksha...</span>
+    <div v-if="loading" class="dash-skeleton" role="status" aria-label="Loading dashboard">
+      <div class="skeleton" style="height: 112px; border-radius: 18px"></div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px">
+        <div class="skeleton" style="height: 220px; border-radius: 18px"></div>
+        <div class="skeleton" style="height: 220px; border-radius: 18px"></div>
+      </div>
     </div>
 
     <template v-else>
@@ -304,6 +308,7 @@ onMounted(load)
             </div>
           </div>
         </div>
+        <AkhandDiya :pct="pulse.todayPct || 0" />
         <div v-if="nextBadge" class="tap-next-badge">
           <div class="tnb-top">
             <HeritageIcon name="award" :size="14" />

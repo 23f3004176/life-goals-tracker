@@ -985,3 +985,92 @@ def test_v310_rooms_coach_correlations_blueprints_push_magic_link(client):
     # Single-use replay rejected
     assert client.post("/api/auth/magic-link/confirm", json={"token": raw_tok}).status_code == 400
 
+
+def test_v320_export_badge_profile_habit_floor_gzip(client):
+    reg = client.post(
+        "/api/auth/register",
+        json={"name": "Kavya V32", "email": "kavya32@test.local", "password": "Password@1"},
+    )
+    assert reg.status_code == 201
+    tok = reg.get_json()["accessToken"]
+    uid = reg.get_json()["user"]["id"]
+    h = {"Authorization": f"Bearer {tok}"}
+
+    # 1. Habit 2-minute floor (microVersion) & stacking cue (stackTrigger)
+    cr = client.post(
+        "/api/habits",
+        headers=h,
+        json={
+            "title": "Morning Pranayama",
+            "pillar": "moksha",
+            "microVersion": "3 slow breaths",
+            "stackTrigger": "After morning tea",
+        },
+    )
+    assert cr.status_code == 201
+    hab = cr.get_json()["habit"]
+    assert hab["microVersion"] == "3 slow breaths"
+    assert hab["stackTrigger"] == "After morning tea"
+
+    upd = client.put(
+        f"/api/habits/{hab['id']}",
+        headers=h,
+        json={"microVersion": "5 slow breaths", "stackTrigger": "After waking up"},
+    )
+    assert upd.status_code == 200
+    assert upd.get_json()["habit"]["microVersion"] == "5 slow breaths"
+    assert upd.get_json()["habit"]["stackTrigger"] == "After waking up"
+
+    # Toggle habit today so streak > 0
+    from datetime import date
+    assert client.post(f"/api/habits/{hab['id']}/toggle", headers=h, json={"date": date.today().isoformat()}).status_code == 200
+
+    # Create a private goal & journal entry to verify GDPR export includes them AND public profile hides them
+    assert client.post("/api/goals", headers=h, json={"title": "Secret Personal Goal", "pillar": "artha"}).status_code == 201
+    assert client.post("/api/journal", headers=h, json={"title": "Private Diary Entry", "mood": "calm"}).status_code == 201
+
+    # 2. GDPR full personal archive export
+    exp = client.get("/api/auth/export-all", headers=h)
+    assert exp.status_code == 200
+    data = exp.get_json()
+    assert data["profile"]["email"] == "kavya32@test.local"
+    assert len(data["goals"]) == 1
+    assert len(data["habits"]) == 1
+    assert len(data["journalEntries"]) == 1
+    assert "attachment" in exp.headers.get("Content-Disposition", "")
+
+    # 3. Embeddable live SVG streak badge (no auth required, XML safe)
+    svg = client.get(f"/api/analytics/badge/{uid}.svg")
+    assert svg.status_code == 200
+    assert svg.content_type.startswith("image/svg+xml")
+    assert b"<svg" in svg.data and b"Sankalp" in svg.data
+    assert client.get("/api/analytics/badge/999999.svg").status_code == 404
+
+    # 4. Privacy-safe public profile (zero email / private goals / journals)
+    pub = client.get(f"/api/public/users/{uid}")
+    assert pub.status_code == 200
+    body = pub.get_json()["profile"]
+    assert body["name"] == "Kavya V32"
+    assert "email" not in body
+    assert "Secret Personal Goal" not in str(body)
+    assert "Private Diary Entry" not in str(body)
+    assert client.get("/api/public/users/999999").status_code == 404
+
+    # 5. Google OAuth endpoint cleanly returns 503 when GOOGLE_CLIENT_ID is unconfigured
+    g_res = client.post("/api/auth/google", json={"credential": "fake.jwt.token"})
+    assert g_res.status_code == 503
+
+    # 6. Gzip compression kicks in for compressible JSON responses >= 1KB
+    gz = client.get("/api/auth/export-all", headers={**h, "Accept-Encoding": "gzip"})
+    assert gz.status_code == 200
+    if len(exp.data) >= 1024:
+        assert gz.headers.get("Content-Encoding") == "gzip"
+        import gzip
+        assert b"kavya32@test.local" in gzip.decompress(gz.data)
+
+    # 7. Optional push dispatcher cleanly returns 0 when VAPID / pywebpush unconfigured
+    from app.push_service import send_web_push_to_user
+    with client.application.app_context():
+        assert send_web_push_to_user(uid, "Test", "Body") == 0
+
+

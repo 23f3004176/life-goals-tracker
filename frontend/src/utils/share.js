@@ -40,3 +40,18 @@ export async function copyShareText(text) {
     return false
   }
 }
+
+export async function shareText({ title = 'Sankalp', text = '', url = '' } = {}) {
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, text, url })
+      return 'shared'
+    } catch (err) {
+      if (err?.name === 'AbortError') return 'cancelled'
+      // fall through to clipboard copy
+    }
+  }
+  const combined = [text, url].filter(Boolean).join(' ')
+  return (await copyShareText(combined)) ? 'copied' : 'failed'
+}
+

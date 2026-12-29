@@ -7,8 +7,9 @@ import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import CommandPalette from '@/components/Common/CommandPalette.vue'
 import FocusTimerModal from '@/components/Common/FocusTimerModal.vue'
+import LanguagePicker from '@/components/Common/LanguagePicker.vue'
 import { isSoundEnabled, setSoundEnabled } from '@/utils/celebrate'
-import { locale, LOCALE_OPTIONS, setLocale, t } from '@/utils/i18n'
+import { t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,7 +54,7 @@ const initials = computed(() => {
 
 const serviceLabel = computed(() => {
   if (!auth.isAdmin) {
-    return app.health?.status === 'ok' ? 'Synced & Private' : 'Working Offline'
+    return app.health?.status === 'ok' ? t('synced_private') : t('working_offline')
   }
   const s = app.health?.services
   if (!s) return 'API Connected'
@@ -180,17 +181,8 @@ onUnmounted(() => {
       </nav>
 
       <div class="sidebar-footer">
-        <div style="display: flex; gap: 4px; margin-bottom: 8px">
-          <button
-            v-for="opt in LOCALE_OPTIONS"
-            :key="opt.code"
-            type="button"
-            style="flex: 1; font-size: 0.7rem; padding: 3px 4px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); cursor: pointer; font-weight: 600"
-            :style="locale === opt.code ? 'background: rgba(230,189,104,0.28); color: #fff6e5;' : 'background: transparent; color: rgba(255,246,229,0.72);'"
-            @click="setLocale(opt.code)"
-          >
-            {{ opt.label }}
-          </button>
+        <div class="sidebar-lang">
+          <LanguagePicker dark />
         </div>
         <div class="stack-status">
           <span class="status-dot" :class="{ live: app.health?.status === 'ok' }"></span>
@@ -229,6 +221,7 @@ onUnmounted(() => {
         </div>
 
         <div class="topbar-actions">
+          <LanguagePicker compact class="topbar-lang" />
           <button
             type="button"
             class="cmd-trigger hide-sm"
@@ -236,10 +229,10 @@ onUnmounted(() => {
             aria-label="Open quick command palette"
           >
             <HeritageIcon name="search" :size="14" />
-            <span>Quick Jump</span>
+            <span>{{ t('quick_jump') }}</span>
             <kbd>⌘K</kbd>
           </button>
-          <router-link to="/" class="btn btn-ghost btn-sm hide-sm">Home Page</router-link>
+          <router-link to="/" class="btn btn-ghost btn-sm hide-sm">Home</router-link>
           <button
             type="button"
             class="focus-pill"
@@ -249,7 +242,7 @@ onUnmounted(() => {
             title="Dhyana Focus Timer"
           >
             <HeritageIcon name="clock" :size="14" />
-            <span>{{ focusState.running ? focusState.formatted : 'Focus' }}</span>
+            <span>{{ focusState.running ? focusState.formatted : t('focus_pill') }}</span>
           </button>
           <button
             class="icon-btn hide-sm"
@@ -313,6 +306,30 @@ onUnmounted(() => {
       </main>
     </div>
 
+    <!-- Native-feeling 5-tab Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav glass-surface" aria-label="Mobile navigation">
+      <router-link to="/app/dashboard" class="mbn-item" :class="{ active: route.path === '/app/dashboard' }">
+        <HeritageIcon name="home" :size="19" />
+        <span>{{ t('tab_today') }}</span>
+      </router-link>
+      <router-link to="/app/goals" class="mbn-item" :class="{ active: route.path === '/app/goals' }">
+        <HeritageIcon name="target" :size="19" />
+        <span>{{ t('tab_goals') }}</span>
+      </router-link>
+      <button type="button" class="mbn-item mbn-focus" @click="focusOpen = true" :aria-label="t('tab_focus')">
+        <HeritageIcon name="clock" :size="20" />
+        <span>{{ focusState.running ? focusState.formatted : t('tab_focus') }}</span>
+      </button>
+      <router-link to="/app/rooms" class="mbn-item" :class="{ active: route.path === '/app/rooms' }">
+        <HeritageIcon name="users" :size="19" />
+        <span>{{ t('tab_rooms') }}</span>
+      </router-link>
+      <router-link to="/app/analytics" class="mbn-item" :class="{ active: route.path === '/app/analytics' }">
+        <HeritageIcon name="chart" :size="19" />
+        <span>{{ t('tab_insights') }}</span>
+      </router-link>
+    </nav>
+
     <CommandPalette :open="cmdOpen" @close="cmdOpen = false" />
     <FocusTimerModal :open="focusOpen" @close="focusOpen = false" @tick="focusState = $event" />
   </div>
@@ -321,7 +338,14 @@ onUnmounted(() => {
 <style scoped>
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
+}
+
+.sidebar-lang {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 4px;
 }
 
 .sidebar {
@@ -687,6 +711,10 @@ onUnmounted(() => {
   box-shadow: 0 2px 10px rgba(16, 42, 44, 0.25);
 }
 
+.mobile-bottom-nav {
+  display: none;
+}
+
 @media (max-width: 960px) {
   .sidebar {
     transform: translateX(-100%);
@@ -709,13 +737,61 @@ onUnmounted(() => {
     margin-left: 0;
   }
   .topbar {
-    padding: 0 16px;
+    padding: 0 14px;
   }
   .app-main {
     padding: 18px 16px 40px;
   }
   .hide-sm {
     display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar-route,
+  .topbar-sep {
+    display: none;
+  }
+  .app-main {
+    padding: 16px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    background: rgba(255, 253, 248, 0.92);
+    border-top: 1px solid var(--border-strong);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -6px 24px rgba(32, 18, 8, 0.08);
+  }
+  :global([data-theme='dark']) .mobile-bottom-nav {
+    background: rgba(28, 22, 18, 0.92);
+  }
+  .mbn-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 2px;
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    min-height: 44px;
+  }
+  .mbn-item.active {
+    color: var(--sindoor);
+    background: var(--gold-soft);
+  }
+  .mbn-focus {
+    color: var(--peacock);
   }
 }
 </style>

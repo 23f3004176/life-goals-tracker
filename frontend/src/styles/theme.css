@@ -232,7 +232,11 @@ button {
   outline-offset: 2px;
 }
 
-/* Custom subtle scrollbars */
+/* Custom subtle scrollbars (Firefox + Chromium/Safari) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) var(--bg-subtle);
+}
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -246,6 +250,82 @@ button {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--gold);
+}
+
+/* Cross-browser dynamic viewport helper */
+.min-h-dvh {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Skeleton Shimmer Loader — instant visual feedback while data arrives */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg-inset);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(217, 170, 78, 0.16),
+    transparent
+  );
+  animation: sk-shimmer 1.35s ease-in-out infinite;
+}
+@keyframes sk-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Backdrop blur helper with Safari prefix */
+.glass-surface {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* Mobile & iOS Safari polish: prevent unwanted input auto-zoom & respect safe areas */
+@media (max-width: 768px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  body {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Large TV / 4K / D-pad keyboard readability */
+@media (min-width: 1920px) {
+  html {
+    font-size: 18px;
+  }
+  :focus-visible {
+    outline: 3px solid var(--gold-bright);
+    outline-offset: 4px;
+  }
+}
+
+/* Respect OS motion preferences across all browsers */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton::after {
+    animation: none;
+  }
 }
 
 @media print {

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import api, { extractError } from '@/services/api'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useGoalsStore } from '@/stores/goals'
@@ -9,6 +9,7 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
 
+const route = useRoute()
 const router = useRouter()
 const ws = useWorkspaceStore()
 const goalsStore = useGoalsStore()
@@ -193,6 +194,14 @@ function onSearchInput() {
 }
 
 onMounted(async () => {
+  const sharedTitle = typeof route.query.shared_title === 'string' ? route.query.shared_title : ''
+  const sharedText = typeof route.query.shared_text === 'string' ? route.query.shared_text : ''
+  if (sharedTitle || sharedText) {
+    openNew()
+    form.value.title = (sharedTitle || sharedText.slice(0, 72)).trim()
+    form.value.gratitude = sharedText.trim()
+    router.replace({ path: '/app/journal', query: {} })
+  }
   await Promise.all([
     load(),
     goalsStore.goals.length ? Promise.resolve() : goalsStore.fetchGoals().catch(() => {}),
@@ -294,7 +303,10 @@ onMounted(async () => {
       </div>
     </form>
 
-    <div v-if="ws.loadingJournal" class="loading-state"><div class="spinner"></div></div>
+    <div v-if="ws.loadingJournal" class="entries-grid" role="status" aria-label="Loading reflections">
+      <div class="skeleton" style="height: 170px; border-radius: 16px"></div>
+      <div class="skeleton" style="height: 170px; border-radius: 16px"></div>
+    </div>
 
     <EmptyState
       v-else-if="!ws.entries.length"

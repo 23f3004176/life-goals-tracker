@@ -1,13 +1,14 @@
 {
-  "name": "Sankalp (संकल्प) — Life Goals Tracker",
+  "name": "Sankalp (संकल्प) — Calm Life OS",
   "short_name": "Sankalp",
-  "description": "Transform noble intentions into enduring achievements through Purushartha goals, Daily Sadhana habits, and Swadhyaya reflection.",
+  "description": "Turn big intentions into calm daily rituals, deep focus, and balanced growth across Dharma, Artha, Kama & Moksha.",
   "start_url": "/app/dashboard",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#f7f0e2",
+  "orientation": "any",
+  "background_color": "#faf4e8",
   "theme_color": "#143B40",
+  "categories": ["productivity", "lifestyle", "health"],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -26,5 +27,33 @@
       "sizes": "any",
       "type": "image/svg+xml"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Start 25m Focus",
+      "short_name": "Focus",
+      "url": "/tools/pomodoro-tanpura",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Daily Sadhana",
+      "short_name": "Sadhana",
+      "url": "/app/sadhana",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "New Reflection",
+      "short_name": "Journal",
+      "url": "/app/journal",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "share_target": {
+    "action": "/app/journal",
+    "method": "GET",
+    "params": {
+      "title": "shared_title",
+      "text": "shared_text"
+    }
+  }
 }

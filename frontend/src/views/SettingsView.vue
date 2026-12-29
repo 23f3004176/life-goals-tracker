@@ -6,12 +6,20 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useGoalsStore } from '@/stores/goals'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import LanguagePicker from '@/components/Common/LanguagePicker.vue'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const app = useAppStore()
 const goalsStore = useGoalsStore()
+const appOrigin = typeof window !== 'undefined' ? window.location.origin : ''
+const badgeUrl = computed(() => {
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
+  const fullBase = apiBase.startsWith('http') ? apiBase : `${appOrigin}${apiBase}`
+  return `${fullBase}/analytics/badge/${auth.user?.id || 0}.svg`
+})
+const badgeSnippet = computed(() => `![Sankalp Streak](${badgeUrl.value})`)
 
 const defaultFocusOptions = [
   '04:30 AM (Early Brahma Muhurta)',
@@ -214,6 +222,24 @@ async function exportFile(fmt) {
   }
 }
 
+async function exportFullArchive() {
+  try {
+    await goalsStore.downloadBlob('/auth/export-all', 'sankalp_full_archive.json')
+    app.toast('Downloaded complete personal archive (JSON).', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Archive export failed.'), 'error')
+  }
+}
+
+async function copyBadgeSnippet() {
+  try {
+    await navigator.clipboard.writeText(badgeSnippet.value)
+    app.toast('Copied GitHub README live streak badge!', 'success')
+  } catch {
+    app.toast(badgeSnippet.value, 'info')
+  }
+}
+
 function triggerImport() {
   importInputRef.value?.click()
 }
@@ -412,6 +438,10 @@ onMounted(async () => {
               {{ s.label }}
             </button>
           </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--border)">
+            <span style="font-size: 0.84rem; color: var(--text-secondary); font-weight: 600">Language / भाषा</span>
+            <LanguagePicker />
+          </div>
         </div>
 
         <form @submit.prevent="updatePassword" class="surface-card card-pad set-card">
@@ -441,6 +471,9 @@ onMounted(async () => {
             <button type="button" class="btn btn-outline btn-sm" @click="exportFile('json')">
               <HeritageIcon name="download" :size="14" /> Export JSON
             </button>
+            <button type="button" class="btn btn-outline btn-sm" @click="exportFullArchive">
+              <HeritageIcon name="download" :size="14" /> Full Archive (JSON)
+            </button>
             <button type="button" class="btn btn-outline btn-sm" @click="exportCalendar">
               <HeritageIcon name="calendar" :size="14" /> Calendar (.ics)
             </button>
@@ -448,6 +481,18 @@ onMounted(async () => {
               <HeritageIcon name="plus" :size="14" /> {{ importing ? 'Importing...' : 'Import JSON / CSV' }}
             </button>
             <input ref="importInputRef" type="file" accept=".json,.csv,application/json,text/csv" style="display: none" @change="handleImportFile" />
+          </div>
+          <div v-if="auth.user?.id" class="tg-code-box" style="display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+              <strong>Live README Streak Badge &amp; Showcase</strong>
+              <router-link :to="`/u/${auth.user.id}`" class="btn btn-outline btn-sm">Open Public Profile →</router-link>
+            </div>
+            <code style="word-break: break-all; font-size: 0.76rem">{{ badgeSnippet }}</code>
+            <div>
+              <button type="button" class="btn btn-ghost btn-sm" @click="copyBadgeSnippet">
+                <HeritageIcon name="copy" :size="13" /> Copy Markdown Badge
+              </button>
+            </div>
           </div>
           <div v-if="auth.isAdmin && app.health" class="health-grid">
             <div><span>Backend</span><strong>{{ app.health.stack?.backend }}</strong></div>

@@ -591,3 +591,50 @@ def habit_mood_correlations():
         }
     )
 
+
+@analytics_bp.get("/badge/<int:user_id>.svg")
+def public_streak_badge(user_id: int):
+    """Embeddable live SVG badge (safe public stats only: rank, XP, best streak)."""
+    from html import escape
+    from flask import Response
+    from ..models import User
+    from ..extensions import db
+
+    user = db.session.get(User, user_id)
+    if not user or user.status != "active":
+        return Response("Not found", status=404, mimetype="text/plain")
+
+    today = user_today(user)
+    habits = Habit.query.filter_by(user_id=user.id).all()
+    habit_dates = [(h, h.completed_dates()) for h in habits]
+    best_streak = max((h.calculate_streak(dates, today=today) for h, dates in habit_dates), default=0)
+    total_checkins = sum(len(dates) for _h, dates in habit_dates)
+    goals = Goal.query.filter_by(user_id=user.id).all()
+    xp = (
+        sum(1 for g in goals if g.status == "completed") * 100
+        + sum(sum(1 for m in g.milestones if m.completed) for g in goals) * 25
+        + total_checkins * 10
+        + JournalEntry.query.filter_by(user_id=user.id).count() * 20
+        + FocusSession.query.filter_by(user_id=user.id).count() * 15
+        + best_streak * 5
+    )
+    rank = _compute_tapasya(xp)
+    name = escape((user.name or "Aspirant").split()[0][:18])
+    label = f"Sankalp · {name}"
+    val = f"Lv {rank['level']} {rank['title']} · {best_streak}d streak"
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="32" role="img" aria-label="{escape(label)}: {escape(val)}">'
+        '<linearGradient id="bg" x2="0" y2="100%"><stop offset="0" stop-color="#174e52"/><stop offset="1" stop-color="#0f2f33"/></linearGradient>'
+        '<rect width="320" height="32" rx="8" fill="url(#bg)"/>'
+        '<rect x="1" y="1" width="318" height="30" rx="7" fill="none" stroke="#d9aa4e" stroke-opacity="0.55"/>'
+        f'<text x="12" y="20" fill="#f0ca72" font-family="Georgia, serif" font-size="12" font-weight="bold">{escape(label)}</text>'
+        f'<text x="308" y="20" text-anchor="end" fill="#fff6e5" font-family="sans-serif" font-size="11.5" font-weight="600">{escape(val)}</text>'
+        "</svg>"
+    )
+    return Response(
+        svg,
+        mimetype="image/svg+xml; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+

@@ -108,6 +108,8 @@ def create_habit():
         time_of_day=(data.get("timeOfDay") or "Morning").strip()[:40] or "Morning",
         target_per_week=target_per_week,
         grace_days_per_week=grace_days,
+        micro_version=(data.get("microVersion") or "").strip()[:160],
+        stack_trigger=(data.get("stackTrigger") or "").strip()[:160],
         goal_id=goal_id,
     )
     db.session.add(habit)
@@ -147,6 +149,10 @@ def update_habit(habit_id: int):
             habit.grace_days_per_week = parse_int(data["graceDaysPerWeek"], min_val=0, max_val=2)
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
+    if "microVersion" in data:
+        habit.micro_version = (data.get("microVersion") or "").strip()[:160]
+    if "stackTrigger" in data:
+        habit.stack_trigger = (data.get("stackTrigger") or "").strip()[:160]
     if "goalId" in data:
         try:
             habit.goal_id = _resolve_goal_id(data.get("goalId"), user.id)

@@ -4,6 +4,30 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.2.0] — 2026-12-29
+
+### Added
+- **9 Indian Languages + Prominent LanguagePicker** (`en`, `hi`, `hinglish`, `mr`, `ta`, `te`, `bn`, `kn`, `gu`) mounted prominently in Landing header, Workspace topbar, Sidebar, Settings, and all public tools, updating `<html lang>`.
+- **Speed & Perceived Performance** — Pure-stdlib `gzip` compression for API responses >= 1 KB, `immutable` cache headers for `/assets/*`, Vite vendor chunk splitting, top temple-gold `RouteProgress` navigation bar, and `.skeleton` shimmer loaders across Dashboard, Sadhana, and Journal.
+- **Cross-Browser & Universal Device Polish** — Chrome, Edge, Firefox, Safari, and iOS Safari polish (`100dvh`, `scrollbar-width`/`scrollbar-color`, `16px` mobile inputs preventing iOS auto-zoom, `viewport-fit=cover` + `safe-area-inset-bottom`, `-webkit-backdrop-filter`, `prefers-reduced-motion`), native-feeling **5-tab mobile bottom navigation bar**, and larger TV/4K `:focus-visible` outlines.
+- **Akhand Diya Companion & Habit Science** — Living brass diya SVG whose flame scales/glows with daily ritual %, plus optional **2-minute busy-day floor** (`microVersion`) and **habit stacking cue** (`stackTrigger`) backed by Alembic migration `a3c9e1f4b720`.
+- **Public SEO Tools, Creator Profiles & Trust Pages** — Standalone `/quiz`, client-side `/tools/brahma-muhurta-calculator`, zero-login `/tools/pomodoro-tanpura`, privacy-safe `/u/:id` profiles, `/privacy`, `/terms`, `/changelog`, `robots.txt`, and `sitemap.xml`.
+- **Portability, Badges & Optional Integrations** — GDPR full personal archive download (`GET /api/auth/export-all`), embeddable live GitHub README SVG streak badge (`GET /api/analytics/badge/<id>.svg`), Google Sign-In ID-token verification endpoint (`POST /api/auth/google`), optional `pywebpush` dispatcher (`push_service.py`), seamless Guest Mode → Account migration (`migration.js`), and PWA `shortcuts` + `share_target`.
+
+### Fixed
+- Replaced hardcoded Vercel invite URL in `ChallengesView.vue` with dynamic `window.location.origin`.
+- Replaced `v-bind()` inside SVG `@keyframes` in `AkhandDiya.vue` with cross-browser SVG scale + `transform-box: fill-box` sway.
+
+## [3.1.0] — 2026-12-28
+
+### Added
+- **Dhyana Sabha** silent co-focus rooms (`/app/rooms`), **Nada Ambient Soundscape Mixer** (Web Audio Tanpura, Brown Noise, Rain, Pad, Singing Bowl), 1-tap **Web Share API** & WhatsApp invites, zero-signup **Guest Mode** (`/guest`), **Magic Link** auth endpoints, **Web Push** `sw.js` scaffolding, adaptive *Swadhyaya* coach prompts, **Habit × Mood** correlation insights & **Year in Pixels** PNG poster, **Creator Blueprints** (`/b/:slug`), seasonal Vratas, palette skins (*Terracotta*, *Brass*, *Monsoon*), haptics, zero-cookie telemetry hook, and `docs/LAUNCH_KIT.md`.
+
+## [3.0.0] — 2026-12-26
+
+### Added
+- Consumer Launch Edition: **Purushartha Balance Quiz** + 5m breath preview on `/`, **Smart Sankalp Decomposer** & AI Weekly Narrative (`ai.py`), **21/30/40/108-day Vrata Challenges** with PNG certificates, privacy-safe **Sangha Circles** with *Shubhkamna* nudges, **Voice-to-Swadhyaya**, **9:16 Sankalp Wrapped** story card, `.ics` calendar export, **Telegram Bot** webhook + docs, and loadable MV3 **New-Tab Extension** (`extensions/newtab/`).
+
 ## [2.2.0] — 2026-12-24
 
 ### Added

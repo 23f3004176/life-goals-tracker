@@ -73,9 +73,33 @@ def create_app(config_name: str | None = None) -> Flask:
 
     @app.after_request
     def _log_and_tag_response(response):
+        import gzip as _gzip
+
         req_id = getattr(g, "request_id", None)
         if req_id:
             response.headers["X-Request-ID"] = req_id
+
+        # Long-lived caching for Vite fingerprinted assets
+        if request.path.startswith("/assets/") and response.status_code == 200:
+            response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+
+        # Pure-stdlib gzip compression for faster mobile/API payloads
+        accept_enc = request.headers.get("Accept-Encoding", "")
+        if (
+            "gzip" in accept_enc
+            and "Content-Encoding" not in response.headers
+            and not response.direct_passthrough
+            and response.status_code == 200
+            and response.mimetype in ("application/json", "text/plain", "text/html", "image/svg+xml", "text/calendar")
+        ):
+            data = response.get_data()
+            if len(data) >= 1024:
+                compressed = _gzip.compress(data, compresslevel=6)
+                response.set_data(compressed)
+                response.headers["Content-Encoding"] = "gzip"
+                response.headers["Content-Length"] = str(len(compressed))
+                response.headers.add("Vary", "Accept-Encoding")
+
         if env_name == "production" and request.path.startswith("/api/"):
             elapsed_ms = round((time.perf_counter() - getattr(g, "req_start", time.perf_counter())) * 1000, 1)
             access_logger.info(

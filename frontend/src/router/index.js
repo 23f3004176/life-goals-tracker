@@ -51,6 +51,48 @@ const routes = [
     meta: { title: 'Guest Workspace — Try Sankalp Free' }
   },
   {
+    path: '/quiz',
+    name: 'quiz',
+    component: () => import('@/views/QuizPageView.vue'),
+    meta: { title: 'Purushartha Balance Quiz — Sankalp' }
+  },
+  {
+    path: '/tools/brahma-muhurta-calculator',
+    name: 'brahma-muhurta',
+    component: () => import('@/views/BrahmaMuhurtaView.vue'),
+    meta: { title: 'Brahma Muhurta Calculator — Sankalp' }
+  },
+  {
+    path: '/tools/pomodoro-tanpura',
+    name: 'pomodoro-tanpura',
+    component: () => import('@/views/PomodoroTanpuraView.vue'),
+    meta: { title: 'Pomodoro + Tanpura Studio — Sankalp' }
+  },
+  {
+    path: '/u/:id',
+    name: 'public-profile',
+    component: () => import('@/views/PublicProfileView.vue'),
+    meta: { title: 'Aspirant Profile — Sankalp' }
+  },
+  {
+    path: '/privacy',
+    name: 'privacy',
+    component: () => import('@/views/InfoPageView.vue'),
+    meta: { pageKey: 'privacy', title: 'Privacy Policy — Sankalp' }
+  },
+  {
+    path: '/terms',
+    name: 'terms',
+    component: () => import('@/views/InfoPageView.vue'),
+    meta: { pageKey: 'terms', title: 'Terms of Use — Sankalp' }
+  },
+  {
+    path: '/changelog',
+    name: 'changelog',
+    component: () => import('@/views/InfoPageView.vue'),
+    meta: { pageKey: 'changelog', title: 'Changelog — Sankalp' }
+  },
+  {
     path: '/app',
     component: () => import('@/components/Layout/AppShell.vue'),
     meta: { requiresAuth: true },

@@ -202,6 +202,7 @@ def execute_sadhana_digest(window: str | None = None) -> dict:
 
     count = 0
     emails_sent = 0
+    pushes_sent = 0
     app_url = current_app.config.get("APP_BASE_URL", "")
     for u in users:
         if u.id in already_sent:
@@ -231,15 +232,28 @@ def execute_sadhana_digest(window: str | None = None) -> dict:
             )
             if res.get("sent"):
                 emails_sent += 1
+            from .push_service import send_web_push_to_user
+
+            pushes_sent += send_web_push_to_user(
+                u.id,
+                "Sankalp — Daily Sadhana",
+                msg,
+                "/app/sadhana",
+            )
 
     db.session.commit()
     label = normalized_window or "daily"
     log_activity(
         "SADHANA_DIGEST",
-        f"Dispatched {label} digest to {count} aspirants ({emails_sent} emails).",
+        f"Dispatched {label} digest to {count} aspirants ({emails_sent} emails, {pushes_sent} pushes).",
         level="success",
     )
-    return {"digestsSent": count, "emailsSent": emails_sent, "window": normalized_window or "all"}
+    return {
+        "digestsSent": count,
+        "emailsSent": emails_sent,
+        "pushesSent": pushes_sent,
+        "window": normalized_window or "all",
+    }
 
 
 @shared_task(name="app.tasks.send_daily_sadhana_digest")

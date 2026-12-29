@@ -3,6 +3,7 @@ import api, { extractError } from '@/services/api'
 import { useGoalsStore } from '@/stores/goals'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAppStore } from '@/stores/app'
+import { migrateGuestDataToAccount } from '@/utils/migration'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -55,6 +56,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const res = await api.post('/auth/login', { email, password })
         this._setSession(res.data)
+        migrateGuestDataToAccount().catch(() => {})
         return res.data.user
       } catch (err) {
         throw new Error(extractError(err, 'Login failed.'), { cause: err })
@@ -67,6 +69,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const res = await api.post('/auth/register', payload)
         this._setSession(res.data)
+        migrateGuestDataToAccount().catch(() => {})
         return res.data.user
       } catch (err) {
         throw new Error(extractError(err, 'Registration failed.'), { cause: err })

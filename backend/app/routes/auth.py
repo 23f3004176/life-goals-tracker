@@ -475,3 +475,99 @@ def confirm_magic_link():
     log_activity("MAGIC_LINK_LOGIN", "Signed in via one-time magic link.", user, "success")
     return jsonify({"user": user.to_dict(include_stats=True), "accessToken": access, "refreshToken": refresh})
 
+
+@auth_bp.get("/export-all")
+@active_user_required
+def export_full_account():
+    """GDPR-ready full personal archive (profile, goals, habits+logs, journals, focus sessions, challenges)."""
+    from ..models import ChallengeParticipant, FocusSession, Goal, Habit, JournalEntry
+
+    user = current_user()
+    goals = Goal.query.filter_by(user_id=user.id).order_by(Goal.id.asc()).all()
+    habits = Habit.query.filter_by(user_id=user.id).order_by(Habit.id.asc()).all()
+    journals = JournalEntry.query.filter_by(user_id=user.id).order_by(JournalEntry.entry_date.desc()).all()
+    focus = FocusSession.query.filter_by(user_id=user.id).order_by(FocusSession.completed_at.desc()).all()
+    cps = ChallengeParticipant.query.filter_by(user_id=user.id).all()
+
+    resp = jsonify(
+        {
+            "exportedAt": utcnow().isoformat(),
+            "format": "sankalp-full-archive-v1",
+            "profile": user.to_dict(include_stats=True),
+            "goals": [g.to_dict() for g in goals],
+            "habits": [h.to_dict() for h in habits],
+            "journalEntries": [j.to_dict() for j in journals],
+            "focusSessions": [f.to_dict() for f in focus],
+            "challenges": [
+                {
+                    "challengeId": cp.challenge_id,
+                    "habitId": cp.habit_id,
+                    "startDate": cp.start_date,
+                }
+                for cp in cps
+            ],
+        }
+    )
+    resp.headers["Content-Disposition"] = 'attachment; filename="sankalp_full_archive.json"'
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@auth_bp.post("/google")
+@limiter.limit("15 per minute")
+def google_sign_in():
+    """Verify a Google Identity Services ID token (requires GOOGLE_CLIENT_ID)."""
+    import json
+    import secrets
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    client_id = current_app.config.get("GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        return jsonify({"error": "Google Sign-In is not configured on this server."}), 503
+
+    data = request.get_json(silent=True) or {}
+    id_token = (data.get("credential") or data.get("idToken") or "").strip()
+    if not id_token:
+        return jsonify({"error": "Google credential token is required."}), 400
+
+    url = f"https://oauth2.googleapis.com/tokeninfo?{urllib.parse.urlencode({'id_token': id_token})}"
+    try:
+        with urllib.request.urlopen(url, timeout=6) as resp:
+            info = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        return jsonify({"error": "Could not verify Google sign-in token."}), 401
+
+    if info.get("aud") != client_id or info.get("email_verified") not in ("true", True):
+        return jsonify({"error": "Google token audience or email verification failed."}), 401
+
+    email = (info.get("email") or "").strip().lower()
+    if not email:
+        return jsonify({"error": "Google account email is unavailable."}), 400
+
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        display_name = (info.get("name") or email.split("@")[0]).strip()[:120]
+        user = User(
+            name=display_name,
+            email=email,
+            role="user",
+            status="active",
+            email_verified=True,
+        )
+        user.set_password(secrets.token_urlsafe(32))
+        db.session.add(user)
+        db.session.flush()
+        log_activity("USER_REGISTERED_GOOGLE", "Created account via Google Sign-In.", user, "success")
+    elif user.status != "active":
+        return jsonify({"error": "Account is suspended."}), 403
+    else:
+        user.email_verified = True
+
+    user.last_login_at = utcnow()
+    db.session.commit()
+    access, refresh = _issue_tokens(user)
+    return jsonify({"user": user.to_dict(include_stats=True), "accessToken": access, "refreshToken": refresh})
+
+

@@ -21,7 +21,17 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('vue') || id.includes('pinia')) return 'vendor-vue'
+            if (id.includes('axios')) return 'vendor-http'
+          }
+        }
+      }
+    }
   },
   test: {
     environment: 'happy-dom',

@@ -8,8 +8,8 @@
     <a href="https://life-goals-tracker-gamma.vercel.app">
       <img src="https://img.shields.io/badge/Live_Demo-Vercel_%2B_Render-9b2c2c.svg?style=for-the-badge" alt="Live Demo" />
     </a>
-    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v3.1.0">
-      <img src="https://img.shields.io/badge/Release-v3.1.0-b68a2d.svg?style=for-the-badge" alt="Release v3.1.0" />
+    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v3.2.0">
+      <img src="https://img.shields.io/badge/Release-v3.2.0-b68a2d.svg?style=for-the-badge" alt="Release v3.2.0" />
     </a>
   </p>
 
@@ -20,6 +20,7 @@
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-MIT-b68a2d.svg" alt="MIT License" />
     </a>
+    <img src="https://img.shields.io/badge/Languages-9_Indian_%2B_EN-c86d1f.svg" alt="9 Indian Languages" />
     <img src="https://img.shields.io/badge/Vue.js-3.5-236b4e.svg?logo=vuedotjs&logoColor=white" alt="Vue 3" />
     <img src="https://img.shields.io/badge/Vite-8-646cff.svg?logo=vite&logoColor=white" alt="Vite 8" />
     <img src="https://img.shields.io/badge/Flask-3.1-143b40.svg?logo=flask&logoColor=white" alt="Flask 3" />
@@ -34,11 +35,11 @@
   <p>
     <a href="https://life-goals-tracker-gamma.vercel.app"><strong>Open Live App</strong></a> •
     <a href="#preview">Preview</a> •
-    <a href="#whats-new-in-v310">What's New (v3.1.0)</a> •
-    <a href="docs/LAUNCH_KIT.md">Launch Kit</a> •
-    <a href="extensions/newtab/README.md">New-Tab Extension</a> •
-    <a href="docs/TELEGRAM_BOT.md">Telegram Bot</a> •
-    <a href="docs/CRON_SETUP.md">Cron Setup</a>
+    <a href="#whats-new-in-v320">What's New (v3.2.0)</a> •
+    <a href="CHANGELOG.md">Changelog</a> •
+    <a href="CONTRIBUTING.md">Contributing</a> •
+    <a href="SECURITY.md">Security</a> •
+    <a href="docs/LAUNCH_KIT.md">Launch Kit</a>
   </p>
 </div>
 
@@ -89,6 +90,15 @@ Most productivity apps focus exclusively on relentless hustle. **Sankalp (सं
 | **Moksha** | मोक्ष | Wisdom & Stillness | Meditation, *Swadhyaya* reflection, equanimity |
 
 ---
+
+## What's New in v3.2.0
+
+- **9 Indian Languages + Prominent Switcher:** English, **हिन्दी**, **Hinglish**, **मराठी**, **தமிழ்**, **తెలుగు**, **বাংলা**, **ಕನ್ನಡ**, and **ગુજરાતી** right in the header, topbar, sidebar, Settings, and every public tool.
+- **Fast & Non-Blocking UX:** Pure-stdlib `gzip` API compression (`>= 1 KB`), `immutable` caching for `/assets/*`, Vite vendor chunk splitting, top temple-gold **`RouteProgress`** bar, and `.skeleton` shimmer loading states.
+- **Cross-Browser & All-Screen Ready:** Polished for Chrome, Edge, Firefox, Safari & iOS Safari (`100dvh`, `16px` mobile inputs, `safe-area-inset-bottom`, Firefox scrollbars, `prefers-reduced-motion`), **5-tab mobile bottom nav bar**, tablet/laptop fluid grids, and TV/4K D-pad focus rings.
+- **Akhand Diya & Habit Science:** Living brass diya companion scaling with daily ritual %, plus **2-min busy-day floor** (`microVersion`) and **habit stack cue** (`stackTrigger`) fields (migration `a3c9e1f4b720`).
+- **Free SEO Tools, Creator Profiles & Trust Pages:** `/quiz`, offline `/tools/brahma-muhurta-calculator`, zero-login `/tools/pomodoro-tanpura`, privacy-safe `/u/:id` profiles, `/privacy`, `/terms`, `/changelog`, `robots.txt`, and `sitemap.xml`.
+- **Portability & Embeddable README Badge:** Full GDPR JSON archive (`GET /api/auth/export-all`), live GitHub README SVG streak badge (`![Sankalp Streak](https://sankalp-api-ytsr.onrender.com/api/analytics/badge/<user_id>.svg)`), optional `POST /api/auth/google`, optional `pywebpush` dispatcher, PWA `shortcuts` + `share_target`, and seamless Guest → Account migration.
 
 ## What's New in v3.1.0
 

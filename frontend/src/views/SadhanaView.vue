@@ -25,7 +25,9 @@ const form = ref({
   timeOfDay: 'Morning',
   targetPerWeek: 7,
   graceDaysPerWeek: 1,
-  goalId: ''
+  goalId: '',
+  microVersion: '',
+  stackTrigger: ''
 })
 
 const todayIso = computed(() => ws.today || ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
@@ -49,7 +51,7 @@ function weekDoneCount(habit) {
 
 function openCreate() {
   editingHabit.value = null
-  form.value = { title: '', sanskritName: '', pillar: 'dharma', timeOfDay: 'Morning', targetPerWeek: 7, graceDaysPerWeek: 1, goalId: '' }
+  form.value = { title: '', sanskritName: '', pillar: 'dharma', timeOfDay: 'Morning', targetPerWeek: 7, graceDaysPerWeek: 1, goalId: '', microVersion: '', stackTrigger: '' }
   showForm.value = true
 }
 
@@ -62,7 +64,9 @@ function openEdit(habit) {
     timeOfDay: habit.timeOfDay || 'Morning',
     targetPerWeek: habit.targetPerWeek || 7,
     graceDaysPerWeek: habit.graceDaysPerWeek ?? 1,
-    goalId: habit.goalId || ''
+    goalId: habit.goalId || '',
+    microVersion: habit.microVersion || '',
+    stackTrigger: habit.stackTrigger || ''
   }
   showForm.value = true
 }
@@ -224,6 +228,16 @@ onMounted(async () => {
         <button type="submit" class="btn btn-primary">{{ editingHabit ? 'Save Changes' : 'Save Sadhana' }}</button>
         <button type="button" class="btn btn-outline" @click="showForm = false">Cancel</button>
       </div>
+      <div class="form-grid-2" style="margin-top: 12px">
+        <div class="field">
+          <label for="habit-micro">2-Min Busy-Day Floor (Optional)</label>
+          <input id="habit-micro" v-model="form.microVersion" class="input" placeholder="e.g., Just 3 deep breaths" maxlength="160" />
+        </div>
+        <div class="field">
+          <label for="habit-stack">Habit Stack Cue (Optional)</label>
+          <input id="habit-stack" v-model="form.stackTrigger" class="input" placeholder="e.g., After morning tea" maxlength="160" />
+        </div>
+      </div>
     </form>
 
     <div v-if="ws.habits.length && !ws.loadingHabits" class="surface-card today-strip">
@@ -240,8 +254,8 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div v-if="ws.loadingHabits" class="loading-state">
-      <div class="spinner"></div>
+    <div v-if="ws.loadingHabits" class="dash-skeleton" role="status" aria-label="Loading habits">
+      <div class="skeleton" style="height: 220px; border-radius: 14px"></div>
     </div>
 
     <EmptyState
@@ -284,6 +298,10 @@ onMounted(async () => {
                 >
                   → {{ h.goalTitle }}
                 </button>
+              </div>
+              <div v-if="h.stackTrigger || h.microVersion" style="font-size: 0.73rem; color: var(--text-muted); display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px">
+                <span v-if="h.stackTrigger">Cue: {{ h.stackTrigger }}</span>
+                <span v-if="h.microVersion">Floor: {{ h.microVersion }}</span>
               </div>
             </td>
             <td><span class="badge" :class="`badge-${h.pillar}`">{{ h.pillar }}</span></td>

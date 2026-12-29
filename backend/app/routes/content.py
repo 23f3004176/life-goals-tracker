@@ -199,3 +199,55 @@ def get_public_shared_goal(share_token: str):
     if not goal:
         return jsonify({"error": "Shared Sankalp not found or link was revoked."}), 404
     return jsonify({"goal": goal.to_public_dict()})
+
+
+@content_bp.get("/public/users/<int:user_id>")
+def get_public_profile(user_id: int):
+    """Privacy-safe creator showcase: rank, streak, focus minutes, and published blueprints only."""
+    from ..models import FocusSession, Habit, JournalEntry, User
+    from ..auth_utils import user_today
+    from .analytics import _compute_tapasya
+
+    user = db.session.get(User, user_id)
+    if not user or user.status != "active":
+        return jsonify({"error": "Aspirant profile not found."}), 404
+
+    today = user_today(user)
+    habits = Habit.query.filter_by(user_id=user.id).all()
+    habit_dates = [(h, h.completed_dates()) for h in habits]
+    best_streak = max((h.calculate_streak(dates, today=today) for h, dates in habit_dates), default=0)
+    total_checkins = sum(len(dates) for _h, dates in habit_dates)
+    goals = Goal.query.filter_by(user_id=user.id).all()
+    focus_sessions = FocusSession.query.filter_by(user_id=user.id).all()
+    xp = (
+        sum(1 for g in goals if g.status == "completed") * 100
+        + sum(sum(1 for m in g.milestones if m.completed) for g in goals) * 25
+        + total_checkins * 10
+        + JournalEntry.query.filter_by(user_id=user.id).count() * 20
+        + len(focus_sessions) * 15
+        + best_streak * 5
+    )
+    rank = _compute_tapasya(xp)
+    blueprints = (
+        GoalTemplate.query.filter_by(author_id=user.id, is_public=True)
+        .order_by(GoalTemplate.adopt_count.desc())
+        .all()
+    )
+    return jsonify(
+        {
+            "profile": {
+                "id": user.id,
+                "name": user.name,
+                "title": user.title,
+                "motto": user.motto,
+                "rankLevel": rank["level"],
+                "rankTitle": rank["title"],
+                "xp": xp,
+                "bestStreak": best_streak,
+                "totalFocusMinutes": sum(s.duration_minutes for s in focus_sessions),
+                "completedGoals": sum(1 for g in goals if g.status == "completed"),
+                "blueprints": [b.to_dict() for b in blueprints],
+            }
+        }
+    )
+

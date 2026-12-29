@@ -9,11 +9,17 @@ import { flushOfflineQueue } from '@/services/offlineQueue'
 import ToastStack from '@/components/Common/ToastStack.vue'
 import ConfirmModal from '@/components/Common/ConfirmModal.vue'
 import CelebrationBurst from '@/components/Common/CelebrationBurst.vue'
+import RouteProgress from '@/components/Common/RouteProgress.vue'
 
 const router = useRouter()
 const app = useAppStore()
 const auth = useAuthStore()
 const wakingServer = ref(false)
+const routeLoading = ref(false)
+let routeTimer = null
+let removeBeforeHook = null
+let removeAfterHook = null
+let removeErrorHook = null
 
 function onTokenRefreshed(e) {
   if (e?.detail) auth.accessToken = e.detail
@@ -69,9 +75,23 @@ onMounted(() => {
   if (navigator.onLine) {
     syncOfflineMutations()
   }
+  removeBeforeHook = router.beforeEach(() => {
+    clearTimeout(routeTimer)
+    routeTimer = setTimeout(() => { routeLoading.value = true }, 80)
+  })
+  const stopProgress = () => {
+    clearTimeout(routeTimer)
+    routeLoading.value = false
+  }
+  removeAfterHook = router.afterEach(stopProgress)
+  removeErrorHook = router.onError(stopProgress)
 })
 
 onUnmounted(() => {
+  clearTimeout(routeTimer)
+  removeBeforeHook?.()
+  removeAfterHook?.()
+  removeErrorHook?.()
   window.removeEventListener('sankalp:token-refreshed', onTokenRefreshed)
   window.removeEventListener('sankalp:auth-expired', onAuthExpired)
   window.removeEventListener('sankalp:slow-request', onSlowRequest)
@@ -84,6 +104,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <RouteProgress :active="routeLoading" />
   <transition name="wakeup-fade">
     <div v-if="wakingServer" class="wakeup-banner" role="status" aria-live="polite">
       <span class="wakeup-spinner"></span>
@@ -99,7 +120,7 @@ onUnmounted(() => {
 <style scoped>
 .wakeup-banner {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 950;
@@ -115,6 +136,11 @@ onUnmounted(() => {
   font-size: 0.84rem;
   font-weight: 600;
   max-width: calc(100vw - 32px);
+}
+@media (max-width: 768px) {
+  .wakeup-banner {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
 }
 .wakeup-spinner {
   width: 14px;

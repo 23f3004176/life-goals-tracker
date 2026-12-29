@@ -7,6 +7,8 @@ import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import LotusDivider from '@/components/Common/LotusDivider.vue'
 import PurusharthaQuiz from '@/components/Common/PurusharthaQuiz.vue'
+import LanguagePicker from '@/components/Common/LanguagePicker.vue'
+import { t } from '@/utils/i18n'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -135,6 +137,7 @@ async function enterDemo(role = 'user') {
           <a href="#faq">FAQ</a>
         </nav>
         <div class="nav-cta">
+          <LanguagePicker compact />
           <button
             class="icon-btn"
             @click="app.toggleTheme()"
@@ -160,7 +163,7 @@ async function enterDemo(role = 'user') {
       <div class="container hero-grid">
         <div class="hero-copy">
           <p class="hero-shloka sanskrit">उद्यमेन हि सिध्यन्ति कार्याणि न मनोरथैः</p>
-          <h1>Turn Big Intentions Into Daily Rituals &amp; Deep Focus</h1>
+          <h1>{{ t('hero_title') }}</h1>
           <p class="hero-desc">
             The calm, anti-hustle life OS inspired by timeless Indian wisdom.
             Balance <strong>Dharma, Artha, Kama &amp; Moksha</strong> with smart goal plans,
@@ -170,23 +173,23 @@ async function enterDemo(role = 'user') {
             <template v-if="app.demoEnabled">
               <button class="btn btn-primary btn-lg" :disabled="auth.loading" @click="enterDemo('user')">
                 <HeritageIcon name="sparkles" :size="18" />
-                Try Free Demo
+                {{ t('cta_demo') }}
               </button>
               <a href="#quiz" class="btn btn-peacock btn-lg">
                 <HeritageIcon name="lotus" :size="18" />
-                Take Balance Quiz
+                {{ t('cta_quiz') }}
               </a>
             </template>
             <template v-else>
               <router-link to="/register" class="btn btn-primary btn-lg">Begin Your Sankalp</router-link>
-              <a href="#quiz" class="btn btn-peacock btn-lg">Take Balance Quiz</a>
+              <a href="#quiz" class="btn btn-peacock btn-lg">{{ t('cta_quiz') }}</a>
             </template>
             <button type="button" class="btn btn-outline btn-lg" @click="breathOpen = true">
               <HeritageIcon name="clock" :size="18" />
-              5m Breath
+              {{ t('cta_breath') }}
             </button>
             <router-link to="/guest" class="btn btn-outline btn-lg">
-              Try Without Account
+              {{ t('cta_guest') }}
             </router-link>
           </div>
           <div class="hero-trust">
@@ -430,16 +433,18 @@ async function enterDemo(role = 'user') {
         </div>
         <div class="footer-links">
           <div>
-            <h4>Workspace</h4>
-            <router-link to="/register">Create Account</router-link>
-            <router-link to="/login">Sign In</router-link>
-            <a href="#quiz">Balance Quiz</a>
+            <h4>Free Tools</h4>
+            <router-link to="/quiz">Purushartha Quiz</router-link>
+            <router-link to="/tools/brahma-muhurta-calculator">Brahma Muhurta Calculator</router-link>
+            <router-link to="/tools/pomodoro-tanpura">Pomodoro + Tanpura</router-link>
+            <router-link to="/guest">Guest Workspace</router-link>
           </div>
           <div>
-            <h4>Modules</h4>
-            <a href="#features">Sankalp Patra</a>
-            <a href="#features">Vrata &amp; Sangha</a>
-            <a href="#features">Swadhyaya Journal</a>
+            <h4>Trust &amp; Info</h4>
+            <router-link to="/privacy">Privacy Policy</router-link>
+            <router-link to="/terms">Terms of Use</router-link>
+            <router-link to="/changelog">Changelog</router-link>
+            <router-link to="/register">Create Free Account</router-link>
           </div>
         </div>
       </div>

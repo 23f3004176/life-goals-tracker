@@ -258,6 +258,8 @@ class Habit(db.Model):
     time_of_day = db.Column(db.String(40), nullable=False, default="Morning")
     target_per_week = db.Column(db.Integer, nullable=False, default=7)
     grace_days_per_week = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    micro_version = db.Column(db.String(160), nullable=False, default="", server_default="")
+    stack_trigger = db.Column(db.String(160), nullable=False, default="", server_default="")
     goal_id = db.Column(db.Integer, db.ForeignKey("goals.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -299,6 +301,8 @@ class Habit(db.Model):
             "timeOfDay": self.time_of_day,
             "targetPerWeek": self.target_per_week,
             "graceDaysPerWeek": int(self.grace_days_per_week or 0),
+            "microVersion": self.micro_version or "",
+            "stackTrigger": self.stack_trigger or "",
             "goalId": self.goal_id,
             "goalTitle": self.linked_goal.title if self.linked_goal else None,
             "streak": self.calculate_streak(dates, today=today),

@@ -9,6 +9,7 @@ import { celebrate } from '@/utils/celebrate'
 
 const auth = useAuthStore()
 const app = useAppStore()
+const appOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://life-goals-tracker-gamma.vercel.app'
 
 const tab = ref('vrata')
 const loadingChallenges = ref(false)
@@ -320,7 +321,7 @@ onMounted(() => {
               </button>
               <a
                 class="btn btn-outline btn-sm"
-                :href="`https://wa.me/?text=${encodeURIComponent(`Join my private Sankalp Sangha circle '${circle.name}' with invite code: ${circle.inviteCode} — https://life-goals-tracker-gamma.vercel.app/app/challenges`)}`"
+                :href="`https://wa.me/?text=${encodeURIComponent(`Join my private Sankalp Sangha circle '${circle.name}' with invite code: ${circle.inviteCode} — ${appOrigin}/app/challenges`)}`"
                 target="_blank"
                 rel="noopener noreferrer"
               >
