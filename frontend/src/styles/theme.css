@@ -133,6 +133,35 @@
   --paper-grain: radial-gradient(rgba(217, 170, 78, 0.04) 1px, transparent 0);
 }
 
+/* Heritage Palette Skins (stackable over Royal Parchment & Night Darbar) */
+[data-skin='terracotta'] {
+  --sindoor: #b2432a;
+  --sindoor-hover: #90331e;
+  --peacock: #6b3d2e;
+  --gold: #c98632;
+  --gold-bright: #e3a756;
+  --pillar-dharma: #b2432a;
+  --pillar-moksha: #6b3d2e;
+}
+[data-skin='brass'] {
+  --sindoor: #8b5a14;
+  --sindoor-hover: #6e450d;
+  --peacock: #2f4858;
+  --gold: #b88a1e;
+  --gold-bright: #e0b84b;
+  --pillar-dharma: #8b5a14;
+  --pillar-artha: #b88a1e;
+}
+[data-skin='monsoon'] {
+  --sindoor: #24685e;
+  --sindoor-hover: #194d45;
+  --peacock: #133f4a;
+  --gold: #8d9f48;
+  --gold-bright: #b0c268;
+  --pillar-dharma: #24685e;
+  --pillar-kama: #3a8172;
+}
+
 /* Reset & Base */
 *,
 *::before,

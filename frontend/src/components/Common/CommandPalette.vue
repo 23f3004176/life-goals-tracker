@@ -24,6 +24,7 @@ const actions = computed(() => {
     { id: 'nav-goals', label: 'Go to Sankalp Patra (Goals)', group: 'Navigate', icon: 'target', run: () => router.push('/app/goals') },
     { id: 'nav-sadhana', label: 'Go to Daily Sadhana (Habits)', group: 'Navigate', icon: 'flame', run: () => router.push('/app/sadhana') },
     { id: 'nav-journal', label: 'Go to Swadhyaya Journal', group: 'Navigate', icon: 'book', run: () => router.push('/app/journal') },
+    { id: 'nav-rooms', label: 'Join Dhyana Sabha (Co-Focus Rooms)', group: 'Navigate', icon: 'clock', run: () => router.push('/app/rooms') },
     { id: 'nav-challenges', label: 'Go to Vrata Challenges & Sangha Circles', group: 'Navigate', icon: 'users', run: () => router.push('/app/challenges') },
     { id: 'nav-tpl', label: 'Go to Sankalp Blueprints', group: 'Navigate', icon: 'scroll', run: () => router.push('/app/templates') },
     { id: 'nav-an', label: 'Go to Drishti Analytics', group: 'Navigate', icon: 'chart', run: () => router.push('/app/analytics') },

@@ -229,7 +229,23 @@ function downloadStoryCard() {
   const link = document.createElement('a')
   link.download = 'sankalp-purushartha-story.png'
   link.href = canvas.toDataURL('image/png')
-  link.click()
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File !== 'undefined' && canvas.toBlob) {
+    canvas.toBlob(async (blob) => {
+      if (!blob) return link.click()
+      const file = new File([blob], 'sankalp-purushartha-story.png', { type: 'image/png' })
+      try {
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: 'My Purushartha Balance', text: 'Check your calm life balance on Sankalp!', files: [file] })
+          return
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return
+      }
+      link.click()
+    }, 'image/png')
+  } else {
+    link.click()
+  }
 }
 </script>
 

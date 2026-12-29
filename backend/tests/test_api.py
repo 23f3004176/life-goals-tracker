@@ -740,8 +740,8 @@ def test_v300_ai_challenges_sangha_calendar_telegram(client):
     pub_ch = client.get("/api/challenges")
     assert pub_ch.status_code == 200
     challenges = pub_ch.get_json()["challenges"]
-    assert len(challenges) == 4
-    slug = challenges[0]["slug"]
+    assert len(challenges) >= 7
+    slug = "brahma-muhurta-21"
 
     join_res = client.post(f"/api/challenges/{slug}/join", headers=h1)
     assert join_res.status_code == 201
@@ -854,3 +854,134 @@ def test_v300_ai_challenges_sangha_calendar_telegram(client):
     assert client.delete(f"/api/sangha/circles/{cid}/leave", headers=h1).status_code == 200
     assert client.delete(f"/api/sangha/circles/{cid}/leave", headers=h2).status_code == 200
     assert client.post("/api/integrations/telegram/unlink", headers=h1).status_code == 200
+
+
+def test_v310_rooms_coach_correlations_blueprints_push_magic_link(client):
+    from app.routes.auth import _create_action_token
+
+    reg1 = client.post(
+        "/api/auth/register",
+        json={"name": "Meera Test", "email": "meera31@test.local", "password": "Password@1"},
+    )
+    u1_id = reg1.get_json()["user"]["id"]
+    h1 = {"Authorization": f"Bearer {reg1.get_json()['accessToken']}"}
+
+    reg2 = client.post(
+        "/api/auth/register",
+        json={"name": "Arjun Test", "email": "arjun31@test.local", "password": "Password@2"},
+    )
+    h2 = {"Authorization": f"Bearer {reg2.get_json()['accessToken']}"}
+
+    # 1. Co-Focus Rooms (Dhyana Sabha)
+    r_pub = client.get("/api/rooms")
+    assert r_pub.status_code == 200
+    assert len(r_pub.get_json()["rooms"]) == 4
+
+    hb = client.post(
+        "/api/rooms/deep-code/heartbeat",
+        headers=h1,
+        json={"pillar": "artha", "statusNote": "API Sprint", "minutesLeft": 25},
+    )
+    assert hb.status_code == 200
+    deep = next(r for r in hb.get_json()["rooms"] if r["slug"] == "deep-code")
+    assert deep["activeCount"] == 1
+    assert deep["participants"][0]["displayName"] == "Meera"
+
+    lv = client.post("/api/rooms/deep-code/leave", headers=h1)
+    assert lv.status_code == 200
+    deep_after = next(r for r in lv.get_json()["rooms"] if r["slug"] == "deep-code")
+    assert deep_after["activeCount"] == 0
+
+    # 2. Adaptive Swadhyaya Coach + Habit x Mood Correlations + Year in Pixels
+    c0 = client.get("/api/journal/coach-prompt", headers=h1)
+    assert c0.status_code == 200
+    assert c0.get_json()["context"] == "First reflection"
+
+    hab = client.post("/api/habits", headers=h1, json={"title": "Morning Pranayama", "pillar": "moksha"})
+    hid = hab.get_json()["habit"]["id"]
+    from app.auth_utils import user_today
+    from datetime import timedelta
+
+    today = user_today()
+    d0 = today.isoformat()
+    d1 = (today - timedelta(days=1)).isoformat()
+    d2 = (today - timedelta(days=2)).isoformat()
+    client.post(f"/api/habits/{hid}/toggle", headers=h1, json={"date": d0})
+    client.post(f"/api/habits/{hid}/toggle", headers=h1, json={"date": d2})
+    client.post("/api/journal", headers=h1, json={"title": "Calm Dawn", "entryDate": d0, "mood": "calm"})
+    client.post("/api/journal", headers=h1, json={"title": "Tough Day", "entryDate": d1, "mood": "challenged"})
+    client.post("/api/journal", headers=h1, json={"title": "Grateful Walk", "entryDate": d2, "mood": "grateful"})
+
+    c1 = client.get("/api/journal/coach-prompt", headers=h1)
+    assert c1.status_code == 200
+    assert len(c1.get_json()["prompt"]) > 15
+
+    corr = client.get("/api/analytics/correlations", headers=h1)
+    assert corr.status_code == 200
+    cdata = corr.get_json()
+    assert len(cdata["yearPixels"]) == 365
+    assert cdata["bestDayOfWeek"] is not None
+    assert len(cdata["correlations"]) == 1
+    assert cdata["correlations"][0]["habitTitle"] == "Morning Pranayama"
+    assert cdata["correlations"][0]["lift"] > 1
+
+    # 3. Public Creator Blueprints (/api/blueprints)
+    bp_res = client.post(
+        "/api/blueprints",
+        headers=h1,
+        json={
+            "title": "90-Day UPSC Calm Plan",
+            "pillar": "dharma",
+            "durationDays": 90,
+            "milestones": ["Syllabus map", "Daily revision", "Mock tests"],
+        },
+    )
+    assert bp_res.status_code == 201
+    bp = bp_res.get_json()["blueprint"]
+    slug = bp["slug"]
+    assert slug and bp["authorName"] == "Meera Test"
+
+    # Public read requires zero auth
+    pub_bp = client.get(f"/api/blueprints/{slug}")
+    assert pub_bp.status_code == 200
+    assert pub_bp.get_json()["blueprint"]["adoptCount"] == 0
+
+    # Other user adopts blueprint -> adoptCount increments
+    ad = client.post(f"/api/blueprints/{slug}/adopt", headers=h2)
+    assert ad.status_code == 201
+    assert ad.get_json()["blueprint"]["adoptCount"] == 1
+    assert len(ad.get_json()["goal"]["milestones"]) == 3
+
+    # Non-owner cannot delete; owner can delete
+    assert client.delete(f"/api/blueprints/{bp['id']}", headers=h2).status_code == 403
+    assert client.delete(f"/api/blueprints/{bp['id']}", headers=h1).status_code == 200
+
+    # 4. Web Push subscription endpoints
+    ps = client.get("/api/integrations/push/status", headers=h1)
+    assert ps.status_code == 200
+    assert ps.get_json()["subscribed"] is False
+    sub = client.post(
+        "/api/integrations/push/subscribe",
+        headers=h1,
+        json={"endpoint": "https://push.example.test/sub/123", "keys": {"p256dh": "k1", "auth": "a1"}},
+    )
+    assert sub.status_code == 201
+    assert client.get("/api/integrations/push/status", headers=h1).get_json()["subscribed"] is True
+    assert client.post("/api/integrations/push/unsubscribe", headers=h1, json={}).status_code == 200
+
+    # 5. Auth providers + Magic link request & single-use confirm
+    prov = client.get("/api/auth/providers")
+    assert prov.status_code == 200
+    assert "demoEnabled" in prov.get_json()
+
+    ml_req = client.post("/api/auth/magic-link/request", json={"email": "meera31@test.local"})
+    assert ml_req.status_code == 200
+
+    with client.application.app_context():
+        raw_tok = _create_action_token(u1_id, "magic_login", ttl_minutes=20)
+    ml_ok = client.post("/api/auth/magic-link/confirm", json={"token": raw_tok})
+    assert ml_ok.status_code == 200
+    assert ml_ok.get_json()["accessToken"]
+    # Single-use replay rejected
+    assert client.post("/api/auth/magic-link/confirm", json={"token": raw_tok}).status_code == 400
+

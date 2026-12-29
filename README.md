@@ -8,8 +8,8 @@
     <a href="https://life-goals-tracker-gamma.vercel.app">
       <img src="https://img.shields.io/badge/Live_Demo-Vercel_%2B_Render-9b2c2c.svg?style=for-the-badge" alt="Live Demo" />
     </a>
-    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v3.0.0">
-      <img src="https://img.shields.io/badge/Release-v3.0.0-b68a2d.svg?style=for-the-badge" alt="Release v3.0.0" />
+    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v3.1.0">
+      <img src="https://img.shields.io/badge/Release-v3.1.0-b68a2d.svg?style=for-the-badge" alt="Release v3.1.0" />
     </a>
   </p>
 
@@ -34,9 +34,8 @@
   <p>
     <a href="https://life-goals-tracker-gamma.vercel.app"><strong>Open Live App</strong></a> •
     <a href="#preview">Preview</a> •
-    <a href="#whats-new-in-v300">What's New (v3.0.0)</a> •
-    <a href="#features">Features</a> •
-    <a href="#quick-start">Quick Start</a> •
+    <a href="#whats-new-in-v310">What's New (v3.1.0)</a> •
+    <a href="docs/LAUNCH_KIT.md">Launch Kit</a> •
     <a href="extensions/newtab/README.md">New-Tab Extension</a> •
     <a href="docs/TELEGRAM_BOT.md">Telegram Bot</a> •
     <a href="docs/CRON_SETUP.md">Cron Setup</a>
@@ -74,7 +73,7 @@
   </tr>
 </table>
 
-> Dual-theme heritage experience: **Royal Parchment** (warm ivory *bhojpatra*, sindoor vermilion, temple gold & Mayura peacock teal) and **Night Darbar** (candlelit palace dark mode). Installable as a **Progressive Web App (PWA)** with optimistic offline sync on desktop & mobile.
+> Dual-theme heritage experience: **Royal Parchment** (warm ivory *bhojpatra*, sindoor vermilion, temple gold & Mayura peacock teal) and **Night Darbar** (candlelit palace dark mode) — plus **Jaipur Terracotta**, **Varanasi Brass**, and **Kerala Monsoon** palette skins! Installable as a **Progressive Web App (PWA)** with optimistic offline sync and Web Push readiness.
 
 ---
 
@@ -90,6 +89,17 @@ Most productivity apps focus exclusively on relentless hustle. **Sankalp (सं
 | **Moksha** | मोक्ष | Wisdom & Stillness | Meditation, *Swadhyaya* reflection, equanimity |
 
 ---
+
+## What's New in v3.1.0
+
+- **Dhyana Sabha Co-Focus Rooms (`/app/rooms`):** Camera-free silent study halls (*Brahma Muhurta Dawn*, *Deep Code*, *Exam Prep Sabha*, *Quiet Reading*) with live presence heartbeats and shared focus sprints.
+- **Nada Ambient Soundscape Mixer:** Zero-asset Web Audio API synthesizer inside the Focus Timer & Rooms — mix **Tanpura Drone (Sa–Pa)**, **Brown Noise**, **Monsoon Rain**, **Soft Breath Pad**, and a **Temple Singing Bowl** chime 100% offline.
+- **1-Tap Mobile Share & WhatsApp Invites:** Native Web Share API (`navigator.share`) for `9:16` Story Cards and **Year in Pixels** posters, plus 1-tap WhatsApp invites on Sangha circles and public blueprints.
+- **Zero-Signup Guest Mode (`/guest`) & Magic-Link Auth:** Visitors can track daily habits and goals immediately in `localStorage` with zero account; passwordless **Magic Link** endpoints (`/api/auth/magic-link/*`) reuse hashed single-use `ActionToken` records.
+- **Adaptive *Swadhyaya* Coach & Habit × Mood Insights:** Contextual reflection follow-ups (`GET /api/journal/coach-prompt`), deterministic Habit × Mood lift multipliers (`GET /api/analytics/correlations`), best weekday, and a downloadable **365-Day Year in Pixels** poster card.
+- **Creator Blueprints (`/b/:slug`):** Any aspirant can publish a shareable blueprint with live adoption count and 1-click **"Clone to My Sankalp"**.
+- **Vernacular `EN / हिन्दी / Hinglish` & Seasonal Vratas:** Live locale switcher plus seasonal cohorts (*New Year 2027 Calm Reset*, *Navratri 9-Day Discipline*, *100-Day Exam Mastery*).
+- **Tactile Polish, Web Push SW & Launch Kit:** Mobile haptics, **Jaipur Terracotta / Varanasi Brass / Kerala Monsoon** skins, `sw.js` `push` & `notificationclick` handlers with VAPID subscription APIs, zero-cookie telemetry hook, and [`docs/LAUNCH_KIT.md`](docs/LAUNCH_KIT.md).
 
 ## What's New in v3.0.0
 

@@ -393,3 +393,85 @@ def delete_my_account():
     cache.delete("admin_overview_stats")
     log_activity("USER_SELF_DELETED", f"User deleted their own account: {email}", None, "warning")
     return jsonify({"message": "Your account and personal data have been permanently deleted."})
+
+
+@auth_bp.get("/providers")
+def auth_providers():
+    return jsonify(
+        {
+            "demoEnabled": bool(current_app.config.get("ENABLE_DEMO_LOGIN")),
+            "googleEnabled": bool(current_app.config.get("GOOGLE_CLIENT_ID")),
+            "magicLinkEmailEnabled": bool(
+                current_app.config.get("RESEND_API_KEY") and current_app.config.get("EMAIL_FROM")
+            ),
+            "pushEnabled": bool(
+                current_app.config.get("VAPID_PUBLIC_KEY") and current_app.config.get("VAPID_PRIVATE_KEY")
+            ),
+        }
+    )
+
+
+@auth_bp.post("/magic-link/request")
+@limiter.limit("5 per minute; 15 per hour")
+def request_magic_link():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    if not is_valid_email(email):
+        return jsonify({"error": "Please enter a valid email address."}), 400
+
+    user = User.query.filter_by(email=email).first()
+    sent = False
+    if user and user.status == "active":
+        raw_token = _create_action_token(user.id, "magic_login", ttl_minutes=20)
+        app_url = current_app.config.get("APP_BASE_URL", "")
+        magic_url = f"{app_url}/login?magic={raw_token}"
+        res = send_email(
+            user.email,
+            "Your Sankalp sign-in link",
+            f"<p>Namaste {user.name},</p><p>Tap to sign in (valid 20 minutes, single use):</p><p><a href='{magic_url}'>{magic_url}</a></p>",
+            f"Namaste {user.name},\n\nSign in to Sankalp (valid 20 min): {magic_url}",
+        )
+        sent = bool(res.get("sent"))
+        log_activity("MAGIC_LINK_REQUESTED", f"Magic sign-in requested (email_sent={sent}).", user, "info")
+
+    return jsonify(
+        {
+            "message": "If an active account matches that email, a one-time sign-in link is on the way.",
+            "sent": sent,
+            "emailConfigured": bool(current_app.config.get("RESEND_API_KEY") and current_app.config.get("EMAIL_FROM")),
+        }
+    )
+
+
+@auth_bp.post("/magic-link/confirm")
+@limiter.limit("10 per minute")
+def confirm_magic_link():
+    data = request.get_json(silent=True) or {}
+    raw_token = (data.get("token") or "").strip()
+    if not raw_token:
+        return jsonify({"error": "Magic link token is required."}), 400
+
+    rec = ActionToken.query.filter_by(
+        token_hash=_hash_token(raw_token), purpose="magic_login"
+    ).first()
+    now = utcnow()
+    expires = (
+        rec.expires_at.replace(tzinfo=timezone.utc)
+        if rec and rec.expires_at and rec.expires_at.tzinfo is None
+        else (rec.expires_at if rec else None)
+    )
+    if not rec or rec.used_at is not None or not expires or expires < now:
+        return jsonify({"error": "This sign-in link is invalid or has expired."}), 400
+
+    user = db.session.get(User, rec.user_id)
+    if not user or user.status != "active":
+        return jsonify({"error": "Account unavailable."}), 400
+
+    rec.used_at = now
+    user.email_verified = True
+    user.last_login_at = now
+    db.session.commit()
+    access, refresh = _issue_tokens(user)
+    log_activity("MAGIC_LINK_LOGIN", "Signed in via one-time magic link.", user, "success")
+    return jsonify({"user": user.to_dict(include_stats=True), "accessToken": access, "refreshToken": refresh})
+

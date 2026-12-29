@@ -6,6 +6,7 @@ import { useAppStore } from '@/stores/app'
 import api, { extractError } from '@/services/api'
 import { celebrate } from '@/utils/celebrate'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import SoundscapeMixer from '@/components/Common/SoundscapeMixer.vue'
 
 const TIMER_KEY = 'sankalp_focus_timer'
 
@@ -340,6 +341,8 @@ onUnmounted(() => {
           </optgroup>
         </select>
       </div>
+
+      <SoundscapeMixer compact style="margin-bottom: 14px" />
 
       <div v-if="completed" class="ft-complete">
         <p><strong>Session Saved (+15 XP).</strong> Lock in your momentum:</p>

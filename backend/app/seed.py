@@ -59,6 +59,33 @@ DEFAULT_CHALLENGES = [
         "duration_days": 108,
         "daily_ritual_title": "45 min uninterrupted deep craft block",
     },
+    {
+        "slug": "new-year-2027-reset-21",
+        "title": "New Year 2027 Calm Reset",
+        "devanagari": "नववर्ष संकल्प २०२७",
+        "description": "Begin 2027 gently with clarity over hustle. Show up for one tiny grounding ritual every morning for 21 days.",
+        "pillar": "dharma",
+        "duration_days": 21,
+        "daily_ritual_title": "Write 1 top intention before opening feeds",
+    },
+    {
+        "slug": "navratri-discipline-9",
+        "title": "Navratri 9-Day Discipline",
+        "devanagari": "नवरात्रि साधना",
+        "description": "Nine sacred days of sattvik focus, early sleep, mindful meals, and quiet evening reflection.",
+        "pillar": "moksha",
+        "duration_days": 9,
+        "daily_ritual_title": "10 min evening stillness & gratitude",
+    },
+    {
+        "slug": "exam-countdown-100",
+        "title": "100-Day Exam Mastery",
+        "devanagari": "एकाग्रता शतक",
+        "description": "Designed for UPSC, JEE, NEET, GATE & university aspirants building steady, anxiety-free recall daily.",
+        "pillar": "artha",
+        "duration_days": 100,
+        "daily_ritual_title": "60 min timed active recall block",
+    },
 ]
 
 

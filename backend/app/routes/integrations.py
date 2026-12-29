@@ -261,3 +261,71 @@ def telegram_webhook():
     reply = "Commands: /today | done <habit> | win: <note>"
     _send_telegram_reply(chat_id, reply)
     return jsonify({"ok": True, "reply": reply})
+
+
+@integrations_bp.get("/integrations/push/status")
+@active_user_required
+def push_status():
+    from ..models import PushSubscription
+
+    user = current_user()
+    vapid_pub = current_app.config.get("VAPID_PUBLIC_KEY", "").strip()
+    vapid_priv = current_app.config.get("VAPID_PRIVATE_KEY", "").strip()
+    count = PushSubscription.query.filter_by(user_id=user.id).count()
+    return jsonify(
+        {
+            "configured": bool(vapid_pub and vapid_priv),
+            "vapidPublicKey": vapid_pub or None,
+            "subscribed": count > 0,
+            "subscriptionCount": count,
+        }
+    )
+
+
+@integrations_bp.post("/integrations/push/subscribe")
+@active_user_required
+def push_subscribe():
+    from ..models import PushSubscription
+
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    endpoint = (data.get("endpoint") or "").strip()[:500]
+    keys = data.get("keys") or {}
+    if not endpoint.startswith("https://") and not endpoint.startswith("http://localhost"):
+        return jsonify({"error": "A valid HTTPS push endpoint is required."}), 400
+
+    existing = PushSubscription.query.filter_by(endpoint=endpoint).first()
+    if existing:
+        existing.user_id = user.id
+        existing.p256dh = str(keys.get("p256dh") or "")[:256]
+        existing.auth = str(keys.get("auth") or "")[:128]
+        existing.user_agent = (request.headers.get("User-Agent") or "")[:200]
+    else:
+        db.session.add(
+            PushSubscription(
+                user_id=user.id,
+                endpoint=endpoint,
+                p256dh=str(keys.get("p256dh") or "")[:256],
+                auth=str(keys.get("auth") or "")[:128],
+                user_agent=(request.headers.get("User-Agent") or "")[:200],
+            )
+        )
+    db.session.commit()
+    return jsonify({"subscribed": True, "message": "Smart browser reminders enabled!"}), 201
+
+
+@integrations_bp.post("/integrations/push/unsubscribe")
+@active_user_required
+def push_unsubscribe():
+    from ..models import PushSubscription
+
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    endpoint = (data.get("endpoint") or "").strip()
+    if endpoint:
+        PushSubscription.query.filter_by(user_id=user.id, endpoint=endpoint).delete()
+    else:
+        PushSubscription.query.filter_by(user_id=user.id).delete()
+    db.session.commit()
+    return jsonify({"subscribed": False, "message": "Browser reminders turned off."})
+

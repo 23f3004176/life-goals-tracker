@@ -126,3 +126,65 @@ def delete_entry(entry_id: int):
     db.session.commit()
     cache.delete(f"analytics_user_{user.id}")
     return jsonify({"message": "Reflection deleted."})
+
+
+@journal_bp.get("/coach-prompt")
+@active_user_required
+def coach_prompt():
+    """Adaptive 1-question reflection coach grounded in recent entries & mood history."""
+    user = current_user()
+    recent = (
+        JournalEntry.query.filter_by(user_id=user.id)
+        .order_by(JournalEntry.entry_date.desc(), JournalEntry.created_at.desc())
+        .limit(5)
+        .all()
+    )
+    if not recent:
+        return jsonify(
+            {
+                "prompt": "What single quiet promise would make tomorrow feel deeply worthwhile?",
+                "followUp": "Notice one small blessing already present today before writing your goal.",
+                "context": "First reflection",
+                "suggestedMood": "calm",
+            }
+        )
+
+    last = recent[0]
+    challenged_count = sum(1 for e in recent if e.mood == "challenged")
+    grateful_count = sum(1 for e in recent if e.mood in ("grateful", "calm"))
+
+    if last.mood == "challenged":
+        prompt = f"In '{last.title}' you felt challenged — what small kindness or boundary eased that weight today?"
+        follow_up = "Write down one friction you can remove tomorrow morning in under 5 minutes."
+        mood = "reflective"
+        ctx = f"Following up on {last.entry_date}"
+    elif challenged_count >= 2:
+        prompt = "The past few reflections carried extra effort. What gave you even a brief moment of relief or steadiness?"
+        follow_up = "Consider shrinking one habit to its gentlest 5-minute floor until energy returns."
+        mood = "calm"
+        ctx = f"{challenged_count} intense days recently"
+    elif last.goal_id and last.linked_goal:
+        prompt = f"You recently reflected on '{last.linked_goal.title}'. What tiny step feels easiest to enjoy next?"
+        follow_up = "Celebrate progress already made before planning the next milestone."
+        mood = "determined"
+        ctx = f"Linked to {last.linked_goal.title}"
+    elif grateful_count >= 3:
+        prompt = "Your recent entries radiate gratitude and calm. What ritual or person helped keep that glow alive?"
+        follow_up = "Name one win worth protecting for the week ahead."
+        mood = "grateful"
+        ctx = f"{grateful_count} steady reflections"
+    else:
+        prompt = f"Building on '{last.title}' ({last.entry_date}), what lesson from that day showed up again today?"
+        follow_up = "Turn that lesson into a single sentence you'd tell a close friend."
+        mood = "reflective"
+        ctx = f"Continuing from {last.entry_date}"
+
+    return jsonify(
+        {
+            "prompt": prompt,
+            "followUp": follow_up,
+            "context": ctx,
+            "suggestedMood": mood,
+        }
+    )
+

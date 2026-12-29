@@ -114,13 +114,25 @@ def main():
             page.get_by_role("button", name="Close").click()
             print("[OK] Aspirant demo login -> Dashboard cockpit, Focus Timer & calm consumer UI")
 
-            # 3b. Vrata Challenges & Sangha Circles route
+            # 3b. Guest mode (no login) + Vrata Challenges & Sangha Circles + Dhyana Sabha Co-Focus Rooms
+            ctx_guest = browser.new_context()
+            pg = ctx_guest.new_page()
+            pg.goto(f"{BASE}/guest", wait_until="networkidle")
+            assert "Zero Signup" in pg.content()
+            ctx_guest.close()
+            print("[OK] Guest Mode local workspace (no login)")
+
             page.goto(f"{BASE}/app/challenges", wait_until="networkidle")
             page.wait_for_selector(".vrata-card", timeout=10000)
             assert "21-Day Brahma Muhurta" in page.content()
             page.get_by_role("button", name="Sangha Circles").click()
             assert "Create a Private Circle" in page.content()
             print("[OK] Vrata Challenges & Sangha Circles tabs")
+
+            page.goto(f"{BASE}/app/rooms", wait_until="networkidle")
+            page.wait_for_selector(".room-card", timeout=10000)
+            assert "Brahma Muhurta Dawn" in page.content()
+            print("[OK] Dhyana Sabha co-focus rooms")
 
             # 4. Cmd+K Command Palette opens & jumps to Sadhana
             page.keyboard.press("Control+k")

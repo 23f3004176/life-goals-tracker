@@ -59,8 +59,20 @@ export function playChime(tone = 'tick') {
   }
 }
 
+export function triggerHaptic(kind = 'tick') {
+  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
+  try {
+    if (kind === 'complete') navigator.vibrate([18, 40, 28])
+    else if (kind === 'milestone' || kind === 'focus') navigator.vibrate([14, 24, 14])
+    else navigator.vibrate(10)
+  } catch {
+    // ignore unsupported haptic errors
+  }
+}
+
 export function celebrate({ xp = 0, label = '', tone = 'tick', intense = false } = {}) {
   playChime(tone)
+  triggerHaptic(tone)
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent('sankalp:celebrate', {

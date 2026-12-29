@@ -318,6 +318,14 @@ onMounted(() => {
               <button type="button" class="badge badge-gold code-btn" @click="copyCode(circle.inviteCode)">
                 <HeritageIcon name="copy" :size="12" /> {{ circle.inviteCode }}
               </button>
+              <a
+                class="btn btn-outline btn-sm"
+                :href="`https://wa.me/?text=${encodeURIComponent(`Join my private Sankalp Sangha circle '${circle.name}' with invite code: ${circle.inviteCode} — https://life-goals-tracker-gamma.vercel.app/app/challenges`)}`"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                WhatsApp
+              </a>
               <button type="button" class="btn btn-ghost btn-sm" @click="leaveCircle(circle)">Leave</button>
             </div>
           </div>

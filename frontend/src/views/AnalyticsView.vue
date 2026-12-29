@@ -7,6 +7,8 @@ import { useAppStore, PILLARS } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import Charts from '@/components/Common/Charts.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import { shareOrDownloadCanvas } from '@/utils/share'
+import { track } from '@/utils/telemetry'
 
 const router = useRouter()
 const goalsStore = useGoalsStore()
@@ -15,6 +17,7 @@ const auth = useAuthStore()
 const loading = ref(false)
 const weekly = ref(null)
 const narrative = ref(null)
+const corr = ref(null)
 
 const data = computed(() => goalsStore.analytics)
 const summary = computed(() => data.value?.summary || {})
@@ -66,13 +69,15 @@ function formatMinutes(mins) {
 async function refresh() {
   loading.value = true
   try {
-    const [, wr, nr] = await Promise.all([
+    const [, wr, nr, cr] = await Promise.all([
       goalsStore.fetchAnalytics(),
       api.get('/analytics/weekly-review').catch(() => null),
-      api.get('/ai/weekly-narrative').catch(() => null)
+      api.get('/ai/weekly-narrative').catch(() => null),
+      api.get('/analytics/correlations').catch(() => null)
     ])
     if (wr?.data) weekly.value = wr.data
     if (nr?.data) narrative.value = nr.data
+    if (cr?.data) corr.value = cr.data
   } catch (err) {
     app.toast(extractError(err, 'Could not load Drishti analytics.'), 'error')
   } finally {
@@ -80,7 +85,60 @@ async function refresh() {
   }
 }
 
-function downloadWrappedStoryCard() {
+async function downloadYearPixelsCard() {
+  const pixels = corr.value?.yearPixels || []
+  if (!pixels.length) return
+  const canvas = document.createElement('canvas')
+  canvas.width = 1080
+  canvas.height = 1350
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  ctx.fillStyle = '#FBF5E8'
+  ctx.fillRect(0, 0, 1080, 1350)
+  ctx.strokeStyle = '#C9963B'
+  ctx.lineWidth = 6
+  ctx.strokeRect(36, 36, 1008, 1278)
+
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#9C4221'
+  ctx.font = 'bold 30px Georgia, serif'
+  ctx.fillText('वर्ष चित्र · YEAR IN PIXELS', 540, 118)
+  ctx.fillStyle = '#143B40'
+  ctx.font = 'bold 48px Georgia, serif'
+  ctx.fillText(auth.user?.name || 'Aspirant', 540, 180)
+  ctx.fillStyle = '#6B5B4A'
+  ctx.font = '22px sans-serif'
+  ctx.fillText(`${corr.value.totalTrackedDays || 0} active days · ${corr.value.periodStart} → ${corr.value.periodEnd}`, 540, 224)
+
+  const palette = ['#EAE0CC', '#E6C280', '#D99152', '#3FA796', '#143B40']
+  const cols = 19
+  const cell = 38
+  const gap = 8
+  const gridW = cols * cell + (cols - 1) * gap
+  const startX = Math.round((1080 - gridW) / 2)
+  const startY = 275
+
+  pixels.forEach((p, idx) => {
+    const col = idx % cols
+    const row = Math.floor(idx / cols)
+    ctx.fillStyle = palette[p.level] || palette[0]
+    ctx.fillRect(startX + col * (cell + gap), startY + row * (cell + gap), cell, cell)
+  })
+
+  ctx.fillStyle = '#143B40'
+  ctx.font = 'italic 26px Georgia, serif'
+  ctx.fillText('Every single colored tile is a promise kept.', 540, 1245)
+  ctx.fillStyle = '#8B7968'
+  ctx.font = '20px sans-serif'
+  ctx.fillText('sankalp · Calm Life OS', 540, 1285)
+
+  const result = await shareOrDownloadCanvas(canvas, 'sankalp-year-in-pixels.png', 'My Sankalp Year in Pixels', 'Every tile is a promise kept.')
+  track('story_shared', { kind: 'year_in_pixels', result })
+  if (result === 'downloaded') app.toast('Downloaded Year in Pixels poster!', 'success')
+}
+
+async function downloadWrappedStoryCard() {
   const canvas = document.createElement('canvas')
   canvas.width = 1080
   canvas.height = 1920
@@ -167,11 +225,9 @@ function downloadWrappedStoryCard() {
   ctx.font = '26px sans-serif'
   ctx.fillText('sankalp · Calm Life OS', 540, 1775)
 
-  const link = document.createElement('a')
-  link.download = 'sankalp-wrapped-story.png'
-  link.href = canvas.toDataURL('image/png')
-  link.click()
-  app.toast('Downloaded your 9:16 Sankalp Wrapped story card!', 'success')
+  const result = await shareOrDownloadCanvas(canvas, 'sankalp-wrapped-story.png', 'My Sankalp Wrapped', 'My calm progress on Sankalp.')
+  track('story_shared', { kind: 'wrapped', result })
+  if (result === 'downloaded') app.toast('Downloaded your 9:16 Sankalp Wrapped story card!', 'success')
 }
 
 function downloadAchievementCard(badge) {
@@ -244,6 +300,9 @@ onMounted(refresh)
         <span v-if="auth.isAdmin && data?.cached" class="badge badge-gold">
           {{ app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached' }}
         </span>
+        <button class="btn btn-outline btn-sm" :disabled="!corr?.yearPixels?.length" @click="downloadYearPixelsCard">
+          <HeritageIcon name="grid" :size="14" /> Year in Pixels
+        </button>
         <button class="btn btn-peacock btn-sm" :disabled="!data" @click="downloadWrappedStoryCard">
           <HeritageIcon name="download" :size="14" /> 9:16 Story Card
         </button>
@@ -355,6 +414,33 @@ onMounted(refresh)
             </router-link>
           </div>
         </div>
+      </section>
+
+      <!-- Habit x Mood Correlations -->
+      <section v-if="corr && (corr.correlations?.length || corr.bestDayOfWeek)" class="surface-card card-pad" style="margin-top: 18px">
+        <div class="card-head">
+          <div>
+            <h3>Habit × Mood Insights</h3>
+            <p class="head-sub">Patterns spotted from your real Sadhana check-ins and Swadhyaya reflections</p>
+          </div>
+          <span v-if="corr.bestDayOfWeek" class="badge badge-gold">Best Day: {{ corr.bestDayOfWeek }}</span>
+        </div>
+        <div v-if="corr.correlations?.length" style="display: grid; gap: 10px; margin-top: 10px">
+          <div
+            v-for="c in corr.correlations"
+            :key="c.habitId"
+            style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--bg-inset); flex-wrap: wrap"
+          >
+            <div style="flex: 1; min-width: 220px">
+              <strong style="display: block; font-size: 0.92rem">{{ c.habitTitle }}</strong>
+              <span style="font-size: 0.82rem; color: var(--text-secondary)">{{ c.summary }}</span>
+            </div>
+            <span class="badge badge-success">{{ c.lift }}× calmer</span>
+          </div>
+        </div>
+        <p v-else style="font-size: 0.86rem; color: var(--text-secondary); margin-top: 8px">
+          Log a few more days of Sadhana and Swadhyaya reflections to unlock personal lift multipliers.
+        </p>
       </section>
 
       <div class="an-top" style="margin-top: 18px">

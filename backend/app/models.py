@@ -393,6 +393,11 @@ class GoalTemplate(db.Model):
     duration_days = db.Column(db.Integer, nullable=False, default=90)
     milestones_json = db.Column(db.Text, nullable=False, default="[]")
     featured = db.Column(db.Boolean, nullable=False, default=True)
+    slug = db.Column(db.String(100), unique=True, nullable=True, index=True)
+    author_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    author_name = db.Column(db.String(120), nullable=False, default="Sankalp Curated", server_default="Sankalp Curated")
+    is_public = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    adopt_count = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     def to_dict(self):
@@ -404,6 +409,7 @@ class GoalTemplate(db.Model):
             ms = []
         return {
             "id": self.id,
+            "slug": self.slug,
             "title": self.title,
             "subtitle": self.subtitle,
             "description": self.description,
@@ -414,6 +420,10 @@ class GoalTemplate(db.Model):
             "durationDays": self.duration_days,
             "milestones": ms,
             "featured": self.featured,
+            "authorId": self.author_id,
+            "authorName": self.author_name or "Sankalp Curated",
+            "isPublic": bool(self.is_public),
+            "adoptCount": int(self.adopt_count or 0),
         }
 
 
@@ -635,3 +645,34 @@ class SanghaMember(db.Model):
     joined_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = db.relationship("User", foreign_keys=[user_id])
+
+
+class FocusPresence(db.Model):
+    """Lightweight camera-free co-focus room presence heartbeat (Dhyana Sabha)."""
+
+    __tablename__ = "focus_presence"
+    __table_args__ = (db.UniqueConstraint("room_slug", "user_id", name="uq_focus_room_user"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    room_slug = db.Column(db.String(60), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    display_name = db.Column(db.String(80), nullable=False, default="Aspirant")
+    pillar = db.Column(db.String(20), nullable=False, default="artha")
+    status_note = db.Column(db.String(100), nullable=False, default="Deep Focus")
+    ends_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    last_seen_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
+class PushSubscription(db.Model):
+    """Browser Web Push (VAPID) subscription for smart PWA reminders."""
+
+    __tablename__ = "push_subscriptions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    endpoint = db.Column(db.String(500), unique=True, nullable=False)
+    p256dh = db.Column(db.String(256), nullable=False, default="")
+    auth = db.Column(db.String(128), nullable=False, default="")
+    user_agent = db.Column(db.String(200), nullable=False, default="")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+

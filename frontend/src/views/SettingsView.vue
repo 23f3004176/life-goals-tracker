@@ -63,6 +63,66 @@ const verifying = ref(false)
 const importInputRef = ref(null)
 const telegram = ref({ configured: false, linked: false, linkCode: null })
 const telegramBusy = ref(false)
+const pushState = ref({ configured: false, subscribed: false, vapidPublicKey: null })
+const pushBusy = ref(false)
+
+const SKIN_OPTIONS = [
+  { key: 'royal', label: 'Royal Classic' },
+  { key: 'terracotta', label: 'Jaipur Terracotta' },
+  { key: 'brass', label: 'Varanasi Brass' },
+  { key: 'monsoon', label: 'Kerala Monsoon' }
+]
+const activeSkin = ref((() => {
+  try { return localStorage.getItem('sankalp_skin') || 'royal' } catch { return 'royal' }
+})())
+
+function selectSkin(key) {
+  activeSkin.value = key
+  if (key === 'royal') document.documentElement.removeAttribute('data-skin')
+  else document.documentElement.setAttribute('data-skin', key)
+  try { localStorage.setItem('sankalp_skin', key) } catch { /* ignore */ }
+  app.toast(`Switched palette to ${SKIN_OPTIONS.find((s) => s.key === key)?.label || key}.`, 'success')
+}
+
+async function enableBrowserPush() {
+  if (!pushState.value.configured || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    app.toast('Web Push needs VAPID keys configured on the server.', 'info')
+    return
+  }
+  pushBusy.value = true
+  try {
+    const perm = await Notification.requestPermission()
+    if (perm !== 'granted') {
+      app.toast('Notification permission was declined.', 'warning')
+      return
+    }
+    const reg = await navigator.serviceWorker.ready
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: pushState.value.vapidPublicKey
+    })
+    await api.post('/integrations/push/subscribe', sub.toJSON())
+    pushState.value.subscribed = true
+    app.toast('Smart browser reminders enabled!', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not enable browser reminders.'), 'error')
+  } finally {
+    pushBusy.value = false
+  }
+}
+
+async function disableBrowserPush() {
+  pushBusy.value = true
+  try {
+    await api.post('/integrations/push/unsubscribe', {})
+    pushState.value.subscribed = false
+    app.toast('Browser reminders turned off.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not turn off reminders.'), 'error')
+  } finally {
+    pushBusy.value = false
+  }
+}
 
 async function exportCalendar() {
   try {
@@ -220,10 +280,14 @@ onMounted(async () => {
     app.toast(extractError(err, 'Could not load profile details.'), 'error')
   }
   try {
-    const tg = await api.get('/integrations/telegram/status')
-    telegram.value = tg.data
+    const [tg, ps] = await Promise.all([
+      api.get('/integrations/telegram/status').catch(() => null),
+      api.get('/integrations/push/status').catch(() => null)
+    ])
+    if (tg?.data) telegram.value = tg.data
+    if (ps?.data) pushState.value = ps.data
   } catch {
-    // optional integration
+    // optional integrations
   }
   await app.fetchHealth()
 })
@@ -317,7 +381,7 @@ onMounted(async () => {
 
       <div class="set-col">
         <div class="surface-card card-pad set-card">
-          <h3>Appearance Theme</h3>
+          <h3>Appearance &amp; Heritage Skins</h3>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
             <button
               type="button"
@@ -334,6 +398,18 @@ onMounted(async () => {
               @click="selectTheme('dark')"
             >
               <HeritageIcon name="moon" :size="16" /> Night Darbar
+            </button>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px">
+            <button
+              v-for="s in SKIN_OPTIONS"
+              :key="s.key"
+              type="button"
+              class="btn btn-sm"
+              :class="activeSkin === s.key ? 'btn-peacock' : 'btn-outline'"
+              @click="selectSkin(s.key)"
+            >
+              {{ s.label }}
             </button>
           </div>
         </div>
@@ -416,6 +492,29 @@ onMounted(async () => {
           </div>
           <p v-if="!telegram.configured" style="font-size: 0.76rem; color: var(--text-muted)">
             Optional server setup: set <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_WEBHOOK_SECRET</code> to activate live replies.
+          </p>
+        </div>
+
+        <div class="surface-card card-pad set-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+            <h3>Smart Browser Reminders</h3>
+            <span class="badge" :class="pushState.subscribed ? 'badge-success' : 'badge-neutral'">
+              {{ pushState.subscribed ? 'Active' : 'Off' }}
+            </span>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--text-secondary)">
+            Gentle PWA push nudges near your daily focus window with a 1-tap “Mark Done” button.
+          </p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button v-if="!pushState.subscribed" type="button" class="btn btn-peacock btn-sm" :disabled="pushBusy" @click="enableBrowserPush">
+              Enable Reminders
+            </button>
+            <button v-else type="button" class="btn btn-outline btn-sm" :disabled="pushBusy" @click="disableBrowserPush">
+              Turn Off
+            </button>
+          </div>
+          <p v-if="!pushState.configured" style="font-size: 0.76rem; color: var(--text-muted)">
+            Optional server setup: configure <code>VAPID_PUBLIC_KEY</code> &amp; <code>VAPID_PRIVATE_KEY</code> (see <code>docs/LAUNCH_KIT.md</code>).
           </p>
         </div>
       </div>

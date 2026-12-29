@@ -1,11 +1,12 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { extractError } from '@/services/api'
+import api, { extractError } from '@/services/api'
 import { useAppStore, PILLARS } from '@/stores/app'
 import { useGoalsStore } from '@/stores/goals'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
+import { copyShareText, openWhatsAppShare } from '@/utils/share'
 
 const router = useRouter()
 const app = useAppStore()
@@ -14,6 +15,17 @@ const goalsStore = useGoalsStore()
 const pillarFilter = ref('')
 const search = ref('')
 const adoptingId = ref(null)
+const showPublish = ref(false)
+const publishing = ref(false)
+const pubForm = ref({
+  title: '',
+  subtitle: '',
+  intention: '',
+  pillar: 'dharma',
+  category: 'personal',
+  durationDays: 30,
+  milestonesText: ''
+})
 
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -43,6 +55,38 @@ async function adopt(tpl) {
   }
 }
 
+async function publishBlueprint() {
+  if (pubForm.value.title.trim().length < 3) return
+  publishing.value = true
+  try {
+    const res = await api.post('/blueprints', {
+      title: pubForm.value.title.trim(),
+      subtitle: pubForm.value.subtitle.trim(),
+      intention: pubForm.value.intention.trim(),
+      pillar: pubForm.value.pillar,
+      category: pubForm.value.category,
+      durationDays: Number(pubForm.value.durationDays) || 30,
+      milestones: pubForm.value.milestonesText
+    })
+    const bp = res.data.blueprint
+    showPublish.value = false
+    pubForm.value = { title: '', subtitle: '', intention: '', pillar: 'dharma', category: 'personal', durationDays: 30, milestonesText: '' }
+    app.templates.unshift(bp)
+    const link = `${window.location.origin}/b/${bp.slug}`
+    await copyShareText(link)
+    app.toast('Published public blueprint & copied share link!', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not publish blueprint.'), 'error')
+  } finally {
+    publishing.value = false
+  }
+}
+
+function shareBlueprint(tpl) {
+  const url = tpl.slug ? `${window.location.origin}/b/${tpl.slug}` : `${window.location.origin}/app/templates`
+  openWhatsAppShare(`Try this Sankalp Blueprint: "${tpl.title}" (${tpl.durationDays} days) — ${url}`)
+}
+
 onMounted(() => app.fetchTemplates())
 </script>
 
@@ -51,7 +95,7 @@ onMounted(() => app.fetchTemplates())
     <div class="page-head">
       <div>
         <h1>Sankalp Blueprints</h1>
-        <p>Adopt timeless, pre-structured roadmaps with milestones in a single click.</p>
+        <p>Adopt timeless roadmaps in one click or publish your own shareable blueprint.</p>
       </div>
       <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
         <input
@@ -61,6 +105,9 @@ onMounted(() => app.fetchTemplates())
           aria-label="Search blueprints"
           style="width: 210px"
         />
+        <button class="btn btn-peacock btn-sm" @click="showPublish = true">
+          <HeritageIcon name="plus" :size="14" /> Publish Blueprint
+        </button>
         <div class="tabs-bar">
           <button class="tab-btn" :class="{ active: pillarFilter === '' }" @click="pillarFilter = ''">All</button>
           <button
@@ -74,6 +121,47 @@ onMounted(() => app.fetchTemplates())
           </button>
         </div>
       </div>
+    </div>
+
+    <div v-if="showPublish" class="modal-backdrop" @click.self="showPublish = false">
+      <form class="modal-card" style="max-width: 540px" @submit.prevent="publishBlueprint">
+        <div class="modal-header">
+          <h3>Publish a Creator Blueprint</h3>
+          <button type="button" class="icon-btn" @click="showPublish = false"><HeritageIcon name="x" :size="16" /></button>
+        </div>
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 10px">
+          <div class="field">
+            <label for="bp-title">Blueprint Title *</label>
+            <input id="bp-title" v-model="pubForm.title" class="input" required placeholder="e.g., 90-Day UPSC Prelims System" />
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="bp-pillar">Pillar</label>
+              <select id="bp-pillar" v-model="pubForm.pillar" class="select">
+                <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="bp-days">Duration (days)</label>
+              <input id="bp-days" v-model.number="pubForm.durationDays" type="number" min="7" max="365" class="input" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="bp-int">Intention ("Why")</label>
+            <input id="bp-int" v-model="pubForm.intention" class="input" placeholder="A calm sentence explaining why this works" />
+          </div>
+          <div class="field">
+            <label for="bp-ms">Milestones (one per line)</label>
+            <textarea id="bp-ms" v-model="pubForm.milestonesText" class="textarea" rows="4" placeholder="Map syllabus&#10;Daily revision block&#10;Complete 5 mocks"></textarea>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px">
+            <button type="button" class="btn btn-outline" @click="showPublish = false">Cancel</button>
+            <button type="submit" class="btn btn-primary" :disabled="publishing">
+              {{ publishing ? 'Publishing...' : 'Publish & Copy Link' }}
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
 
     <EmptyState
@@ -95,6 +183,10 @@ onMounted(() => app.fetchTemplates())
           <span class="badge badge-gold">{{ t.durationDays }} days</span>
         </div>
         <h3>{{ t.title }}</h3>
+        <p style="font-size: 0.78rem; color: var(--text-muted)">
+          By {{ t.authorName || 'Sankalp Curated' }}
+          <span v-if="t.adoptCount > 0"> · {{ t.adoptCount }} adopted</span>
+        </p>
         <p class="tpl-sub">{{ t.subtitle }}</p>
         <p v-if="t.intention" class="tpl-why editorial-serif">“{{ t.intention }}”</p>
         <ul class="tpl-ms">
@@ -105,15 +197,20 @@ onMounted(() => app.fetchTemplates())
             +{{ t.milestones.length - 4 }} more milestones
           </li>
         </ul>
-        <button
-          class="btn btn-primary"
-          :disabled="adoptingId === t.id"
-          @click="adopt(t)"
-          style="margin-top: auto; width: 100%"
-        >
-          <HeritageIcon name="plus" :size="15" />
-          {{ adoptingId === t.id ? 'Adopting...' : 'Adopt This Sankalp' }}
-        </button>
+        <div style="margin-top: auto; display: flex; gap: 8px">
+          <button
+            class="btn btn-primary"
+            :disabled="adoptingId === t.id"
+            @click="adopt(t)"
+            style="flex: 1"
+          >
+            <HeritageIcon name="plus" :size="15" />
+            {{ adoptingId === t.id ? 'Adopting...' : 'Adopt Sankalp' }}
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" @click="shareBlueprint(t)" title="Share on WhatsApp">
+            WhatsApp
+          </button>
+        </div>
       </article>
     </div>
   </div>

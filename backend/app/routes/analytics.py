@@ -494,3 +494,100 @@ def weekly_review():
             ],
         }
     )
+
+
+@analytics_bp.get("/correlations")
+@active_user_required
+def habit_mood_correlations():
+    """Deterministic Habit x Mood lift analysis + 365-day Year in Pixels poster grid."""
+    user = current_user()
+    today = user_today(user)
+    start_365 = today - timedelta(days=364)
+    start_iso = start_365.isoformat()
+
+    habits = Habit.query.filter_by(user_id=user.id).all()
+    entries = (
+        JournalEntry.query.filter(
+            JournalEntry.user_id == user.id,
+            JournalEntry.entry_date >= start_iso,
+        )
+        .order_by(JournalEntry.entry_date.asc())
+        .all()
+    )
+
+    positive_moods = {"calm", "grateful", "determined"}
+    mood_by_date: dict[str, str] = {}
+    for e in entries:
+        mood_by_date[e.entry_date] = e.mood
+
+    # Habit x Mood lift multipliers
+    correlations = []
+    weekday_counts = {i: 0 for i in range(7)}
+    habit_dates_map = {}
+    for h in habits:
+        dates = h.completed_dates()
+        habit_dates_map[h.id] = dates
+        for d in dates:
+            if d >= start_iso:
+                try:
+                    wd = datetime.fromisoformat(d).weekday()
+                    weekday_counts[wd] += 1
+                except ValueError:
+                    pass
+
+        if len(mood_by_date) >= 2:
+            with_habit = [mood_by_date[d] for d in mood_by_date if d in dates]
+            without_habit = [mood_by_date[d] for d in mood_by_date if d not in dates]
+            if with_habit and without_habit:
+                pos_with = sum(1 for m in with_habit if m in positive_moods) / len(with_habit)
+                pos_without = sum(1 for m in without_habit if m in positive_moods) / len(without_habit)
+                lift = round(pos_with / pos_without, 2) if pos_without > 0 else round(pos_with * 2, 2)
+                if pos_with > pos_without:
+                    correlations.append(
+                        {
+                            "habitId": h.id,
+                            "habitTitle": h.title,
+                            "pillar": h.pillar,
+                            "positivePctWith": round(pos_with * 100),
+                            "positivePctWithout": round(pos_without * 100),
+                            "lift": lift,
+                            "sampleDays": len(with_habit),
+                            "summary": f"You feel Calm/Grateful/Determined {round(pos_with * 100)}% of days you complete {h.title} (vs {round(pos_without * 100)}% without).",
+                        }
+                    )
+    correlations.sort(key=lambda c: (c["lift"], c["sampleDays"]), reverse=True)
+
+    day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    best_wd = max(weekday_counts, key=lambda k: weekday_counts[k]) if any(weekday_counts.values()) else None
+    best_day = day_names[best_wd] if best_wd is not None else None
+
+    # 365-day Year in Pixels (intensity 0..4 from habits completed + mood overlay)
+    total_habits = max(1, len(habits)) if habits else 0
+    pixels = []
+    for i in range(365):
+        day = start_365 + timedelta(days=i)
+        d_iso = day.isoformat()
+        done_count = sum(1 for ds in habit_dates_map.values() if d_iso in ds)
+        ratio = (done_count / total_habits) if total_habits else 0
+        level = 0 if done_count == 0 else (1 if ratio <= 0.25 else (2 if ratio <= 0.5 else (3 if ratio < 1 else 4)))
+        pixels.append(
+            {
+                "date": d_iso,
+                "count": done_count,
+                "level": level,
+                "mood": mood_by_date.get(d_iso),
+            }
+        )
+
+    return jsonify(
+        {
+            "correlations": correlations[:5],
+            "bestDayOfWeek": best_day,
+            "totalTrackedDays": sum(1 for p in pixels if p["count"] > 0 or p["mood"]),
+            "journalDays": len(mood_by_date),
+            "yearPixels": pixels,
+            "periodStart": start_iso,
+            "periodEnd": today.isoformat(),
+        }
+    )
+

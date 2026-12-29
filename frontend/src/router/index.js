@@ -39,6 +39,18 @@ const routes = [
     meta: { title: 'Shared Sankalp — Sangha View' }
   },
   {
+    path: '/b/:slug',
+    name: 'public-blueprint',
+    component: () => import('@/views/BlueprintPublicView.vue'),
+    meta: { title: 'Creator Blueprint — Sankalp' }
+  },
+  {
+    path: '/guest',
+    name: 'guest',
+    component: () => import('@/views/GuestWorkspaceView.vue'),
+    meta: { title: 'Guest Workspace — Try Sankalp Free' }
+  },
+  {
     path: '/app',
     component: () => import('@/components/Layout/AppShell.vue'),
     meta: { requiresAuth: true },
@@ -73,6 +85,12 @@ const routes = [
         name: 'challenges',
         component: () => import('@/views/ChallengesView.vue'),
         meta: { title: 'Vrata & Sangha — Challenges & Circles' }
+      },
+      {
+        path: 'rooms',
+        name: 'rooms',
+        component: () => import('@/views/FocusRoomsView.vue'),
+        meta: { title: 'Dhyana Sabha — Co-Focus Rooms' }
       },
       {
         path: 'templates',

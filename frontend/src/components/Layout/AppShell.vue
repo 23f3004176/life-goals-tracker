@@ -8,6 +8,7 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import CommandPalette from '@/components/Common/CommandPalette.vue'
 import FocusTimerModal from '@/components/Common/FocusTimerModal.vue'
 import { isSoundEnabled, setSoundEnabled } from '@/utils/celebrate'
+import { locale, LOCALE_OPTIONS, setLocale, t } from '@/utils/i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,14 +24,15 @@ const notifAnchorRef = ref(null)
 
 const navItems = computed(() => {
   const items = [
-    { to: '/app/dashboard', label: 'Samiksha', sub: 'Dashboard', icon: 'home' },
-    { to: '/app/goals', label: 'Sankalp Patra', sub: 'My Goals', icon: 'target' },
-    { to: '/app/sadhana', label: 'Daily Sadhana', sub: 'Habits', icon: 'flame' },
-    { to: '/app/journal', label: 'Swadhyaya', sub: 'Journal', icon: 'book' },
-    { to: '/app/challenges', label: 'Vrata & Sangha', sub: 'Challenges', icon: 'users' },
-    { to: '/app/templates', label: 'Blueprints', sub: 'Templates', icon: 'scroll' },
-    { to: '/app/analytics', label: 'Drishti', sub: 'Insights', icon: 'chart' },
-    { to: '/app/settings', label: 'Settings', sub: 'Profile', icon: 'settings' }
+    { to: '/app/dashboard', label: t('nav_dashboard'), sub: 'Dashboard', icon: 'home' },
+    { to: '/app/goals', label: t('nav_goals'), sub: 'My Goals', icon: 'target' },
+    { to: '/app/sadhana', label: t('nav_sadhana'), sub: 'Habits', icon: 'flame' },
+    { to: '/app/journal', label: t('nav_journal'), sub: 'Journal', icon: 'book' },
+    { to: '/app/rooms', label: t('nav_rooms'), sub: 'Co-Focus', icon: 'clock' },
+    { to: '/app/challenges', label: t('nav_challenges'), sub: 'Challenges', icon: 'users' },
+    { to: '/app/templates', label: t('nav_templates'), sub: 'Templates', icon: 'scroll' },
+    { to: '/app/analytics', label: t('nav_analytics'), sub: 'Insights', icon: 'chart' },
+    { to: '/app/settings', label: t('nav_settings'), sub: 'Profile', icon: 'settings' }
   ]
   if (auth.isAdmin) {
     items.unshift({ to: '/app/admin', label: 'Sabha Console', sub: 'Admin', icon: 'shield' })
@@ -118,6 +120,12 @@ function handleKeydown(e) {
 }
 
 onMounted(() => {
+  try {
+    const savedSkin = localStorage.getItem('sankalp_skin')
+    if (savedSkin && savedSkin !== 'royal') document.documentElement.setAttribute('data-skin', savedSkin)
+  } catch {
+    // ignore
+  }
   app.fetchNotifications()
   app.fetchHealth()
   document.addEventListener('click', handleDocumentClick)
@@ -172,6 +180,18 @@ onUnmounted(() => {
       </nav>
 
       <div class="sidebar-footer">
+        <div style="display: flex; gap: 4px; margin-bottom: 8px">
+          <button
+            v-for="opt in LOCALE_OPTIONS"
+            :key="opt.code"
+            type="button"
+            style="flex: 1; font-size: 0.7rem; padding: 3px 4px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); cursor: pointer; font-weight: 600"
+            :style="locale === opt.code ? 'background: rgba(230,189,104,0.28); color: #fff6e5;' : 'background: transparent; color: rgba(255,246,229,0.72);'"
+            @click="setLocale(opt.code)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
         <div class="stack-status">
           <span class="status-dot" :class="{ live: app.health?.status === 'ok' }"></span>
           <span>{{ serviceLabel }}</span>

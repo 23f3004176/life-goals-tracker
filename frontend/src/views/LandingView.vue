@@ -185,6 +185,9 @@ async function enterDemo(role = 'user') {
               <HeritageIcon name="clock" :size="18" />
               5m Breath
             </button>
+            <router-link to="/guest" class="btn btn-outline btn-lg">
+              Try Without Account
+            </router-link>
           </div>
           <div class="hero-trust">
             <span><strong>Free Core</strong></span>

@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import api, { extractError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
@@ -16,6 +17,38 @@ const email = ref('')
 const password = ref('')
 const showPw = ref(false)
 const error = ref('')
+const magicBusy = ref(false)
+
+onMounted(async () => {
+  const token = typeof route.query.magic === 'string' ? route.query.magic : ''
+  if (!token) return
+  try {
+    const res = await api.post('/auth/magic-link/confirm', { token })
+    auth._setSession(res.data)
+    app.toast(`Namaste, ${res.data.user.name}!`, 'success')
+    router.replace(res.data.user.role === 'admin' ? '/app/admin' : '/app/dashboard')
+  } catch (err) {
+    error.value = extractError(err, 'That sign-in link is invalid or expired.')
+    router.replace({ path: '/login', query: {} })
+  }
+})
+
+async function requestMagicLink() {
+  if (!email.value.trim()) {
+    error.value = 'Enter your email above to receive a one-time sign-in link.'
+    return
+  }
+  error.value = ''
+  magicBusy.value = true
+  try {
+    const res = await api.post('/auth/magic-link/request', { email: email.value.trim() })
+    app.toast(res.data.message || 'Check your inbox for your sign-in link.', 'success')
+  } catch (err) {
+    error.value = extractError(err, 'Could not request sign-in link.')
+  } finally {
+    magicBusy.value = false
+  }
+}
 
 async function handleLogin() {
   error.value = ''
@@ -110,6 +143,9 @@ async function handleDemo(role) {
           <button type="submit" class="btn btn-primary btn-lg" :disabled="auth.loading" style="width: 100%">
             {{ auth.loading ? 'Signing In...' : 'Sign In' }}
           </button>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="magicBusy" @click="requestMagicLink" style="width: 100%">
+            {{ magicBusy ? 'Sending link...' : 'Send passwordless magic link instead' }}
+          </button>
         </form>
 
         <template v-if="app.demoEnabled">
@@ -131,7 +167,8 @@ async function handleDemo(role) {
         </template>
 
         <p class="auth-switch">
-          New to Sankalp? <router-link to="/register">Begin your journey →</router-link>
+          New to Sankalp? <router-link to="/register">Begin your journey →</router-link> ·
+          <router-link to="/guest">Try as guest</router-link>
         </p>
       </div>
     </div>

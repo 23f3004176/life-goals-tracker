@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { extractError } from '@/services/api'
+import api, { extractError } from '@/services/api'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useGoalsStore } from '@/stores/goals'
 import { useAppStore } from '@/stores/app'
@@ -13,6 +13,7 @@ const router = useRouter()
 const ws = useWorkspaceStore()
 const goalsStore = useGoalsStore()
 const app = useAppStore()
+const coach = ref(null)
 
 const moods = [
   { key: 'calm', label: 'Calm' },
@@ -92,6 +93,21 @@ function toggleVoice() {
   recognition.start()
 }
 
+function useCoachPrompt() {
+  if (!coach.value) return
+  editing.value = null
+  form.value = {
+    title: coach.value.prompt.slice(0, 120),
+    entryDate: new Date().toISOString().slice(0, 10),
+    mood: coach.value.suggestedMood || 'reflective',
+    goalId: '',
+    gratitude: '',
+    wins: '',
+    lessons: ''
+  }
+  showForm.value = true
+}
+
 function openNew() {
   editing.value = null
   form.value = {
@@ -135,6 +151,7 @@ async function save() {
       app.toast('Swadhyaya entry recorded.', 'success')
     }
     showForm.value = false
+    api.get('/journal/coach-prompt').then((r) => { coach.value = r.data }).catch(() => {})
   } catch (err) {
     app.toast(extractError(err, 'Could not save reflection.'), 'error')
   }
@@ -178,7 +195,8 @@ function onSearchInput() {
 onMounted(async () => {
   await Promise.all([
     load(),
-    goalsStore.goals.length ? Promise.resolve() : goalsStore.fetchGoals().catch(() => {})
+    goalsStore.goals.length ? Promise.resolve() : goalsStore.fetchGoals().catch(() => {}),
+    api.get('/journal/coach-prompt').then((r) => { coach.value = r.data }).catch(() => {})
   ])
 })
 </script>
@@ -193,6 +211,15 @@ onMounted(async () => {
       <button class="btn btn-primary" @click="openNew">
         <HeritageIcon name="plus" :size="16" /> New Reflection
       </button>
+    </div>
+
+    <div v-if="coach?.prompt && !showForm" class="manuscript-panel" style="padding: 16px 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap">
+      <div style="flex: 1; min-width: 240px">
+        <span class="badge badge-gold">Swadhyaya Coach · {{ coach.context }}</span>
+        <p class="editorial-serif" style="font-size: 1.06rem; margin-top: 6px; color: var(--text-primary)">“{{ coach.prompt }}”</p>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px">{{ coach.followUp }}</p>
+      </div>
+      <button type="button" class="btn btn-peacock btn-sm" @click="useCoachPrompt">Reflect On This</button>
     </div>
 
     <div class="surface-card j-toolbar">
