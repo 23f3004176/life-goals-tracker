@@ -149,6 +149,19 @@ def main():
             page.get_by_role("button", name="Skip app tour").click()
             print("[OK] Aspirant demo login -> Dashboard cockpit, Focus Timer, App Preview Tour & calm consumer UI")
 
+            # 3a. Settings 5-tab sanctuary + mobile 360x800 overflow check
+            page.goto(f"{BASE}/app/settings", wait_until="networkidle")
+            assert page.locator('[role="tab"]').count() == 5
+            page.get_by_role("tab", name="Atmosphere").click()
+            assert "Heritage Color Palettes" in page.content()
+            page.get_by_role("tab", name="Data & Security").click()
+            assert "Data Sovereignty" in page.content()
+            page.set_viewport_size({"width": 360, "height": 800})
+            set_overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            assert set_overflow <= 4, f"Settings mobile overflow: {set_overflow}px"
+            page.set_viewport_size({"width": 1280, "height": 860})
+            print("[OK] Settings 5-sanctuary tabs & zero 360px mobile overflow")
+
             # 3b. Guest mode (no login) + Vrata Challenges & Sangha Circles + Dhyana Sabha Co-Focus Rooms
             ctx_guest = browser.new_context()
             pg = ctx_guest.new_page()
