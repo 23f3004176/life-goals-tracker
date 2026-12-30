@@ -75,7 +75,21 @@ def register():
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with this email already exists."}), 409
 
-    user = User(name=name[:120], email=email, role="user", status="active", title=title)
+    ref_code_in = (data.get("referralCode") or "").strip().upper()[:16]
+    referrer = (
+        User.query.filter_by(referral_code=ref_code_in).first()
+        if ref_code_in
+        else None
+    )
+    user = User(
+        name=name[:120],
+        email=email,
+        role="user",
+        status="active",
+        title=title,
+        referral_code=secrets.token_hex(4).upper(),
+        referred_by_id=referrer.id if referrer else None,
+    )
     user.set_password(password)
     user.last_login_at = utcnow()
     db.session.add(user)
@@ -328,6 +342,10 @@ def update_profile():
         user.daily_focus_time = (data["dailyFocusTime"] or "").strip()[:40]
     if "digestEnabled" in data:
         user.digest_enabled = bool(data["digestEnabled"])
+    if "preferredLocale" in data:
+        loc = (data["preferredLocale"] or "en").strip().lower()
+        if loc in ("en", "hi", "hinglish", "mr", "ta", "te", "bn", "kn", "gu"):
+            user.preferred_locale = loc
     if "timezone" in data:
         from ..auth_utils import is_valid_timezone
         from ..extensions import cache
@@ -401,6 +419,7 @@ def auth_providers():
         {
             "demoEnabled": bool(current_app.config.get("ENABLE_DEMO_LOGIN")),
             "googleEnabled": bool(current_app.config.get("GOOGLE_CLIENT_ID")),
+            "googleClientId": current_app.config.get("GOOGLE_CLIENT_ID") or None,
             "magicLinkEmailEnabled": bool(
                 current_app.config.get("RESEND_API_KEY") and current_app.config.get("EMAIL_FROM")
             ),
@@ -571,3 +590,94 @@ def google_sign_in():
     return jsonify({"user": user.to_dict(include_stats=True), "accessToken": access, "refreshToken": refresh})
 
 
+@auth_bp.get("/referrals")
+@active_user_required
+def get_referrals():
+    """Return user's referral invite code, signup count, and unlocked cosmetic skins."""
+    import secrets
+
+    user = current_user()
+    if not user.referral_code:
+        user.referral_code = f"SKP-{secrets.token_hex(3).upper()}"
+        db.session.commit()
+
+    referred_count = User.query.filter_by(referred_by_id=user.id).count()
+    rewards = ["Founding Aspirant"]
+    unlocked_skins = ["terracotta", "brass", "monsoon"]
+    if referred_count >= 1:
+        rewards.append("Mysore Sandalwood")
+        unlocked_skins.append("sandalwood")
+    if referred_count >= 2:
+        rewards.append("Ladakh Slate")
+        unlocked_skins.append("ladakh")
+    if referred_count >= 3:
+        rewards.append("Hampi Sandstone")
+        unlocked_skins.append("hampi")
+
+    return jsonify(
+        {
+            "referralCode": user.referral_code,
+            "referredCount": referred_count,
+            "rewards": rewards,
+            "unlockedSkins": unlocked_skins,
+            "nextThreshold": 3 if referred_count < 3 else None,
+        }
+    )
+
+
+@auth_bp.get("/tokens")
+@active_user_required
+def list_api_tokens():
+    """List Personal Access Tokens (metadata only, never hashes)."""
+    from ..models import ApiToken
+
+    user = current_user()
+    tokens = ApiToken.query.filter_by(user_id=user.id).order_by(ApiToken.created_at.desc()).all()
+    return jsonify({"tokens": [t.to_dict() for t in tokens]})
+
+
+@auth_bp.post("/tokens")
+@active_user_required
+@limiter.limit("10 per minute")
+def create_api_token():
+    """Create a Personal Access Token (skp_...) — raw token is returned exactly once."""
+    import secrets
+    from ..models import ApiToken
+
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    label = (data.get("name") or data.get("label") or "").strip()[:100]
+    if len(label) < 2:
+        return jsonify({"error": "Please give this token a short name (at least 2 characters)."}), 400
+
+    existing_count = ApiToken.query.filter_by(user_id=user.id).count()
+    if existing_count >= 10:
+        return jsonify({"error": "Maximum of 10 active Personal Access Tokens reached."}), 400
+
+    raw_token = f"skp_{secrets.token_urlsafe(32)}"
+    rec = ApiToken(
+        user_id=user.id,
+        name=label,
+        token_prefix=raw_token[:10],
+        token_hash=_hash_token(raw_token),
+    )
+    db.session.add(rec)
+    db.session.commit()
+    log_activity("API_TOKEN_CREATED", f"Created Personal Access Token '{label}'.", user, "info")
+    return jsonify({"token": raw_token, "record": rec.to_dict()}), 201
+
+
+@auth_bp.delete("/tokens/<int:token_id>")
+@active_user_required
+def revoke_api_token(token_id: int):
+    from ..models import ApiToken
+
+    user = current_user()
+    rec = ApiToken.query.filter_by(id=token_id, user_id=user.id).first()
+    if not rec:
+        return jsonify({"error": "Token not found."}), 404
+    label = rec.name
+    db.session.delete(rec)
+    db.session.commit()
+    log_activity("API_TOKEN_REVOKED", f"Revoked Personal Access Token '{label}'.", user, "warning")
+    return jsonify({"message": "Token revoked.", "id": token_id})

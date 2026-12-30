@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { createRouter, createMemoryHistory } from 'vue-router'
 import PurusharthaQuiz from '@/components/Common/PurusharthaQuiz.vue'
 import GoalDecomposerModal from '@/components/Goals/GoalDecomposerModal.vue'
 import api from '@/services/api'
@@ -24,8 +25,16 @@ describe('v3.0.0 Consumer Launch Components', () => {
   })
 
   it('PurusharthaQuiz completes 4 questions, computes balance & persists to localStorage', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/register', name: 'register', component: { template: '<div />' } }
+      ]
+    })
     const wrapper = mount(PurusharthaQuiz, {
       global: {
+        plugins: [router],
         stubs: {
           'router-link': { template: '<a><slot /></a>' },
           HeritageIcon: true

@@ -110,7 +110,11 @@ def main():
             assert "Public Roadmap" in page.content()
             page.goto(f"{BASE}/status", wait_until="networkidle")
             assert "System Status" in page.content()
-            print("[OK] Forgot password, Quiz, SEO tools & Trust/Status pages")
+            page.goto(f"{BASE}/blueprints", wait_until="networkidle")
+            assert "Community Sankalp Blueprints" in page.content()
+            page.goto(f"{BASE}/api/docs", wait_until="networkidle")
+            assert "Sankalp API Reference" in page.content()
+            print("[OK] Forgot password, Quiz, SEO tools, Blueprints, API Docs & Trust/Status pages")
 
             # 2b. Multi-viewport horizontal overflow check (mobile 360, tablet 768, TV 1920)
             for vw, vh, label in ((360, 800, "mobile"), (768, 1024, "tablet"), (1920, 1080, "TV")):
@@ -131,6 +135,10 @@ def main():
             assert "Today’s Sadhana Rituals" in dash_html
             assert "Flask API Live" not in dash_html
             assert "Redis + Celery Live" not in dash_html
+            page.set_viewport_size({"width": 360, "height": 800})
+            dash_overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            assert dash_overflow <= 4, f"Dashboard mobile overflow: {dash_overflow}px"
+            page.set_viewport_size({"width": 1280, "height": 860})
             page.get_by_role("button", name="Focus 25m").click()
             page.get_by_role("dialog", name="Dhyana Focus Timer").wait_for(timeout=5000)
             assert "25:00" in page.content()

@@ -752,8 +752,15 @@ onUnmounted(() => {
   .topbar-sep {
     display: none;
   }
+  .topbar-actions {
+    gap: 6px;
+    flex-shrink: 1;
+    min-width: 0;
+  }
   .app-main {
     padding: 16px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+    min-width: 0;
+    max-width: 100vw;
   }
   .mobile-bottom-nav {
     display: grid;
@@ -792,6 +799,16 @@ onUnmounted(() => {
   }
   .mbn-focus {
     color: var(--peacock);
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar-lang {
+    display: none;
+  }
+  .topbar-brand {
+    font-size: 0.92rem;
+    white-space: nowrap;
   }
 }
 </style>

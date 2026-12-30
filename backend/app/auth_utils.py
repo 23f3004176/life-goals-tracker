@@ -33,7 +33,31 @@ def is_valid_timezone(name: str) -> bool:
         return False
 
 
+def _resolve_pat_user() -> User | None:
+    import hashlib
+    from flask import request
+    from .models import ApiToken, utcnow
+
+    auth_hdr = request.headers.get("Authorization", "")
+    if not auth_hdr.startswith("Bearer skp_"):
+        return None
+    raw = auth_hdr[7:].strip()
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    tok = ApiToken.query.filter_by(token_hash=digest).first()
+    if not tok:
+        return None
+    user = db.session.get(User, tok.user_id)
+    if not user or user.status != "active":
+        return None
+    tok.last_used_at = utcnow()
+    db.session.commit()
+    return user
+
+
 def current_user() -> User | None:
+    pat_user = _resolve_pat_user()
+    if pat_user is not None:
+        return pat_user
     ident = get_jwt_identity()
     if ident is None:
         return None
@@ -51,6 +75,9 @@ def _is_token_version_valid(user: User) -> bool:
 def active_user_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
+        pat_user = _resolve_pat_user()
+        if pat_user is not None:
+            return fn(*args, **kwargs)
         verify_jwt_in_request()
         user = current_user()
         if not user:

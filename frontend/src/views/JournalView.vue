@@ -16,6 +16,29 @@ const ws = useWorkspaceStore()
 const goalsStore = useGoalsStore()
 const app = useAppStore()
 const coach = ref(null)
+const chatOpen = ref(false)
+const chatMessages = ref([])
+const chatInput = ref('')
+const chatBusy = ref(false)
+
+async function sendCoachMessage() {
+  const text = chatInput.value.trim()
+  if (!text || chatBusy.value) return
+  chatMessages.value.push({ role: 'user', content: text })
+  chatInput.value = ''
+  chatBusy.value = true
+  try {
+    const res = await api.post('/ai/coach-chat', { messages: chatMessages.value.slice(-6) })
+    chatMessages.value.push({
+      role: 'assistant',
+      content: res.data?.reply || 'Take one calm breath — what small step feels kind today?'
+    })
+  } catch (err) {
+    app.toast(extractError(err, 'Coach could not respond right now.'), 'error')
+  } finally {
+    chatBusy.value = false
+  }
+}
 
 async function exportMarkdown() {
   try {
@@ -243,7 +266,44 @@ onMounted(async () => {
         <p class="editorial-serif" style="font-size: 1.06rem; margin-top: 6px; color: var(--text-primary)">“{{ coach.prompt }}”</p>
         <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px">{{ coach.followUp }}</p>
       </div>
-      <button type="button" class="btn btn-peacock btn-sm" @click="useCoachPrompt">Reflect On This</button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button type="button" class="btn btn-outline btn-sm" @click="chatOpen = !chatOpen">
+          {{ chatOpen ? 'Hide Coach Chat' : 'Talk to Coach (3-Turn)' }}
+        </button>
+        <button type="button" class="btn btn-peacock btn-sm" @click="useCoachPrompt">Reflect On This</button>
+      </div>
+    </div>
+
+    <div v-if="chatOpen" class="surface-card card-pad" style="margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <strong>Swadhyaya Coach · 30-Day Memory</strong>
+        <button type="button" class="btn btn-ghost btn-sm" @click="chatMessages = []">Clear</button>
+      </div>
+      <div v-if="!chatMessages.length" style="font-size: 0.84rem; color: var(--text-muted)">
+        Ask anything about your energy, streaks, or focus — your coach reflects on the last 30 days of habits, Dhyana, and moods.
+      </div>
+      <div v-else style="display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto">
+        <div
+          v-for="(m, idx) in chatMessages"
+          :key="idx"
+          style="padding: 9px 12px; border-radius: 12px; font-size: 0.86rem; line-height: 1.45"
+          :style="m.role === 'user' ? 'background: var(--bg-inset); align-self: flex-end; max-width: 85%' : 'background: color-mix(in srgb, var(--gold) 12%, var(--bg-surface)); border: 1px solid var(--border); max-width: 90%'"
+        >
+          {{ m.content }}
+        </div>
+      </div>
+      <form @submit.prevent="sendCoachMessage" style="display: flex; gap: 8px; flex-wrap: wrap">
+        <input
+          v-model="chatInput"
+          class="input"
+          placeholder="e.g., I felt scattered this week — how do I reset gently?"
+          style="flex: 1; min-width: 200px"
+          :disabled="chatBusy"
+        />
+        <button type="submit" class="btn btn-primary btn-sm" :disabled="chatBusy || !chatInput.trim()">
+          {{ chatBusy ? 'Thinking...' : 'Reflect' }}
+        </button>
+      </form>
     </div>
 
     <div class="surface-card j-toolbar">

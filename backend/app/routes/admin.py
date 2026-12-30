@@ -410,3 +410,80 @@ def export_platform_csv():
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=sankalp_platform_goals.csv"},
     )
+
+
+@admin_bp.get("/cohorts")
+@admin_required
+def founder_cohorts():
+    """Founder retention, adoption, push opt-in, and referral funnel metrics."""
+    from datetime import timedelta, timezone
+    from ..models import PushSubscription
+
+    def _to_utc(dt):
+        if not dt:
+            return None
+        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+    now = utcnow()
+    users = User.query.all()
+    total = len(users)
+    d1_active = sum(1 for u in users if _to_utc(u.last_login_at) and _to_utc(u.last_login_at) >= now - timedelta(days=1))
+    d7_active = sum(1 for u in users if _to_utc(u.last_login_at) and _to_utc(u.last_login_at) >= now - timedelta(days=7))
+    d30_active = sum(1 for u in users if _to_utc(u.last_login_at) and _to_utc(u.last_login_at) >= now - timedelta(days=30))
+    referred_count = sum(1 for u in users if u.referred_by_id is not None)
+    push_users = db.session.query(func.count(func.distinct(PushSubscription.user_id))).scalar() or 0
+    top_bps = (
+        GoalTemplate.query.order_by(GoalTemplate.adopt_count.desc())
+        .limit(5)
+        .all()
+    )
+    return jsonify(
+        {
+            "totalUsers": total,
+            "active1d": d1_active,
+            "active7d": d7_active,
+            "active30d": d30_active,
+            "retention7dPct": round((d7_active / total) * 100) if total else 0,
+            "retention30dPct": round((d30_active / total) * 100) if total else 0,
+            "referredSignups": referred_count,
+            "pushOptInUsers": push_users,
+            "pushOptInPct": round((push_users / total) * 100) if total else 0,
+            "topBlueprints": [
+                {"slug": b.slug, "title": b.title, "pillar": b.pillar, "adoptCount": int(b.adopt_count or 0)}
+                for b in top_bps
+            ],
+        }
+    )
+
+
+@admin_bp.get("/moderation")
+@admin_required
+def list_moderation_reports():
+    from ..models import BlueprintReport
+
+    reports = BlueprintReport.query.order_by(BlueprintReport.created_at.desc()).limit(100).all()
+    return jsonify({"reports": [r.to_dict() for r in reports]})
+
+
+@admin_bp.patch("/moderation/<int:report_id>")
+@admin_required
+def resolve_moderation_report(report_id: int):
+    from ..models import BlueprintReport
+
+    rep = db.session.get(BlueprintReport, report_id)
+    if not rep:
+        return jsonify({"error": "Report not found."}), 404
+    data = request.get_json(silent=True) or {}
+    action = (data.get("action") or "dismiss").strip().lower()
+    if action == "unpublish" and rep.template:
+        rep.template.is_public = False
+        rep.status = "resolved"
+        cache.delete("public_goal_templates")
+    elif action == "resolve":
+        rep.status = "resolved"
+    else:
+        rep.status = "dismissed"
+    db.session.commit()
+    log_activity("MODERATION_ACTION", f"Report #{rep.id} -> {rep.status} ({action})", current_user(), "admin")
+    return jsonify({"report": rep.to_dict()})
+

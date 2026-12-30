@@ -53,6 +53,7 @@ describe('v3.1.0 World-Class Features', () => {
     expect(wrapper.findAll('input[type="range"]').length).toBe(4)
     expect(wrapper.text()).toContain('Tanpura')
     expect(wrapper.text()).toContain('Monsoon Rain')
-    expect(wrapper.findAll('.preset-pill').length).toBe(4)
+    expect(wrapper.findAll('.preset-row .preset-pill').length).toBe(6)
+    expect(wrapper.findAll('.bell-row .preset-pill').length).toBe(4)
   })
 })

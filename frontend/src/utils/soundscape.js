@@ -3,6 +3,7 @@
  * Layers: Tanpura Drone (Sa–Pa), Brown Noise, Monsoon Rain, and Soft Harmonic Pad.
  */
 let audioCtx = null
+let bellCtx = null
 let masterGain = null
 let nodes = null
 let bellTimer = null
@@ -11,6 +12,8 @@ const PRESETS = {
   off: { tanpura: 0, brown: 0, rain: 0, pad: 0, bellMinutes: 0 },
   dawn: { tanpura: 0.35, brown: 0, rain: 0.15, pad: 0.3, bellMinutes: 10 },
   deep: { tanpura: 0.12, brown: 0.45, rain: 0.25, pad: 0.1, bellMinutes: 0 },
+  dusk: { tanpura: 0.28, brown: 0.1, rain: 0.22, pad: 0.35, bellMinutes: 10 },
+  om: { tanpura: 0.5, brown: 0, rain: 0.08, pad: 0.4, bellMinutes: 5 },
   night: { tanpura: 0.2, brown: 0.15, rain: 0.45, pad: 0.25, bellMinutes: 0 }
 }
 
@@ -41,7 +44,8 @@ export function playTempleBell() {
   const AudioCtor = window.AudioContext || window.webkitAudioContext
   if (!AudioCtor) return
   try {
-    const ctx = audioCtx || new AudioCtor()
+    const ctx = audioCtx || bellCtx || (bellCtx = new AudioCtor())
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
     const now = ctx.currentTime
     ;[216, 432, 648].forEach((freq, idx) => {
       const osc = ctx.createOscillator()

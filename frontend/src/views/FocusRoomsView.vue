@@ -6,11 +6,13 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import SoundscapeMixer from '@/components/Common/SoundscapeMixer.vue'
 import { celebrate } from '@/utils/celebrate'
 import { playTempleBell } from '@/utils/soundscape'
+import { acquireWakeLock, releaseWakeLock } from '@/utils/wakeLock'
 import { track } from '@/utils/telemetry'
 import { t } from '@/utils/i18n'
 
 const app = useAppStore()
 const rooms = ref([])
+const nextGlobalSprint = ref(null)
 const loading = ref(false)
 const activeSlug = ref('')
 const statusNote = ref('Deep Focus')
@@ -19,16 +21,47 @@ const secondsLeft = ref(25 * 60)
 const running = ref(false)
 const floatingReactions = ref([])
 let reactionSeq = 0
+let lastEventId = 0
 let timerHandle = null
 let heartbeatHandle = null
+let eventsHandle = null
 
-function sendReaction(glyph) {
+function spawnReaction(glyph) {
   const id = ++reactionSeq
   const left = 18 + Math.round(Math.random() * 64)
   floatingReactions.value.push({ id, glyph, left })
   setTimeout(() => {
     floatingReactions.value = floatingReactions.value.filter((r) => r.id !== id)
   }, 1900)
+}
+
+async function sendReaction(glyph) {
+  spawnReaction(glyph)
+  if (!activeSlug.value) return
+  try {
+    const res = await api.post(`/rooms/${activeSlug.value}/react`, { glyph })
+    if (res.data?.reaction?.id && res.data.reaction.id > lastEventId) {
+      lastEventId = res.data.reaction.id
+    }
+  } catch {
+    // non-blocking optimistic reaction
+  }
+}
+
+async function pollRoomEvents() {
+  if (!activeSlug.value) return
+  try {
+    const res = await api.get(`/rooms/${activeSlug.value}/events`, {
+      params: { since_id: lastEventId }
+    })
+    const list = res.data?.reactions || []
+    for (const ev of list) {
+      if (ev.id > lastEventId) lastEventId = ev.id
+      spawnReaction(ev.glyph)
+    }
+  } catch {
+    // silent polling retry
+  }
 }
 
 const activeRoom = computed(() => rooms.value.find((r) => r.slug === activeSlug.value) || null)
@@ -44,6 +77,7 @@ async function loadRooms() {
   try {
     const res = await api.get('/rooms')
     rooms.value = res.data.rooms || []
+    nextGlobalSprint.value = res.data.nextGlobalSprint || null
   } catch (err) {
     app.toast(extractError(err, 'Could not load focus rooms.'), 'error')
   } finally {
@@ -61,26 +95,37 @@ async function sendHeartbeat(slug) {
       minutesLeft: minsLeft
     })
     rooms.value = res.data.rooms || rooms.value
+    if (res.data.nextGlobalSprint) nextGlobalSprint.value = res.data.nextGlobalSprint
   } catch {
     // non-fatal presence refresh
   }
+}
+
+function toggleRoomRunning() {
+  running.value = !running.value
+  if (running.value) acquireWakeLock()
+  else releaseWakeLock()
 }
 
 async function joinRoom(room) {
   activeSlug.value = room.slug
   secondsLeft.value = selectedMinutes.value * 60
   running.value = true
+  lastEventId = 0
+  acquireWakeLock()
   playTempleBell()
   track('room_joined', { room: room.slug })
   await sendHeartbeat(room.slug)
 
   clearInterval(timerHandle)
   clearInterval(heartbeatHandle)
+  clearInterval(eventsHandle)
   timerHandle = setInterval(async () => {
     if (!running.value) return
     if (secondsLeft.value <= 1) {
       secondsLeft.value = 0
       running.value = false
+      releaseWakeLock()
       clearInterval(timerHandle)
       celebrate({ xp: 15, label: 'Sabha Focus Complete', tone: 'focus', intense: true })
       try {
@@ -100,14 +145,18 @@ async function joinRoom(room) {
   heartbeatHandle = setInterval(() => {
     if (activeSlug.value) sendHeartbeat(activeSlug.value)
   }, 30000)
+
+  eventsHandle = setInterval(pollRoomEvents, 5000)
 }
 
 async function leaveActiveRoom() {
   const prev = activeSlug.value
   activeSlug.value = ''
   running.value = false
+  releaseWakeLock()
   clearInterval(timerHandle)
   clearInterval(heartbeatHandle)
+  clearInterval(eventsHandle)
   if (prev) {
     try {
       const res = await api.post(`/rooms/${prev}/leave`)
@@ -120,8 +169,10 @@ async function leaveActiveRoom() {
 
 onMounted(loadRooms)
 onUnmounted(() => {
+  releaseWakeLock()
   clearInterval(timerHandle)
   clearInterval(heartbeatHandle)
+  clearInterval(eventsHandle)
   if (activeSlug.value) {
     api.post(`/rooms/${activeSlug.value}/leave`).catch(() => {})
   }
@@ -138,6 +189,19 @@ onUnmounted(() => {
       <button class="btn btn-outline btn-sm" :disabled="loading" @click="loadRooms">
         <HeritageIcon name="refresh" :size="14" /> {{ t('btn_refresh') }}
       </button>
+    </div>
+
+    <div v-if="nextGlobalSprint" class="surface-card card-pad" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap">
+      <div>
+        <span class="badge badge-gold">Daily Global Ritual</span>
+        <strong style="margin-left: 8px">{{ nextGlobalSprint.title || 'Global Brahma Muhurta Sprint' }}</strong>
+      </div>
+      <span class="muted" style="font-size: 0.84rem">
+        {{ nextGlobalSprint.timeIst || '06:00 AM IST daily' }}
+        <template v-if="nextGlobalSprint.minutesUntil">
+          · in {{ Math.floor(nextGlobalSprint.minutesUntil / 60) }}h {{ nextGlobalSprint.minutesUntil % 60 }}m
+        </template>
+      </span>
     </div>
 
     <div v-if="activeRoom" class="manuscript-panel active-room">
@@ -159,7 +223,7 @@ onUnmounted(() => {
       </div>
 
       <div class="active-room-actions" style="flex-wrap: wrap; align-items: center">
-        <button class="btn btn-primary btn-sm" @click="running = !running">
+        <button class="btn btn-primary btn-sm" @click="toggleRoomRunning">
           {{ running ? 'Pause' : 'Resume' }}
         </button>
         <button class="btn btn-outline btn-sm" @click="leaveActiveRoom">Leave Room</button>

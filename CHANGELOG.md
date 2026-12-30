@@ -4,6 +4,25 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [4.0.0] — 2026-12-30
+
+### Fixed
+- **AudioContext Leak in Temple Bell:** Cached singleton `bellCtx` inside `soundscape.js` so repeated chimes never exhaust browser audio contexts.
+- **Magic-Link Guest Migration:** `LoginView.vue` now runs `migrateGuestDataToAccount()` after passwordless magic-link and Google Sign-In confirmation.
+- **Immediate PAT Revocation:** Removed stale `flask.g` caching inside `_resolve_pat_user()` so revoked Personal Access Tokens return `401` immediately even inside shared app contexts.
+
+### Added
+- **Community Blueprints Gallery (`/blueprints` & `/blueprints/:category`):** Public searchable gallery with pillar/category/sort filtering, moderation reporting (`POST /api/blueprints/<slug>/report`), keyword/spam filter (`moderation.py`), and 1-click Adopt.
+- **Raster PNG Social Preview Cards:** Pure-stdlib `1200×630` PNG generator (`og_png.py`) powering `GET /api/og/share/<token>.png` and `GET /api/og/blueprint/<slug>.png` (zero Pillow/Cairo dep).
+- **Kshama (Gentle Comeback) & Live Dinacharya Flow:** Zero-shame comeback card with 1-tap 2-minute floor completion, active time-of-day `"Now"` slot highlight, and `← / →` slot movers in `DashboardView.vue`.
+- **3-Turn *Swadhyaya* Coach Chat & Tailored Starter Bundles:** `POST /api/ai/coach-chat` (recalling 30-day mood/focus/habit memory) and `POST /api/ai/starter-bundle` (1 goal + 2 micro-habits wired into `PurusharthaQuiz.vue`).
+- **Live Co-Focus Reactions & Global Dawn Sprint:** Persistent ephemeral `RoomReaction` events (`POST /api/rooms/<slug>/react`, `GET /api/rooms/<slug>/events?since_id=`) polled every 5s, daily 06:00 AM IST sprint countdown, and Screen Wake Lock (`wakeLock.js`).
+- **Soundscape Upgrades & Gentle PWA Install Prompt:** Added `Sandhya Dusk` & `Om Resonance` presets, interval singing-bowl selector (`Off / 5m / 10m / 15m`), `PwaInstallPrompt.vue` (shown only after completing a ritual), and `onErrorCaptured` global error boundary in `App.vue`.
+- **Google Sign-In UI, `webcal://` Feed, Referrals & Unlockable Skins:** Dynamic GIS button on `LoginView.vue` (when `GOOGLE_CLIENT_ID` is configured), auto-syncing `GET /api/calendar/feed/<token>.ics` with rotation, `?ref=` referral tracking (`GET /api/auth/referrals`), and 3 unlockable heritage skins (*Mysore Sandalwood*, *Ladakh Slate*, *Hampi Sandstone*).
+- **Personal Access Tokens & OpenAPI Reference:** Hashed `skp_...` PAT CRUD (`GET/POST/DELETE /api/auth/tokens`), `GET /api/openapi.json`, self-contained `GET /api/docs`, and `docs/WHATSAPP_BOT.md`.
+- **Sabha Founder Cohorts & Moderation Queue:** `GET /api/admin/cohorts` (`D1/D7/D30`, retention %, referred signups, push opt-in, top blueprints) and `GET/PATCH /api/admin/moderation` wired into `AdminView.vue`, plus Alembic migration `b7e4c9a1d503`.
+- **Ethical *Sankalp Dakshina* Pledge:** Transparent zero-ads forever-free card in `SettingsView.vue` noting optional future Razorpay/Stripe keys.
+
 ## [3.3.0] — 2026-12-29
 
 ### Fixed

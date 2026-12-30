@@ -2,11 +2,13 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from ..extensions import db, limiter
-from ..models import FocusPresence, PURUSHARTHAS, utcnow
+from ..models import FocusPresence, RoomReaction, PURUSHARTHAS, utcnow
 from ..auth_utils import active_user_required, current_user
+from ..moderation import contains_abuse
 from ..validators import parse_int
 
 rooms_bp = Blueprint("rooms", __name__, url_prefix="/api/rooms")
+_ALLOWED_GLYPHS = ("🙏", "🔥", "🌸", "🪷", "✨")
 
 CURATED_ROOMS = [
     {
@@ -45,9 +47,26 @@ CURATED_ROOMS = [
 _ROOM_SLUGS = {r["slug"] for r in CURATED_ROOMS}
 
 
+def _next_global_sprint() -> dict:
+    """Next scheduled daily 06:00 AM IST (00:30 UTC) global silent dawn sprint."""
+    now_utc = utcnow()
+    cand = now_utc.replace(hour=0, minute=30, second=0, microsecond=0)
+    if cand <= now_utc:
+        cand += timedelta(days=1)
+    return {
+        "title": "Global Brahma Muhurta Sprint",
+        "timeIst": "06:00 AM IST daily",
+        "roomSlug": "brahma-muhurta",
+        "startsAt": cand.isoformat(),
+        "minutesUntil": max(1, int((cand - now_utc).total_seconds() // 60)),
+    }
+
+
 def _prune_stale(now: datetime):
     cutoff = now - timedelta(seconds=95)
     FocusPresence.query.filter(FocusPresence.last_seen_at < cutoff).delete()
+    react_cutoff = now - timedelta(seconds=45)
+    RoomReaction.query.filter(RoomReaction.created_at < react_cutoff).delete()
 
 
 def _serialize_rooms(viewer_id: int | None = None) -> list[dict]:
@@ -87,7 +106,12 @@ def _serialize_rooms(viewer_id: int | None = None) -> list[dict]:
 @jwt_required(optional=True)
 def list_rooms():
     user = current_user()
-    return jsonify({"rooms": _serialize_rooms(user.id if user else None)})
+    return jsonify(
+        {
+            "rooms": _serialize_rooms(user.id if user else None),
+            "nextGlobalSprint": _next_global_sprint(),
+        }
+    )
 
 
 @rooms_bp.post("/<string:slug>/heartbeat")
@@ -102,18 +126,21 @@ def room_heartbeat(slug: str):
     if pillar not in PURUSHARTHAS:
         pillar = "artha"
     note = (data.get("statusNote") or "Deep Focus").strip()[:80] or "Deep Focus"
+    if contains_abuse(note):
+        note = "Deep Focus"
     try:
         mins_left = parse_int(data.get("minutesLeft"), 25, min_val=1, max_val=180)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
     now = utcnow()
-    # Keep each user in one room at a time for honest counts
     FocusPresence.query.filter(
         FocusPresence.user_id == user.id, FocusPresence.room_slug != slug
     ).delete()
 
     first_name = (user.name or "Aspirant").split()[0][:40]
+    if contains_abuse(first_name):
+        first_name = "Aspirant"
     row = FocusPresence.query.filter_by(room_slug=slug, user_id=user.id).first()
     ends_at = now + timedelta(minutes=mins_left)
     if row:
@@ -135,7 +162,49 @@ def room_heartbeat(slug: str):
             )
         )
     db.session.commit()
-    return jsonify({"rooms": _serialize_rooms(user.id)})
+    return jsonify({"rooms": _serialize_rooms(user.id), "nextGlobalSprint": _next_global_sprint()})
+
+
+@rooms_bp.post("/<string:slug>/react")
+@active_user_required
+@limiter.limit("30 per minute")
+def send_room_reaction(slug: str):
+    """Broadcast a silent encouragement glyph visible to everyone in the room."""
+    if slug not in _ROOM_SLUGS:
+        return jsonify({"error": "Focus room not found."}), 404
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    glyph = (data.get("glyph") or "🙏").strip()
+    if glyph not in _ALLOWED_GLYPHS:
+        return jsonify({"error": "Unsupported reaction glyph."}), 400
+    first_name = (user.name or "Aspirant").split()[0][:40]
+    if contains_abuse(first_name):
+        first_name = "Aspirant"
+    rec = RoomReaction(room_slug=slug, user_id=user.id, display_name=first_name, glyph=glyph)
+    db.session.add(rec)
+    db.session.commit()
+    return jsonify({"reaction": rec.to_dict()}), 201
+
+
+@rooms_bp.get("/<string:slug>/events")
+@jwt_required(optional=True)
+def get_room_events(slug: str):
+    """Fetch recent ephemeral reactions for a room (since_id cursor)."""
+    if slug not in _ROOM_SLUGS:
+        return jsonify({"error": "Focus room not found."}), 404
+    _prune_stale(utcnow())
+    db.session.commit()
+    try:
+        since_id = parse_int(request.args.get("since_id"), 0, min_val=0, max_val=10**9)
+    except ValueError:
+        since_id = 0
+    rows = (
+        RoomReaction.query.filter(RoomReaction.room_slug == slug, RoomReaction.id > since_id)
+        .order_by(RoomReaction.id.asc())
+        .limit(30)
+        .all()
+    )
+    return jsonify({"reactions": [r.to_dict() for r in rows]})
 
 
 @rooms_bp.post("/<string:slug>/leave")

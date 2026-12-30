@@ -1,12 +1,13 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const app = useAppStore()
 
@@ -14,6 +15,7 @@ const name = ref('')
 const title = ref('')
 const email = ref('')
 const password = ref('')
+const referralCode = ref(typeof route.query.ref === 'string' ? route.query.ref.trim().toUpperCase() : '')
 const showPw = ref(false)
 const error = ref('')
 
@@ -38,7 +40,8 @@ async function handleRegister() {
       name: name.value,
       title: title.value || 'Aspirant',
       email: email.value,
-      password: password.value
+      password: password.value,
+      ...(referralCode.value ? { referralCode: referralCode.value } : {})
     })
     app.toast(`Swagatam, ${user.name}! Your Sankalp begins today.`, 'success')
     router.push('/app/dashboard')

@@ -40,14 +40,21 @@ onUnmounted(() => {
     </div>
     <div class="preset-row">
       <button
-        v-for="p in ['off', 'dawn', 'deep', 'night']"
-        :key="p"
+        v-for="p in [
+          { id: 'off', label: 'Silence' },
+          { id: 'dawn', label: 'Dawn Calm' },
+          { id: 'deep', label: 'Deep Code' },
+          { id: 'dusk', label: 'Sandhya Dusk' },
+          { id: 'om', label: 'Om Resonance' },
+          { id: 'night', label: 'Night Rain' }
+        ]"
+        :key="p.id"
         type="button"
         class="preset-pill"
-        :class="{ active: activePreset === p }"
-        @click="selectPreset(p)"
+        :class="{ active: activePreset === p.id }"
+        @click="selectPreset(p.id)"
       >
-        {{ p === 'off' ? 'Silence' : p === 'dawn' ? 'Dawn Calm' : p === 'deep' ? 'Deep Code' : 'Night Rain' }}
+        {{ p.label }}
       </button>
     </div>
     <div class="slider-grid">
@@ -67,6 +74,19 @@ onUnmounted(() => {
         <span>Breath Pad</span>
         <input v-model.number="levels.pad" type="range" min="0" max="1" step="0.05" @input="activePreset = 'custom'" />
       </label>
+    </div>
+    <div class="bell-row">
+      <span>Interval Bowl:</span>
+      <button
+        v-for="m in [0, 5, 10, 15]"
+        :key="m"
+        type="button"
+        class="preset-pill"
+        :class="{ active: Number(levels.bellMinutes) === m }"
+        @click="levels.bellMinutes = m"
+      >
+        {{ m === 0 ? 'Off' : `${m}m` }}
+      </button>
     </div>
   </div>
 </template>
@@ -136,5 +156,13 @@ onUnmounted(() => {
 .slider-grid input[type='range'] {
   accent-color: var(--gold);
   width: 100%;
+}
+.bell-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
 }
 </style>

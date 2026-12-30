@@ -45,6 +45,10 @@ class User(db.Model):
     digest_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     telegram_chat_id = db.Column(db.String(64), nullable=True, unique=True)
     telegram_link_code = db.Column(db.String(32), nullable=True, unique=True)
+    preferred_locale = db.Column(db.String(16), nullable=False, default="en", server_default="en")
+    webcal_token = db.Column(db.String(64), nullable=True, unique=True, index=True)
+    referral_code = db.Column(db.String(16), nullable=True, unique=True, index=True)
+    referred_by_id = db.Column(db.Integer, nullable=True, index=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
@@ -87,10 +91,12 @@ class User(db.Model):
             "title": self.title,
             "motto": self.motto,
             "preferredTheme": self.preferred_theme,
+            "preferredLocale": self.preferred_locale or "en",
             "dailyFocusTime": self.daily_focus_time,
             "timezone": self.timezone or "Asia/Kolkata",
             "emailVerified": bool(self.email_verified),
             "digestEnabled": bool(self.digest_enabled),
+            "referralCode": self.referral_code,
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "lastLoginAt": self.last_login_at.isoformat() if self.last_login_at else None,
         }
@@ -679,4 +685,77 @@ class PushSubscription(db.Model):
     auth = db.Column(db.String(128), nullable=False, default="")
     user_agent = db.Column(db.String(200), nullable=False, default="")
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ApiToken(db.Model):
+    """Hashed Personal Access Token (PAT) for Notion, Obsidian, Raycast, and VS Code."""
+
+    __tablename__ = "api_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(100), nullable=False)
+    token_prefix = db.Column(db.String(20), nullable=False)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    last_used_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "prefix": self.token_prefix,
+            "lastUsedAt": self.last_used_at.isoformat() if self.last_used_at else None,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class BlueprintReport(db.Model):
+    """Community moderation report against a public creator blueprint."""
+
+    __tablename__ = "blueprint_reports"
+
+    id = db.Column(db.Integer, primary_key=True)
+    template_id = db.Column(db.Integer, db.ForeignKey("goal_templates.id", ondelete="CASCADE"), nullable=False, index=True)
+    reporter_id = db.Column(db.Integer, nullable=True)
+    reason = db.Column(db.String(240), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="open", server_default="open", index=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    template = db.relationship("GoalTemplate", foreign_keys=[template_id])
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "templateId": self.template_id,
+            "templateTitle": self.template.title if self.template else "Deleted",
+            "templateSlug": self.template.slug if self.template else None,
+            "reporterId": self.reporter_id,
+            "reason": self.reason,
+            "status": self.status,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class RoomReaction(db.Model):
+    """Ephemeral silent encouragement reactions broadcast inside Dhyana Sabha rooms."""
+
+    __tablename__ = "room_reactions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    room_slug = db.Column(db.String(60), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    display_name = db.Column(db.String(60), nullable=False, default="Aspirant")
+    glyph = db.Column(db.String(16), nullable=False, default="🙏")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "roomSlug": self.room_slug,
+            "displayName": self.display_name,
+            "glyph": self.glyph,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+
 

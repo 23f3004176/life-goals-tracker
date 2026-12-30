@@ -1120,4 +1120,100 @@ def test_v330_markdown_export_and_og_cards(client):
     assert client.get("/api/og/blueprint/no-such-slug.svg").status_code == 404
 
 
+def test_v400_png_og_pat_webcal_referrals_cohorts_moderation_reactions_ai(client):
+    # 1. Register referrer & referred user -> verify referral rewards
+    u1 = client.post(
+        "/api/auth/register",
+        json={"name": "Referrer One", "email": "ref1@test.local", "password": "Password@1"},
+    )
+    assert u1.status_code == 201
+    h1 = {"Authorization": f"Bearer {u1.get_json()['accessToken']}"}
+    ref_info = client.get("/api/auth/referrals", headers=h1)
+    assert ref_info.status_code == 200
+    ref_code = ref_info.get_json()["referralCode"]
+    assert isinstance(ref_code, str) and len(ref_code) >= 6
 
+    u2 = client.post(
+        "/api/auth/register",
+        json={"name": "Friend Two", "email": "ref2@test.local", "password": "Password@1", "referralCode": ref_code},
+    )
+    assert u2.status_code == 201
+    ref_after = client.get("/api/auth/referrals", headers=h1).get_json()
+    assert ref_after["referredCount"] == 1
+    assert "sandalwood" in ref_after["unlockedSkins"]
+
+    # 2. Personal Access Token (PAT) create -> authenticate -> revoke
+    pat_res = client.post("/api/auth/tokens", headers=h1, json={"label": "Raycast CLI"})
+    assert pat_res.status_code == 201
+    raw_pat = pat_res.get_json()["token"]
+    pat_id = pat_res.get_json()["record"]["id"]
+    assert raw_pat.startswith("skp_")
+    me_via_pat = client.get("/api/goals", headers={"Authorization": f"Bearer {raw_pat}"})
+    assert me_via_pat.status_code == 200
+    assert client.delete(f"/api/auth/tokens/{pat_id}", headers=h1).status_code == 200
+    assert client.get("/api/goals", headers={"Authorization": f"Bearer {raw_pat}"}).status_code == 401
+
+    # 3. Subscribable webcal:// feed + rotation
+    cal_info = client.get("/api/calendar/feed-info", headers=h1)
+    assert cal_info.status_code == 200
+    path = cal_info.get_json()["path"]
+    ics = client.get(path)
+    assert ics.status_code == 200 and b"BEGIN:VCALENDAR" in ics.data
+    rotated = client.post("/api/calendar/feed/rotate", headers=h1)
+    assert rotated.status_code == 200
+    assert client.get(path).status_code == 404
+
+    # 4. PNG OG preview cards (pure stdlib PNG magic bytes)
+    g = client.post("/api/goals", headers=h1, json={"title": "Morning Focus PNG", "pillar": "artha", "progress": 60})
+    gid = g.get_json()["goal"]["id"]
+    tok = client.post(f"/api/goals/{gid}/share", headers=h1).get_json()["shareToken"]
+    og_png = client.get(f"/api/og/share/{tok}.png")
+    assert og_png.status_code == 200 and og_png.data[:8] == b"\x89PNG\r\n\x1a\n"
+
+    # 5. Blueprint gallery filter + abuse filter + report & admin moderation + cohorts
+    bad_bp = client.post("/api/blueprints", headers=h1, json={"title": "Buy cheap crypto spam", "pillar": "artha"})
+    assert bad_bp.status_code == 400
+    good_bp = client.post("/api/blueprints", headers=h1, json={"title": "Clean UPSC Plan", "pillar": "dharma", "category": "learning"})
+    assert good_bp.status_code == 201
+    slug = good_bp.get_json()["blueprint"]["slug"]
+    assert client.get(f"/api/og/blueprint/{slug}.png").data[:8] == b"\x89PNG\r\n\x1a\n"
+    filtered = client.get("/api/templates?search=UPSC&sort=newest").get_json()["templates"]
+    assert any(t["slug"] == slug for t in filtered)
+    rep = client.post(f"/api/blueprints/{slug}/report", json={"reason": "Test flag"})
+    assert rep.status_code == 201
+    rep_id = rep.get_json()["reportId"]
+
+    # Promote u1 to admin for cohorts + moderation checks
+    from app.extensions import db
+    from app.models import User
+
+    with client.application.app_context():
+        admin_u = User.query.filter_by(email="ref1@test.local").first()
+        admin_u.role = "admin"
+        db.session.commit()
+    cohorts = client.get("/api/admin/cohorts", headers=h1)
+    assert cohorts.status_code == 200
+    assert cohorts.get_json()["referredSignups"] >= 1
+    assert len(client.get("/api/admin/moderation", headers=h1).get_json()["reports"]) >= 1
+    assert client.patch(f"/api/admin/moderation/{rep_id}", headers=h1, json={"action": "resolve"}).status_code == 200
+
+    # 6. Co-focus live room reactions polling & OpenAPI docs
+    react = client.post("/api/rooms/brahma-muhurta/react", headers=h1, json={"glyph": "🙏"})
+    assert react.status_code == 201
+    events = client.get("/api/rooms/brahma-muhurta/events?since_id=0").get_json()["reactions"]
+    assert any(ev["glyph"] == "🙏" for ev in events)
+    assert client.get("/api/openapi.json").status_code == 200
+    assert client.get("/api/docs").status_code == 200
+
+    # 7. AI starter-bundle & 3-turn coach-chat
+    sb = client.post("/api/ai/starter-bundle", headers=h1, json={"pillar": "kama"})
+    assert sb.status_code == 201
+    assert len(sb.get_json()["habits"]) == 2
+    cc = client.post(
+        "/api/ai/coach-chat",
+        headers=h1,
+        json={"messages": [{"role": "user", "content": "I felt tired and broke my streak today"}]},
+    )
+    assert cc.status_code == 200
+    assert cc.get_json()["reply"]
+    assert "memorySummary" in cc.get_json()

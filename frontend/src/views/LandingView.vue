@@ -437,6 +437,7 @@ async function enterDemo(role = 'user') {
             <router-link to="/quiz">Purushartha Quiz</router-link>
             <router-link to="/tools/brahma-muhurta-calculator">Brahma Muhurta Calculator</router-link>
             <router-link to="/tools/pomodoro-tanpura">Pomodoro + Tanpura</router-link>
+            <router-link to="/blueprints">Community Blueprints</router-link>
             <router-link to="/guest">Guest Workspace</router-link>
           </div>
           <div>

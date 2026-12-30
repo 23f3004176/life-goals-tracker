@@ -161,6 +161,33 @@
   --pillar-dharma: #24685e;
   --pillar-kama: #3a8172;
 }
+[data-skin='sandalwood'] {
+  --sindoor: #9a5b32;
+  --sindoor-hover: #7c4724;
+  --peacock: #4e3b2e;
+  --gold: #c69c5b;
+  --gold-bright: #e4be80;
+  --pillar-dharma: #9a5b32;
+  --pillar-artha: #c69c5b;
+}
+[data-skin='ladakh'] {
+  --sindoor: #3d5a80;
+  --sindoor-hover: #2c4463;
+  --peacock: #1d3557;
+  --gold: #98b4d4;
+  --gold-bright: #b8cde6;
+  --pillar-dharma: #3d5a80;
+  --pillar-moksha: #5c7698;
+}
+[data-skin='hampi'] {
+  --sindoor: #a64b2a;
+  --sindoor-hover: #83391e;
+  --peacock: #5c3a21;
+  --gold: #d08c46;
+  --gold-bright: #eab06e;
+  --pillar-dharma: #a64b2a;
+  --pillar-kama: #b8683a;
+}
 
 /* Reset & Base */
 *,

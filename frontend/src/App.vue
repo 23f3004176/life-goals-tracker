@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, onErrorCaptured } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -10,16 +10,28 @@ import ToastStack from '@/components/Common/ToastStack.vue'
 import ConfirmModal from '@/components/Common/ConfirmModal.vue'
 import CelebrationBurst from '@/components/Common/CelebrationBurst.vue'
 import RouteProgress from '@/components/Common/RouteProgress.vue'
+import PwaInstallPrompt from '@/components/Common/PwaInstallPrompt.vue'
 
 const router = useRouter()
 const app = useAppStore()
 const auth = useAuthStore()
 const wakingServer = ref(false)
 const routeLoading = ref(false)
+const capturedError = ref(null)
 let routeTimer = null
 let removeBeforeHook = null
 let removeAfterHook = null
 let removeErrorHook = null
+
+onErrorCaptured((err) => {
+  capturedError.value = err?.message || 'An unexpected interface error occurred.'
+  return false
+})
+
+function reloadApp() {
+  capturedError.value = null
+  window.location.reload()
+}
 
 function onTokenRefreshed(e) {
   if (e?.detail) auth.accessToken = e.detail
@@ -105,16 +117,26 @@ onUnmounted(() => {
 
 <template>
   <RouteProgress :active="routeLoading" />
-  <transition name="wakeup-fade">
-    <div v-if="wakingServer" class="wakeup-banner" role="status" aria-live="polite">
-      <span class="wakeup-spinner"></span>
-      <span>Waking up Sankalp server… first load after rest can take up to 50s.</span>
+  <div v-if="capturedError" class="error-boundary" role="alert">
+    <div class="eb-card">
+      <h2>Something went gently off-track</h2>
+      <p>{{ capturedError }}</p>
+      <button type="button" class="btn btn-primary" @click="reloadApp">Reload Sankalp</button>
     </div>
-  </transition>
-  <router-view />
-  <ToastStack />
-  <ConfirmModal />
-  <CelebrationBurst />
+  </div>
+  <template v-else>
+    <transition name="wakeup-fade">
+      <div v-if="wakingServer" class="wakeup-banner" role="status" aria-live="polite">
+        <span class="wakeup-spinner"></span>
+        <span>Waking up Sankalp server… first load after rest can take up to 50s.</span>
+      </div>
+    </transition>
+    <router-view />
+    <ToastStack />
+    <ConfirmModal />
+    <CelebrationBurst />
+    <PwaInstallPrompt />
+  </template>
 </template>
 
 <style scoped>
@@ -164,5 +186,30 @@ onUnmounted(() => {
 .wakeup-fade-leave-to {
   opacity: 0;
   transform: translate(-50%, 10px);
+}
+.error-boundary {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg-page);
+}
+.eb-card {
+  max-width: 440px;
+  width: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  box-shadow: var(--shadow-md);
+}
+.eb-card p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
 }
 </style>

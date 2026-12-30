@@ -45,6 +45,18 @@ const routes = [
     meta: { title: 'Creator Blueprint — Sankalp' }
   },
   {
+    path: '/blueprints',
+    name: 'blueprints-gallery',
+    component: () => import('@/views/BlueprintsGalleryView.vue'),
+    meta: { title: 'Community Blueprints — Sankalp' }
+  },
+  {
+    path: '/blueprints/:category',
+    name: 'blueprints-category',
+    component: () => import('@/views/BlueprintsGalleryView.vue'),
+    meta: { title: 'Blueprints by Category — Sankalp' }
+  },
+  {
     path: '/guest',
     name: 'guest',
     component: () => import('@/views/GuestWorkspaceView.vue'),

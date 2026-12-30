@@ -7,10 +7,12 @@ import Charts from '@/components/Common/Charts.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
 
 const app = useAppStore()
-const tab = ref('overview') // overview | users | goals | content | logs | system
+const tab = ref('overview') // overview | users | goals | content | moderation | cohorts | logs | system
 
 const emptyPage = (perPage = 20) => ({ page: 1, perPage, total: 0, totalPages: 1, hasNext: false, hasPrev: false })
 const overview = ref(null)
+const cohorts = ref(null)
+const reports = ref([])
 const users = ref([])
 const usersPagination = ref(emptyPage(20))
 const allGoals = ref([])
@@ -42,6 +44,34 @@ const newTpl = ref({
 async function fetchOverview() {
   const res = await api.get('/admin/overview')
   overview.value = res.data
+}
+
+async function fetchCohorts() {
+  try {
+    const res = await api.get('/admin/cohorts')
+    cohorts.value = res.data
+  } catch {
+    // non-fatal
+  }
+}
+
+async function fetchModeration() {
+  try {
+    const res = await api.get('/admin/moderation')
+    reports.value = res.data?.reports || []
+  } catch {
+    // non-fatal
+  }
+}
+
+async function moderateReport(reportId, action) {
+  try {
+    await api.patch(`/admin/moderation/${reportId}`, { action })
+    app.toast(`Moderation action applied: ${action}`, 'success')
+    await Promise.all([fetchModeration(), fetchTemplates(), fetchLogs()])
+  } catch (err) {
+    app.toast(extractError(err, 'Could not apply moderation action.'), 'error')
+  }
 }
 
 async function fetchUsers(page = 1) {
@@ -97,6 +127,8 @@ async function loadAll() {
   try {
     await Promise.all([
       fetchOverview(),
+      fetchCohorts(),
+      fetchModeration(),
       fetchUsers(usersPagination.value.page),
       fetchGoals(goalsPagination.value.page),
       fetchQuotes(),
@@ -307,6 +339,8 @@ onMounted(loadAll)
       <button class="tab-btn" :class="{ active: tab === 'users' }" @click="tab = 'users'">Users ({{ usersPagination.total || users.length }})</button>
       <button class="tab-btn" :class="{ active: tab === 'goals' }" @click="tab = 'goals'">All Goals ({{ goalsPagination.total || allGoals.length }})</button>
       <button class="tab-btn" :class="{ active: tab === 'content' }" @click="tab = 'content'">Wisdom &amp; Blueprints</button>
+      <button class="tab-btn" :class="{ active: tab === 'moderation' }" @click="tab = 'moderation'">Moderation ({{ reports.filter((r) => r.status === 'open').length }})</button>
+      <button class="tab-btn" :class="{ active: tab === 'cohorts' }" @click="tab = 'cohorts'">Cohorts</button>
       <button class="tab-btn" :class="{ active: tab === 'logs' }" @click="tab = 'logs'">Audit Logs</button>
       <button class="tab-btn" :class="{ active: tab === 'system' }" @click="tab = 'system'">Celery &amp; Health</button>
     </div>
@@ -577,6 +611,78 @@ onMounted(loadAll)
         </table>
       </div>
       <PaginationBar :pagination="logsPagination" label="audit logs" @change="fetchLogs" />
+    </template>
+
+    <!-- MODERATION -->
+    <template v-else-if="tab === 'moderation'">
+      <div class="surface-card table-wrap">
+        <div v-if="!reports.length" style="padding: 28px; text-align: center; color: var(--text-muted)">
+          All clear — no blueprint moderation reports in the queue.
+        </div>
+        <table v-else class="table">
+          <thead>
+            <tr>
+              <th>Blueprint</th>
+              <th>Reason</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in reports" :key="r.id">
+              <td><strong>{{ r.templateTitle || `#${r.templateId}` }}</strong></td>
+              <td style="font-size: 0.84rem; color: var(--text-secondary)">{{ r.reason }}</td>
+              <td><span class="badge" :class="r.status === 'open' ? 'badge-medium' : 'badge-neutral'">{{ r.status }}</span></td>
+              <td style="display: flex; gap: 6px; flex-wrap: wrap">
+                <button v-if="r.status === 'open'" type="button" class="btn btn-danger btn-sm" @click="moderateReport(r.id, 'unpublish')">Unpublish</button>
+                <button v-if="r.status === 'open'" type="button" class="btn btn-peacock btn-sm" @click="moderateReport(r.id, 'resolve')">Resolve</button>
+                <button v-if="r.status === 'open'" type="button" class="btn btn-ghost btn-sm" @click="moderateReport(r.id, 'dismiss')">Dismiss</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <!-- COHORTS -->
+    <template v-else-if="tab === 'cohorts' && cohorts">
+      <div class="kpi-grid">
+        <div class="surface-card kpi-card">
+          <div>
+            <div class="kpi-label">D1 / D7 / D30 Active</div>
+            <div class="kpi-value">{{ cohorts.active1d ?? 0 }} / {{ cohorts.active7d ?? 0 }} / {{ cohorts.active30d ?? 0 }}</div>
+            <div class="kpi-sub">Retained aspirants by window</div>
+          </div>
+        </div>
+        <div class="surface-card kpi-card">
+          <div>
+            <div class="kpi-label">Retention Rate</div>
+            <div class="kpi-value">{{ cohorts.retention7dPct ?? 0 }}%</div>
+            <div class="kpi-sub">7d retention · {{ cohorts.retention30dPct ?? 0 }}% (30d)</div>
+          </div>
+        </div>
+        <div class="surface-card kpi-card">
+          <div>
+            <div class="kpi-label">Referred Signups</div>
+            <div class="kpi-value">{{ cohorts.referredSignups ?? 0 }}</div>
+            <div class="kpi-sub">Via Sangha invite links</div>
+          </div>
+        </div>
+        <div class="surface-card kpi-card">
+          <div>
+            <div class="kpi-label">Push Opt-In Users</div>
+            <div class="kpi-value">{{ cohorts.pushOptInUsers ?? 0 }}</div>
+            <div class="kpi-sub">Subscribed to browser reminders</div>
+          </div>
+        </div>
+      </div>
+      <div v-if="cohorts.topBlueprints?.length" class="surface-card card-pad" style="margin-top: 18px">
+        <h3 style="margin-bottom: 12px">Most Adopted Blueprints</h3>
+        <div v-for="bp in cohorts.topBlueprints" :key="bp.slug || bp.title" style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem">
+          <span><strong>{{ bp.title }}</strong> · <span class="badge badge-neutral">{{ bp.pillar }}</span></span>
+          <span>{{ bp.adoptCount }} adopted</span>
+        </div>
+      </div>
     </template>
 
     <!-- CELERY & SYSTEM -->

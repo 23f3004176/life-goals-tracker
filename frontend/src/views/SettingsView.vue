@@ -76,21 +76,98 @@ const pushState = ref({ configured: false, subscribed: false, vapidPublicKey: nu
 const pushBusy = ref(false)
 
 const SKIN_OPTIONS = [
-  { key: 'royal', label: 'Royal Classic' },
-  { key: 'terracotta', label: 'Jaipur Terracotta' },
-  { key: 'brass', label: 'Varanasi Brass' },
-  { key: 'monsoon', label: 'Kerala Monsoon' }
+  { key: 'royal', label: 'Royal Classic', minRef: 0 },
+  { key: 'terracotta', label: 'Jaipur Terracotta', minRef: 0 },
+  { key: 'brass', label: 'Varanasi Brass', minRef: 0 },
+  { key: 'monsoon', label: 'Kerala Monsoon', minRef: 0 },
+  { key: 'sandalwood', label: 'Mysore Sandalwood', minRef: 1 },
+  { key: 'ladakh', label: 'Ladakh Slate', minRef: 2 },
+  { key: 'hampi', label: 'Hampi Sandstone', minRef: 3 }
 ]
+const referrals = ref({ referralCode: '', referredCount: 0, rewards: [], unlockedSkins: ['terracotta', 'brass', 'monsoon'] })
+const webcal = ref({ token: '', path: '' })
+const webcalFullUrl = computed(() => {
+  if (!webcal.value?.path) return ''
+  const apiBase = import.meta.env.VITE_API_BASE_URL || ''
+  const origin = apiBase.startsWith('http') ? new URL(apiBase).origin : appOrigin
+  return `${origin}${webcal.value.path}`.replace(/^http/, 'webcal')
+})
+const tokens = ref([])
+const newTokenLabel = ref('')
+const revealedToken = ref('')
+const patBusy = ref(false)
+const docsUrl = computed(() => {
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
+  const fullBase = apiBase.startsWith('http') ? apiBase : `${appOrigin}${apiBase}`
+  return `${fullBase}/docs`
+})
+const referralLink = computed(() =>
+  referrals.value.referralCode ? `${appOrigin}/register?ref=${referrals.value.referralCode}` : ''
+)
+function isSkinUnlocked(s) {
+  return !s.minRef || (referrals.value.referredCount || 0) >= s.minRef
+}
 const activeSkin = ref((() => {
   try { return localStorage.getItem('sankalp_skin') || 'royal' } catch { return 'royal' }
 })())
 
 function selectSkin(key) {
+  const meta = SKIN_OPTIONS.find((s) => s.key === key)
+  if (meta && !isSkinUnlocked(meta)) {
+    app.toast(`Invite ${meta.minRef} friend${meta.minRef === 1 ? '' : 's'} to unlock ${meta.label}!`, 'info')
+    return
+  }
   activeSkin.value = key
   if (key === 'royal') document.documentElement.removeAttribute('data-skin')
   else document.documentElement.setAttribute('data-skin', key)
   try { localStorage.setItem('sankalp_skin', key) } catch { /* ignore */ }
-  app.toast(`Switched palette to ${SKIN_OPTIONS.find((s) => s.key === key)?.label || key}.`, 'success')
+  app.toast(`Switched palette to ${meta?.label || key}.`, 'success')
+}
+
+async function copyText(val, label) {
+  try {
+    await navigator.clipboard.writeText(val)
+    app.toast(`Copied ${label}!`, 'success')
+  } catch {
+    app.toast(val, 'info')
+  }
+}
+
+async function rotateWebcal() {
+  try {
+    const res = await api.post('/calendar/feed/rotate')
+    webcal.value = res.data || webcal.value
+    app.toast('Rotated private calendar feed URL.', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not rotate calendar feed.'), 'error')
+  }
+}
+
+async function createPat() {
+  const label = newTokenLabel.value.trim()
+  if (label.length < 2) return
+  patBusy.value = true
+  try {
+    const res = await api.post('/auth/tokens', { label })
+    revealedToken.value = res.data?.token || ''
+    if (res.data?.record) tokens.value.unshift(res.data.record)
+    newTokenLabel.value = ''
+    app.toast('Personal Access Token created — copy it now!', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not create token.'), 'error')
+  } finally {
+    patBusy.value = false
+  }
+}
+
+async function revokePat(id) {
+  try {
+    await api.delete(`/auth/tokens/${id}`)
+    tokens.value = tokens.value.filter((tk) => tk.id !== id)
+    app.toast('Token revoked.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not revoke token.'), 'error')
+  }
 }
 
 async function enableBrowserPush() {
@@ -171,7 +248,10 @@ async function unlinkTelegram() {
 async function saveProfile() {
   saving.value = true
   try {
-    await auth.updateProfile({ ...profile.value, preferredTheme: app.theme })
+    const loc = (() => {
+      try { return localStorage.getItem('sankalp_locale') || 'en' } catch { return 'en' }
+    })()
+    await auth.updateProfile({ ...profile.value, preferredTheme: app.theme, preferredLocale: loc })
     app.toast('Profile preferences saved.', 'success')
   } catch (err) {
     app.toast(extractError(err, 'Could not update profile.'), 'error')
@@ -307,12 +387,18 @@ onMounted(async () => {
     app.toast(extractError(err, 'Could not load profile details.'), 'error')
   }
   try {
-    const [tg, ps] = await Promise.all([
+    const [tg, ps, refRes, calRes, tokRes] = await Promise.all([
       api.get('/integrations/telegram/status').catch(() => null),
-      api.get('/integrations/push/status').catch(() => null)
+      api.get('/integrations/push/status').catch(() => null),
+      api.get('/auth/referrals').catch(() => null),
+      api.get('/calendar/feed-info').catch(() => null),
+      api.get('/auth/tokens').catch(() => null)
     ])
     if (tg?.data) telegram.value = tg.data
     if (ps?.data) pushState.value = ps.data
+    if (refRes?.data) referrals.value = refRes.data
+    if (calRes?.data) webcal.value = calRes.data
+    if (tokRes?.data?.tokens) tokens.value = tokRes.data.tokens
   } catch {
     // optional integrations
   }
@@ -434,9 +520,10 @@ onMounted(async () => {
               type="button"
               class="btn btn-sm"
               :class="activeSkin === s.key ? 'btn-peacock' : 'btn-outline'"
+              :style="!isSkinUnlocked(s) ? 'opacity: 0.65' : ''"
               @click="selectSkin(s.key)"
             >
-              {{ s.label }}
+              {{ s.label }} <span v-if="!isSkinUnlocked(s)" style="font-size: 0.7rem">({{ s.minRef }} ref)</span>
             </button>
           </div>
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--border)">
@@ -561,6 +648,71 @@ onMounted(async () => {
           </div>
           <p v-if="!pushState.configured" style="font-size: 0.76rem; color: var(--text-muted)">
             Optional server setup: configure <code>VAPID_PUBLIC_KEY</code> &amp; <code>VAPID_PRIVATE_KEY</code> (see <code>docs/LAUNCH_KIT.md</code>).
+          </p>
+        </div>
+
+        <div class="surface-card card-pad set-card">
+          <h3>Live Calendar Feed (<code>webcal://</code>)</h3>
+          <p style="font-size: 0.84rem; color: var(--text-secondary)">
+            Subscribe once in Google or Apple Calendar so goal deadlines stay automatically in sync.
+          </p>
+          <div v-if="webcalFullUrl" class="tg-code-box" style="word-break: break-all; font-size: 0.76rem">
+            {{ webcalFullUrl }}
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button v-if="webcalFullUrl" type="button" class="btn btn-outline btn-sm" @click="copyText(webcalFullUrl, 'webcal URL')">
+              Copy Feed URL
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="rotateWebcal">
+              Rotate Private Link
+            </button>
+          </div>
+        </div>
+
+        <div class="surface-card card-pad set-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+            <h3>Sangha Referral Rewards</h3>
+            <span class="badge badge-gold">{{ referrals.referredCount || 0 }} joined</span>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--text-secondary)">
+            Invite friends to unlock heritage palettes: <strong>1</strong> Sandalwood · <strong>2</strong> Ladakh Slate · <strong>3</strong> Hampi Sandstone.
+          </p>
+          <div v-if="referralLink" class="tg-code-box" style="word-break: break-all; font-size: 0.78rem">
+            {{ referralLink }}
+          </div>
+          <button v-if="referralLink" type="button" class="btn btn-peacock btn-sm" @click="copyText(referralLink, 'invite link')">
+            Copy Invite Link
+          </button>
+        </div>
+
+        <div class="surface-card card-pad set-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+            <h3>Personal Access Tokens (API)</h3>
+            <a :href="docsUrl" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Open API Docs →</a>
+          </div>
+          <form @submit.prevent="createPat" style="display: flex; gap: 8px; flex-wrap: wrap">
+            <input v-model="newTokenLabel" class="input" placeholder="Token label (e.g., Raycast, CLI)" style="flex: 1; min-width: 160px" />
+            <button type="submit" class="btn btn-primary btn-sm" :disabled="patBusy || newTokenLabel.trim().length < 2">
+              {{ patBusy ? 'Creating...' : 'Create Token' }}
+            </button>
+          </form>
+          <div v-if="revealedToken" class="tg-code-box" style="display: flex; flex-direction: column; gap: 6px">
+            <strong style="font-size: 0.78rem">Copy now (shown only once):</strong>
+            <code style="word-break: break-all; font-size: 0.75rem">{{ revealedToken }}</code>
+            <button type="button" class="btn btn-outline btn-sm" @click="copyText(revealedToken, 'API token')">Copy Token</button>
+          </div>
+          <div v-if="tokens.length" style="display: flex; flex-direction: column; gap: 6px">
+            <div v-for="tk in tokens" :key="tk.id" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem">
+              <span><strong>{{ tk.name || tk.label }}</strong> (<code>{{ tk.prefix || tk.tokenPrefix }}…</code>)</span>
+              <button type="button" class="btn btn-ghost btn-sm" @click="revokePat(tk.id)">Revoke</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface-card card-pad set-card">
+          <h3>Sankalp Dakshina · Zero-Ads Pledge</h3>
+          <p style="font-size: 0.84rem; color: var(--text-secondary)">
+            Sankalp’s core workspace is <strong>forever free with zero ads and zero guilt</strong>. Optional Supporter checkout (Razorpay/UPI &amp; Stripe) will activate here once merchant keys are configured.
           </p>
         </div>
       </div>

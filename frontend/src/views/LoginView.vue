@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import api, { extractError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
+import { migrateGuestDataToAccount } from '@/utils/migration'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import LotusDivider from '@/components/Common/LotusDivider.vue'
@@ -18,18 +19,68 @@ const password = ref('')
 const showPw = ref(false)
 const error = ref('')
 const magicBusy = ref(false)
+const googleClientId = ref('')
+const googleBtnEl = ref(null)
+
+async function initGoogleButton(clientId) {
+  if (!clientId || typeof window === 'undefined') return
+  if (!document.getElementById('gsi-client-script')) {
+    const s = document.createElement('script')
+    s.id = 'gsi-client-script'
+    s.src = 'https://accounts.google.com/gsi/client'
+    s.async = true
+    s.defer = true
+    document.head.appendChild(s)
+    await new Promise((resolve) => {
+      s.onload = resolve
+      s.onerror = resolve
+    })
+  }
+  if (!window.google?.accounts?.id || !googleBtnEl.value) return
+  window.google.accounts.id.initialize({
+    client_id: clientId,
+    callback: async (response) => {
+      try {
+        const res = await api.post('/auth/google', { credential: response.credential })
+        auth._setSession(res.data)
+        migrateGuestDataToAccount().catch(() => {})
+        app.toast(`Namaste, ${res.data.user.name}!`, 'success')
+        router.replace(res.data.user.role === 'admin' ? '/app/admin' : '/app/dashboard')
+      } catch (err) {
+        error.value = extractError(err, 'Google Sign-In failed.')
+      }
+    }
+  })
+  window.google.accounts.id.renderButton(googleBtnEl.value, {
+    theme: app.theme === 'dark' ? 'filled_black' : 'outline',
+    size: 'large',
+    width: '320'
+  })
+}
 
 onMounted(async () => {
   const token = typeof route.query.magic === 'string' ? route.query.magic : ''
-  if (!token) return
+  if (token) {
+    try {
+      const res = await api.post('/auth/magic-link/confirm', { token })
+      auth._setSession(res.data)
+      migrateGuestDataToAccount().catch(() => {})
+      app.toast(`Namaste, ${res.data.user.name}!`, 'success')
+      router.replace(res.data.user.role === 'admin' ? '/app/admin' : '/app/dashboard')
+      return
+    } catch (err) {
+      error.value = extractError(err, 'That sign-in link is invalid or expired.')
+      router.replace({ path: '/login', query: {} })
+    }
+  }
   try {
-    const res = await api.post('/auth/magic-link/confirm', { token })
-    auth._setSession(res.data)
-    app.toast(`Namaste, ${res.data.user.name}!`, 'success')
-    router.replace(res.data.user.role === 'admin' ? '/app/admin' : '/app/dashboard')
-  } catch (err) {
-    error.value = extractError(err, 'That sign-in link is invalid or expired.')
-    router.replace({ path: '/login', query: {} })
+    const pRes = await api.get('/auth/providers')
+    if (pRes.data?.googleEnabled && pRes.data?.googleClientId) {
+      googleClientId.value = pRes.data.googleClientId
+      setTimeout(() => initGoogleButton(googleClientId.value), 50)
+    }
+  } catch {
+    // ignore providers fetch errors
   }
 })
 
@@ -147,6 +198,10 @@ async function handleDemo(role) {
             {{ magicBusy ? 'Sending link...' : 'Send passwordless magic link instead' }}
           </button>
         </form>
+
+        <div v-if="googleClientId" style="display: flex; justify-content: center; margin-top: 14px">
+          <div ref="googleBtnEl"></div>
+        </div>
 
         <template v-if="app.demoEnabled">
           <LotusDivider label="Quick Demo Access" />

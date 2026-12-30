@@ -87,12 +87,94 @@ def export_calendar_ics():
             ]
         )
 
-    lines.append("END:VCALENDAR")
-    ics_body = "\r\n".join(lines) + "\r\n"
+    ics_body = _build_ics_for_user(user)
     return Response(
         ics_body,
         mimetype="text/calendar; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="sankalp.ics"'},
+    )
+
+
+def _build_ics_for_user(user: User) -> str:
+    now_stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    today = user_today(user)
+    hour, minute = _parse_focus_hour_minute(user.daily_focus_time)
+    start_str = f"{today.strftime('%Y%m%d')}T{hour:02d}{minute:02d}00"
+
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Sankalp//Life Goals & Daily Sadhana//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "X-WR-CALNAME:Sankalp — Daily Focus & Goals",
+        "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+        "BEGIN:VEVENT",
+        f"UID:sankalp-focus-{user.id}@sankalp.app",
+        f"DTSTAMP:{now_stamp}",
+        f"DTSTART:{start_str}",
+        "DURATION:PT45M",
+        "RRULE:FREQ=DAILY",
+        f"SUMMARY:{_ics_escape('Sankalp Daily Focus & Sadhana')}",
+        f"DESCRIPTION:{_ics_escape(user.motto or 'Protected daily window for deep focus and daily rituals.')}",
+        "END:VEVENT",
+    ]
+
+    goals = Goal.query.filter_by(user_id=user.id).filter(Goal.status != "completed").all()
+    for g in goals:
+        if not g.target_date:
+            continue
+        compact = g.target_date.replace("-", "")
+        if not re.fullmatch(r"\d{8}", compact):
+            continue
+        lines.extend(
+            [
+                "BEGIN:VEVENT",
+                f"UID:sankalp-goal-{g.id}@sankalp.app",
+                f"DTSTAMP:{now_stamp}",
+                f"DTSTART;VALUE=DATE:{compact}",
+                f"SUMMARY:{_ics_escape(f'Sankalp Target: {g.title}')}",
+                f"DESCRIPTION:{_ics_escape(g.intention or g.description or f'Pillar: {g.pillar.title()}')}",
+                "END:VEVENT",
+            ]
+        )
+
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(lines) + "\r\n"
+
+
+@integrations_bp.get("/calendar/feed-info")
+@active_user_required
+def get_webcal_feed_info():
+    user = current_user()
+    if not user.webcal_token:
+        user.webcal_token = secrets.token_urlsafe(24)
+        db.session.commit()
+    return jsonify({"token": user.webcal_token, "path": f"/api/calendar/feed/{user.webcal_token}.ics"})
+
+
+@integrations_bp.post("/calendar/feed/rotate")
+@active_user_required
+def rotate_webcal_feed():
+    user = current_user()
+    user.webcal_token = secrets.token_urlsafe(24)
+    db.session.commit()
+    return jsonify({"token": user.webcal_token, "path": f"/api/calendar/feed/{user.webcal_token}.ics"})
+
+
+@integrations_bp.get("/calendar/feed/<string:feed_token>.ics")
+def public_webcal_feed(feed_token: str):
+    """Live read-only subscribable WebCal feed (Google/Apple/Outlook auto-sync)."""
+    tok = (feed_token or "").strip()
+    if len(tok) < 16:
+        return jsonify({"error": "Invalid calendar feed token."}), 404
+    user = User.query.filter_by(webcal_token=tok, status="active").first()
+    if not user:
+        return jsonify({"error": "Calendar feed not found or rotated."}), 404
+    return Response(
+        _build_ics_for_user(user),
+        mimetype="text/calendar; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300"},
     )
 
 

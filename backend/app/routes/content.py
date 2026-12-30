@@ -59,14 +59,40 @@ def get_quotes():
 
 
 @content_bp.get("/templates")
-@cache.cached(timeout=60, key_prefix="public_goal_templates")
 def get_templates():
-    templates = (
-        GoalTemplate.query.filter(GoalTemplate.is_public.is_(True))
-        .order_by(GoalTemplate.featured.desc(), GoalTemplate.adopt_count.desc(), GoalTemplate.id.asc())
-        .all()
-    )
-    return jsonify({"templates": [t.to_dict() for t in templates]})
+    pillar = (request.args.get("pillar") or "").strip().lower()
+    category = (request.args.get("category") or "").strip().lower()
+    search = (request.args.get("search") or "").strip().lower()
+    sort = (request.args.get("sort") or "trending").strip().lower()
+
+    if not pillar and not category and not search and sort == "trending":
+        cached = cache.get("public_goal_templates")
+        if cached is not None:
+            return jsonify({"templates": cached})
+
+    q = GoalTemplate.query.filter(GoalTemplate.is_public.is_(True))
+    if pillar in PURUSHARTHAS:
+        q = q.filter(GoalTemplate.pillar == pillar)
+    if category in GOAL_CATEGORIES:
+        q = q.filter(GoalTemplate.category == category)
+    if sort == "newest":
+        q = q.order_by(GoalTemplate.created_at.desc(), GoalTemplate.id.desc())
+    else:
+        q = q.order_by(GoalTemplate.featured.desc(), GoalTemplate.adopt_count.desc(), GoalTemplate.id.asc())
+    templates = q.all()
+    if search:
+        templates = [
+            t
+            for t in templates
+            if search in (t.title or "").lower()
+            or search in (t.description or "").lower()
+            or search in (t.author_name or "").lower()
+            or search in (t.category or "").lower()
+        ]
+    serialized = [t.to_dict() for t in templates]
+    if not pillar and not category and not search and sort == "trending":
+        cache.set("public_goal_templates", serialized, timeout=60)
+    return jsonify({"templates": serialized})
 
 
 @content_bp.post("/templates/<int:template_id>/adopt")
@@ -116,6 +142,12 @@ def publish_blueprint():
         milestones = [line.strip()[:220] for line in raw_ms.splitlines() if line.strip()][:12]
     else:
         milestones = [str(m).strip()[:220] for m in raw_ms if str(m).strip()][:12]
+
+    from ..moderation import contains_abuse
+
+    abuse_err = contains_abuse(f"{title} {data.get('subtitle') or ''} {data.get('description') or ''}")
+    if abuse_err:
+        return jsonify({"error": f"Blueprint blocked by safety filter: {abuse_err}"}), 400
 
     tpl = GoalTemplate(
         slug=_slugify(title),
@@ -322,5 +354,58 @@ def og_public_blueprint(slug: str):
         f"{d.get('adoptCount', 0)} adopted",
     )
     return Response(svg, mimetype="image/svg+xml", headers={"Cache-Control": "public, max-age=300"})
+
+
+@content_bp.get("/og/share/<share_token>.png")
+def og_shared_goal_png(share_token: str):
+    """Raster 1200x630 PNG social card for WhatsApp, X, LinkedIn, Telegram & Discord crawlers."""
+    from flask import Response
+    from ..og_png import render_heritage_png
+
+    token = (share_token or "").strip()
+    goal = Goal.query.filter_by(share_token=token).first() if len(token) >= 16 else None
+    if not goal:
+        return jsonify({"error": "Shared Sankalp not found."}), 404
+    png = render_heritage_png(progress=int(goal.progress or 0), pillar=goal.pillar)
+    return Response(png, mimetype="image/png", headers={"Cache-Control": "public, max-age=300"})
+
+
+@content_bp.get("/og/blueprint/<slug>.png")
+def og_public_blueprint_png(slug: str):
+    """Raster 1200x630 PNG social card for a public creator blueprint."""
+    from flask import Response
+    from ..og_png import render_heritage_png
+
+    bp = GoalTemplate.query.filter_by(slug=(slug or "").strip(), is_public=True).first()
+    if not bp:
+        return jsonify({"error": "Blueprint not found."}), 404
+    png = render_heritage_png(progress=None, pillar=bp.pillar)
+    return Response(png, mimetype="image/png", headers={"Cache-Control": "public, max-age=300"})
+
+
+@content_bp.post("/blueprints/<string:slug>/report")
+@limiter.limit("10 per minute")
+def report_public_blueprint(slug: str):
+    """Submit a moderation report against a public creator blueprint."""
+    from flask_jwt_extended import verify_jwt_in_request
+    from ..models import BlueprintReport
+
+    bp = GoalTemplate.query.filter_by(slug=(slug or "").strip(), is_public=True).first()
+    if not bp:
+        return jsonify({"error": "Public blueprint not found."}), 404
+    reporter_id = None
+    try:
+        verify_jwt_in_request(optional=True)
+        u = current_user()
+        reporter_id = u.id if u else None
+    except Exception:
+        reporter_id = None
+    data = request.get_json(silent=True) or {}
+    reason = (data.get("reason") or "Reported for review").strip()[:240] or "Reported for review"
+    rep = BlueprintReport(template_id=bp.id, reporter_id=reporter_id, reason=reason, status="open")
+    db.session.add(rep)
+    db.session.commit()
+    return jsonify({"message": "Thank you — reported for Sabha moderation review.", "reportId": rep.id}), 201
+
 
 

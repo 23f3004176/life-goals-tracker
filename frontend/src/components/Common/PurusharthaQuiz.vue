@@ -1,8 +1,16 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import api, { extractError } from '@/services/api'
+import { useAuthStore } from '@/stores/auth'
+import { useAppStore } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 
 const emit = defineEmits(['start-demo'])
+const router = useRouter()
+const auth = useAuthStore()
+const app = useAppStore()
+const bundleBusy = ref(false)
 const STORAGE_KEY = 'sankalp_quiz_result'
 
 const QUESTIONS = [
@@ -153,6 +161,25 @@ const avgScore = computed(() => {
 })
 
 const rec = computed(() => RECOMMENDATIONS[weakest.value?.key || 'dharma'])
+
+async function addStarterBundle() {
+  const pillar = weakest.value?.key || 'dharma'
+  if (!auth.isAuthenticated) {
+    app.toast('Create a free account to add this tailored starter bundle!', 'info')
+    router.push({ name: 'register' })
+    return
+  }
+  bundleBusy.value = true
+  try {
+    await api.post('/ai/starter-bundle', { pillar })
+    app.toast(`Added 1 goal + 2 micro-habits for ${weakest.value?.label || pillar}!`, 'success')
+    router.push('/app/dashboard')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not add starter bundle.'), 'error')
+  } finally {
+    bundleBusy.value = false
+  }
+}
 
 function downloadStoryCard() {
   const canvas = document.createElement('canvas')
@@ -323,13 +350,21 @@ function downloadStoryCard() {
       </div>
 
       <div class="res-actions">
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          :disabled="bundleBusy"
+          @click="addStarterBundle"
+        >
+          {{ bundleBusy ? 'Adding Bundle...' : `Add ${weakest.label} Starter Bundle` }}
+        </button>
         <button type="button" class="btn btn-peacock btn-sm" @click="downloadStoryCard">
           <HeritageIcon name="download" :size="14" /> Download 9:16 Story Card
         </button>
-        <router-link to="/register" class="btn btn-primary btn-sm">
+        <router-link to="/register" class="btn btn-outline btn-sm">
           Save Plan Free <HeritageIcon name="arrow-right" :size="14" />
         </router-link>
-        <button type="button" class="btn btn-outline btn-sm" @click="emit('start-demo')">
+        <button type="button" class="btn btn-ghost btn-sm" @click="emit('start-demo')">
           Try Demo Workspace
         </button>
       </div>

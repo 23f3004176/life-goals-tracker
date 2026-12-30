@@ -41,13 +41,44 @@ const greeting = computed(() => {
   return t('greeting_evening')
 })
 
-const dinacharyaBlocks = computed(() => {
-  const slots = ['Morning', 'Afternoon', 'Evening', 'Night']
-  return slots.map((slot) => ({
+const DINACHARYA_SLOTS = ['Morning', 'Afternoon', 'Evening', 'Night']
+
+const currentSlot = computed(() => {
+  const hr = new Date().getHours()
+  if (hr < 12) return 'Morning'
+  if (hr < 17) return 'Afternoon'
+  if (hr < 21) return 'Evening'
+  return 'Night'
+})
+
+const dinacharyaBlocks = computed(() =>
+  DINACHARYA_SLOTS.map((slot) => ({
     slot,
+    isNow: slot === currentSlot.value,
     items: ws.habits.filter((h) => (h.timeOfDay || 'Morning') === slot)
   }))
-})
+)
+
+const kshamaHabit = computed(() =>
+  ws.habits.find(
+    (h) =>
+      (h.completedDates?.length || 0) >= 2 &&
+      Number(h.streak || 0) === 0 &&
+      !h.weekStatus?.[todayIso.value]
+  ) || null
+)
+
+async function moveHabitSlot(habit, dir) {
+  const idx = DINACHARYA_SLOTS.indexOf(habit.timeOfDay || 'Morning')
+  const nextIdx = (idx + dir + DINACHARYA_SLOTS.length) % DINACHARYA_SLOTS.length
+  const nextSlot = DINACHARYA_SLOTS[nextIdx]
+  try {
+    await ws.updateHabit(habit.id, { timeOfDay: nextSlot })
+    app.toast(`Moved “${habit.title}” to ${nextSlot}`, 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not move ritual.'), 'error')
+  }
+}
 
 const todayIso = computed(() => ws.today || ws.days[ws.days.length - 1] || new Date().toISOString().slice(0, 10))
 const summary = computed(() => goalsStore.analytics?.summary || {})
@@ -484,6 +515,29 @@ onMounted(load)
         </div>
       </div>
 
+      <!-- Kshama — Gentle Comeback (zero shame) -->
+      <section
+        v-if="kshamaHabit"
+        class="surface-card card-pad"
+        style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-color: color-mix(in srgb, var(--gold) 50%, var(--border))"
+      >
+        <div>
+          <span class="badge badge-gold">Kshama · Gentle Comeback</span>
+          <h3 style="margin-top: 6px; font-size: 1rem">Welcome back to “{{ kshamaHabit.title }}”</h3>
+          <p class="head-sub">
+            {{ kshamaHabit.microVersion || 'Just 2 minutes today keeps the flame warm — resting never erases past effort.' }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          :disabled="busyHabitId === kshamaHabit.id"
+          @click="toggleTodayHabit(kshamaHabit)"
+        >
+          Complete 2m Floor Today
+        </button>
+      </section>
+
       <!-- Daily Dinacharya Time-Block Flow -->
       <section v-if="ws.habits.length" class="surface-card card-pad" style="margin-bottom: 18px">
         <div class="card-head" style="margin-bottom: 12px">
@@ -493,26 +547,46 @@ onMounted(load)
           </div>
           <router-link to="/app/sadhana" class="card-link">Edit →</router-link>
         </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px">
           <div
             v-for="block in dinacharyaBlocks"
             :key="block.slot"
-            style="padding: 10px 12px; border-radius: 12px; background: var(--bg-inset); border: 1px solid var(--border)"
+            style="padding: 10px 12px; border-radius: 12px; background: var(--bg-inset)"
+            :style="block.isNow ? 'border: 1.5px solid var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 16%, transparent)' : 'border: 1px solid var(--border)'"
           >
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px">
-              <strong style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sindoor)">{{ block.slot }}</strong>
+              <strong style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sindoor)">
+                {{ block.slot }}
+                <span v-if="block.isNow" class="badge badge-gold" style="margin-left: 4px; font-size: 0.62rem; padding: 1px 6px">Now</span>
+              </strong>
               <span style="font-size: 0.72rem; color: var(--text-muted)">{{ block.items.filter((h) => h.weekStatus?.[todayIso]).length }}/{{ block.items.length }}</span>
             </div>
             <div v-if="!block.items.length" style="font-size: 0.76rem; color: var(--text-muted)">Open space</div>
-            <div v-else style="display: flex; flex-direction: column; gap: 4px">
+            <div v-else style="display: flex; flex-direction: column; gap: 6px">
               <div
                 v-for="h in block.items"
                 :key="h.id"
-                style="font-size: 0.8rem; display: flex; align-items: center; gap: 6px"
-                :style="h.weekStatus?.[todayIso] ? 'opacity: 0.65; text-decoration: line-through' : ''"
+                style="font-size: 0.8rem; display: flex; align-items: center; justify-content: space-between; gap: 6px"
               >
-                <span>{{ h.weekStatus?.[todayIso] ? '✓' : '○' }}</span>
-                <span>{{ h.title }}</span>
+                <span :style="h.weekStatus?.[todayIso] ? 'opacity: 0.65; text-decoration: line-through' : ''">
+                  {{ h.weekStatus?.[todayIso] ? '✓' : '○' }} {{ h.title }}
+                </span>
+                <span style="display: inline-flex; gap: 2px; flex-shrink: 0">
+                  <button
+                    type="button"
+                    class="slot-move-btn"
+                    title="Move to earlier slot"
+                    :aria-label="`Move ${h.title} earlier`"
+                    @click="moveHabitSlot(h, -1)"
+                  >←</button>
+                  <button
+                    type="button"
+                    class="slot-move-btn"
+                    title="Move to later slot"
+                    :aria-label="`Move ${h.title} later`"
+                    @click="moveHabitSlot(h, 1)"
+                  >→</button>
+                </span>
               </div>
             </div>
           </div>
@@ -1053,6 +1127,10 @@ onMounted(load)
 .deadline-row:hover {
   border-color: var(--gold);
 }
+.deadline-row > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
 .dl-title {
   font-size: 0.9rem;
   display: block;
@@ -1113,7 +1191,7 @@ onMounted(load)
   .onb-grid,
   .cockpit-grid,
   .dash-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .tap-next-badge {
     width: 100%;
@@ -1124,5 +1202,19 @@ onMounted(load)
   .quick-grid {
     grid-template-columns: 1fr;
   }
+}
+.slot-move-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 0 5px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.slot-move-btn:hover {
+  border-color: var(--gold);
+  color: var(--sindoor);
 }
 </style>

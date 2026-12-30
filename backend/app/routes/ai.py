@@ -395,3 +395,298 @@ def weekly_narrative():
         narrative = f"{s1} {s2} {s3}"
 
     return jsonify({"source": "local", "narrative": narrative, "stats": stats})
+
+
+_STARTER_BUNDLES = {
+    "dharma": {
+        "title": "Build a Steady Morning Dharma Anchor",
+        "category": "personal",
+        "intention": "Begin each day aligned with clarity, integrity, and unhurried focus.",
+        "milestones": [
+            "Pick a consistent wake-up time for the next 7 days",
+            "Complete 10 uninterrupted morning anchors",
+            "Reflect on how your mornings shaped your decisions",
+        ],
+        "habits": [
+            {
+                "title": "10 min morning reading or study",
+                "sanskritName": "Swadhyaya Start",
+                "microVersion": "Read 1 calm page (2 min)",
+                "stackTrigger": "After I drink water on waking",
+                "timeOfDay": "Morning",
+            },
+            {
+                "title": "Set top 1 Sankalp intention for today",
+                "sanskritName": "Pratigya",
+                "microVersion": "Write 3 words in my notes",
+                "stackTrigger": "Before I open social apps",
+                "timeOfDay": "Morning",
+            },
+        ],
+    },
+    "artha": {
+        "title": "Ship Meaningful Deep Work Every Week",
+        "category": "career",
+        "intention": "Turn scattered effort into calm, compounding mastery and abundance.",
+        "milestones": [
+            "Choose one high-leverage project for the next 30 days",
+            "Log 10 focused Dhyana work blocks",
+            "Review outcomes and prune low-value busywork",
+        ],
+        "habits": [
+            {
+                "title": "25 min distraction-free deep work block",
+                "sanskritName": "Artha Dhyana",
+                "microVersion": "Work 2 min on the hardest step",
+                "stackTrigger": "After I sit at my desk",
+                "timeOfDay": "Afternoon",
+            },
+            {
+                "title": "5 min expense & priority check-in",
+                "sanskritName": "Vyaya Review",
+                "microVersion": "Glance at today's top task",
+                "stackTrigger": "After lunch",
+                "timeOfDay": "Afternoon",
+            },
+        ],
+    },
+    "kama": {
+        "title": "Restore Physical Vitality & Restful Energy",
+        "category": "health",
+        "intention": "Treat energy and joy as sacred fuel rather than afterthoughts.",
+        "milestones": [
+            "Protect a calm daily movement window for 7 days",
+            "Notice how sleep quality lifts focus and mood",
+            "Celebrate 21 days of gentle physical care",
+        ],
+        "habits": [
+            {
+                "title": "20 min brisk walk, yoga, or stretch",
+                "sanskritName": "Prana Vinyasa",
+                "microVersion": "2 min stretch & 3 deep breaths",
+                "stackTrigger": "After I brush my teeth",
+                "timeOfDay": "Morning",
+            },
+            {
+                "title": "Screen-free wind-down before sleep",
+                "sanskritName": "Nidra Vrata",
+                "microVersion": "Put phone across the room",
+                "stackTrigger": "After dinner cleanup",
+                "timeOfDay": "Night",
+            },
+        ],
+    },
+    "moksha": {
+        "title": "Cultivate Inner Stillness & Self-Awareness",
+        "category": "mindfulness",
+        "intention": "Meet every day with steadiness, gratitude, and quiet peace.",
+        "milestones": [
+            "Complete 7 consecutive evening gratitude check-ins",
+            "Practice silent breath awareness for 100 total minutes",
+            "Write a candid monthly stillness reflection",
+        ],
+        "habits": [
+            {
+                "title": "10 min quiet breath or meditation",
+                "sanskritName": "Pranayama",
+                "microVersion": "5 slow exhales with eyes closed",
+                "stackTrigger": "After I finish evening tea",
+                "timeOfDay": "Evening",
+            },
+            {
+                "title": "Evening Swadhyaya gratitude note",
+                "sanskritName": "Santosha",
+                "microVersion": "Name 1 small blessing",
+                "stackTrigger": "Before I turn off the lamp",
+                "timeOfDay": "Night",
+            },
+        ],
+    },
+}
+
+
+@ai_bp.post("/starter-bundle")
+@active_user_required
+@limiter.limit("10 per minute")
+def create_starter_bundle():
+    """One-click starter bundle (1 goal + 2 micro-habits) for a Purushartha pillar."""
+    from ..extensions import db, cache
+    from ..auth_utils import log_activity
+
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    pillar = (data.get("pillar") or "dharma").strip().lower()
+    if pillar not in _STARTER_BUNDLES:
+        pillar = "dharma"
+    tpl = _STARTER_BUNDLES[pillar]
+
+    target_date = (user_today(user) + timedelta(days=30)).isoformat()
+    goal = Goal(
+        user_id=user.id,
+        title=tpl["title"],
+        description=f"Tailored {pillar.title()} starter goal created from your Purushartha Balance Test.",
+        intention=tpl["intention"],
+        pillar=pillar,
+        category=tpl["category"],
+        priority="high",
+        status="active",
+        progress=0,
+        target_date=target_date,
+        tags=f"starter,{pillar},quiz",
+    )
+    db.session.add(goal)
+    db.session.flush()
+    for idx, ms_title in enumerate(tpl["milestones"]):
+        db.session.add(Milestone(goal_id=goal.id, title=ms_title, completed=False, position=idx))
+
+    created_habits = []
+    for h_tpl in tpl["habits"]:
+        habit = Habit(
+            user_id=user.id,
+            title=h_tpl["title"],
+            sanskrit_name=h_tpl["sanskritName"],
+            micro_version=h_tpl["microVersion"],
+            stack_trigger=h_tpl["stackTrigger"],
+            pillar=pillar,
+            time_of_day=h_tpl["timeOfDay"],
+            goal_id=goal.id,
+        )
+        db.session.add(habit)
+        created_habits.append(habit)
+
+    db.session.commit()
+    cache.delete(f"analytics_user_{user.id}")
+    log_activity("STARTER_BUNDLE_ADDED", f"Added {pillar.title()} starter bundle from quiz.", user, "success")
+    return (
+        jsonify(
+            {
+                "pillar": pillar,
+                "goal": goal.to_dict(),
+                "habits": [h.to_dict() for h in created_habits],
+            }
+        ),
+        201,
+    )
+
+
+@ai_bp.post("/coach-chat")
+@active_user_required
+@limiter.limit("12 per minute")
+def coach_chat():
+    """3-turn conversational Swadhyaya coach recalling 30d mood, focus, and habit patterns."""
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    raw_messages = data.get("messages") or []
+    if not isinstance(raw_messages, list) or not raw_messages:
+        return jsonify({"error": "Please provide a message to reflect on."}), 400
+
+    # Keep at most 6 turns (3 user + 3 coach)
+    messages = []
+    for m in raw_messages[-6:]:
+        role = "user" if str(m.get("role")) == "user" else "assistant"
+        content = str(m.get("content") or "").strip()[:600]
+        if content:
+            messages.append({"role": role, "content": content})
+    if not messages or messages[-1]["role"] != "user":
+        return jsonify({"error": "Latest message must be from the user."}), 400
+
+    today = user_today(user)
+    cutoff_30 = (today - timedelta(days=29)).isoformat()
+    journals = (
+        JournalEntry.query.filter(JournalEntry.user_id == user.id, JournalEntry.entry_date >= cutoff_30)
+        .order_by(JournalEntry.entry_date.desc())
+        .all()
+    )
+    habits = Habit.query.filter_by(user_id=user.id).all()
+    focus = FocusSession.query.filter_by(user_id=user.id).all()
+    focus_30_mins = sum(
+        int(f.duration_minutes or 0)
+        for f in focus
+        if f.completed_at and f.completed_at.date().isoformat() >= cutoff_30
+    )
+    checkins_30 = sum(
+        1 for h in habits for lg in h.logs if lg.completed_date >= cutoff_30
+    )
+    mood_counts = {}
+    for j in journals:
+        if j.mood:
+            mood_counts[j.mood] = mood_counts.get(j.mood, 0) + 1
+    top_mood = max(mood_counts, key=mood_counts.get) if mood_counts else "reflective"
+    best_habit = max(habits, key=lambda h: h.calculate_streak(h.completed_dates(), today=today), default=None)
+    quietest_habit = min(habits, key=lambda h: h.calculate_streak(h.completed_dates(), today=today), default=None)
+    best_streak_val = best_habit.calculate_streak(best_habit.completed_dates(), today=today) if best_habit else 0
+    quiet_streak_val = quietest_habit.calculate_streak(quietest_habit.completed_dates(), today=today) if quietest_habit else 0
+
+    context_summary = (
+        f"30-day memory: {checkins_30} habit check-ins, {focus_30_mins} focus mins, "
+        f"{len(journals)} journal entries, dominant mood '{top_mood}'."
+    )
+    if best_habit:
+        context_summary += f" Strongest ritual: '{best_habit.title}' ({best_streak_val}d streak)."
+    if quietest_habit and quietest_habit != best_habit:
+        context_summary += f" Quietest ritual: '{quietest_habit.title}' ({quiet_streak_val}d streak)."
+
+    convo_text = "\n".join(f"{'User' if m['role'] == 'user' else 'Coach'}: {m['content']}" for m in messages)
+    prompt = (
+        "You are Swadhyaya Coach inside Sankalp, a calm Indian-heritage life-goals app. "
+        "Reply warmly in 2-4 concise sentences grounded in the user's 30-day memory. "
+        "No guilt, no emojis, end with one gentle reflective question.\n\n"
+        f"{context_summary}\n\nConversation:\n{convo_text}\nCoach:"
+    )
+    ai_reply = _call_gemini(prompt, expect_json=False)
+    if ai_reply:
+        return jsonify(
+            {
+                "source": "gemini",
+                "reply": ai_reply[:800],
+                "memorySummary": {
+                    "checkins30d": checkins_30,
+                    "focusMinutes30d": focus_30_mins,
+                    "journalEntries30d": len(journals),
+                    "topMood": top_mood,
+                },
+            }
+        )
+
+    last_user = messages[-1]["content"].lower()
+    if any(k in last_user for k in ("tired", "burnout", "stress", "overwhelm", "miss", "broke", "streak", "busy")):
+        reply = (
+            f"Over the past 30 days you have already shown up {checkins_30} times and logged {focus_30_mins} minutes of focus — "
+            "resting never erases that foundation. When energy feels heavy, drop to your 2-minute micro-version for a day instead of stopping completely. "
+            "Which single small ritual would feel genuinely kind to keep tomorrow?"
+        )
+    elif any(k in last_user for k in ("focus", "work", "study", "exam", "deep", "goal", "plan")):
+        habit_hint = (
+            f"Your strongest anchor right now is '{best_habit.title}' ({best_streak_val}d streak)."
+            if best_habit
+            else "Pairing one 25-minute Dhyana sprint with a fixed morning cue works wonders."
+        )
+        reply = (
+            f"Your 30-day log shows {focus_30_mins} minutes of focused Dhyana and a mostly '{top_mood}' tone in your journal. "
+            f"{habit_hint} What single outcome would make the next 48 hours feel quietly complete?"
+        )
+    else:
+        reply = (
+            f"Looking at your last 30 days — {checkins_30} check-ins, {len(journals)} reflections, and a predominantly '{top_mood}' mood — "
+            "your rhythm is shaped more by gentle consistency than perfection. "
+            + (
+                f"If you want to rebuild momentum easily, start with '{quietest_habit.title}' at its smallest 2-minute floor. "
+                if quietest_habit and quiet_streak_val == 0
+                else ""
+            )
+            + "What feels most worth noticing about your energy right now?"
+        )
+
+    return jsonify(
+        {
+            "source": "local",
+            "reply": reply,
+            "memorySummary": {
+                "checkins30d": checkins_30,
+                "focusMinutes30d": focus_30_mins,
+                "journalEntries30d": len(journals),
+                "topMood": top_mood,
+            },
+        }
+    )
+

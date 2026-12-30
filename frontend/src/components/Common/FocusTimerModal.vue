@@ -5,6 +5,7 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useAppStore } from '@/stores/app'
 import api, { extractError } from '@/services/api'
 import { celebrate } from '@/utils/celebrate'
+import { acquireWakeLock, releaseWakeLock } from '@/utils/wakeLock'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import SoundscapeMixer from '@/components/Common/SoundscapeMixer.vue'
 
@@ -131,6 +132,7 @@ function stopTimer() {
     timerHandle = null
   }
   running.value = false
+  releaseWakeLock()
   if (typeof document !== 'undefined') document.title = baseTitle.value
   persistState()
   syncParent()
@@ -158,6 +160,7 @@ function startTimer() {
   }
   completed.value = false
   running.value = true
+  acquireWakeLock()
   endTimestamp = Date.now() + remaining.value * 1000
   if (typeof document !== 'undefined') {
     baseTitle.value = document.title.replace(/^\d{2}:\d{2}\s·\s/, '')

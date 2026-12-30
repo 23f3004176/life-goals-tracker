@@ -157,6 +157,7 @@ def create_app(config_name: str | None = None) -> Flask:
     from .routes.sangha import sangha_bp
     from .routes.integrations import integrations_bp
     from .routes.rooms import rooms_bp
+    from .routes.docs import docs_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
@@ -172,6 +173,7 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(sangha_bp)
     app.register_blueprint(integrations_bp)
     app.register_blueprint(rooms_bp)
+    app.register_blueprint(docs_bp)
 
     # JWT blocklist & error handlers
     @jwt.token_in_blocklist_loader
