@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import api, { extractError } from '@/services/api'
+import api, { extractError, resolveApiUrl } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useGoalsStore } from '@/stores/goals'
@@ -15,11 +15,7 @@ const auth = useAuthStore()
 const app = useAppStore()
 const goalsStore = useGoalsStore()
 const appOrigin = typeof window !== 'undefined' ? window.location.origin : ''
-const badgeUrl = computed(() => {
-  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
-  const fullBase = apiBase.startsWith('http') ? apiBase : `${appOrigin}${apiBase}`
-  return `${fullBase}/analytics/badge/${auth.user?.id || 0}.svg`
-})
+const badgeUrl = computed(() => resolveApiUrl(`/analytics/badge/${auth.user?.id || 0}.svg`))
 const badgeSnippet = computed(() => `![Sankalp Streak](${badgeUrl.value})`)
 
 const defaultFocusOptions = [
@@ -86,21 +82,16 @@ const SKIN_OPTIONS = [
 ]
 const referrals = ref({ referralCode: '', referredCount: 0, rewards: [], unlockedSkins: ['terracotta', 'brass', 'monsoon'] })
 const webcal = ref({ token: '', path: '' })
-const webcalFullUrl = computed(() => {
-  if (!webcal.value?.path) return ''
-  const apiBase = import.meta.env.VITE_API_BASE_URL || ''
-  const origin = apiBase.startsWith('http') ? new URL(apiBase).origin : appOrigin
-  return `${origin}${webcal.value.path}`.replace(/^http/, 'webcal')
-})
+const webcalFullUrl = computed(() =>
+  webcal.value?.path ? resolveApiUrl(webcal.value.path.replace(/^\/api/, '')).replace(/^http/, 'webcal') : ''
+)
 const tokens = ref([])
 const newTokenLabel = ref('')
 const revealedToken = ref('')
 const patBusy = ref(false)
-const docsUrl = computed(() => {
-  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
-  const fullBase = apiBase.startsWith('http') ? apiBase : `${appOrigin}${apiBase}`
-  return `${fullBase}/docs`
-})
+const rotatingCal = ref(false)
+const revokingPatId = ref(null)
+const docsUrl = computed(() => resolveApiUrl('/docs'))
 const referralLink = computed(() =>
   referrals.value.referralCode ? `${appOrigin}/register?ref=${referrals.value.referralCode}` : ''
 )
@@ -134,18 +125,22 @@ async function copyText(val, label) {
 }
 
 async function rotateWebcal() {
+  if (rotatingCal.value) return
+  rotatingCal.value = true
   try {
     const res = await api.post('/calendar/feed/rotate')
     webcal.value = res.data || webcal.value
     app.toast('Rotated private calendar feed URL.', 'success')
   } catch (err) {
     app.toast(extractError(err, 'Could not rotate calendar feed.'), 'error')
+  } finally {
+    rotatingCal.value = false
   }
 }
 
 async function createPat() {
   const label = newTokenLabel.value.trim()
-  if (label.length < 2) return
+  if (patBusy.value || label.length < 2) return
   patBusy.value = true
   try {
     const res = await api.post('/auth/tokens', { label })
@@ -161,12 +156,16 @@ async function createPat() {
 }
 
 async function revokePat(id) {
+  if (revokingPatId.value !== null) return
+  revokingPatId.value = id
   try {
     await api.delete(`/auth/tokens/${id}`)
     tokens.value = tokens.value.filter((tk) => tk.id !== id)
     app.toast('Token revoked.', 'info')
   } catch (err) {
     app.toast(extractError(err, 'Could not revoke token.'), 'error')
+  } finally {
+    revokingPatId.value = null
   }
 }
 
@@ -663,8 +662,8 @@ onMounted(async () => {
             <button v-if="webcalFullUrl" type="button" class="btn btn-outline btn-sm" @click="copyText(webcalFullUrl, 'webcal URL')">
               Copy Feed URL
             </button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="rotateWebcal">
-              Rotate Private Link
+            <button type="button" class="btn btn-ghost btn-sm" :disabled="rotatingCal" @click="rotateWebcal">
+              {{ rotatingCal ? 'Rotating...' : 'Rotate Private Link' }}
             </button>
           </div>
         </div>
@@ -704,7 +703,9 @@ onMounted(async () => {
           <div v-if="tokens.length" style="display: flex; flex-direction: column; gap: 6px">
             <div v-for="tk in tokens" :key="tk.id" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem">
               <span><strong>{{ tk.name || tk.label }}</strong> (<code>{{ tk.prefix || tk.tokenPrefix }}…</code>)</span>
-              <button type="button" class="btn btn-ghost btn-sm" @click="revokePat(tk.id)">Revoke</button>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="revokingPatId === tk.id" @click="revokePat(tk.id)">
+                {{ revokingPatId === tk.id ? 'Revoking...' : 'Revoke' }}
+              </button>
             </div>
           </div>
         </div>

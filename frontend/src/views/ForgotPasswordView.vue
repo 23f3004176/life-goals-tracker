@@ -11,6 +11,7 @@ const error = ref('')
 const emailConfigured = ref(true)
 
 async function submit() {
+  if (loading.value) return
   loading.value = true
   error.value = ''
   message.value = ''

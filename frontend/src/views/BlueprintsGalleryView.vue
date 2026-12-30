@@ -46,6 +46,7 @@ const headingLabel = computed(() =>
 )
 
 async function adoptBlueprint(bp) {
+  if (adoptingId.value !== null) return
   if (!auth.isAuthenticated) {
     router.push({ name: 'login', query: { next: bp.slug ? `/b/${bp.slug}` : '/blueprints' } })
     return
@@ -63,7 +64,7 @@ async function adoptBlueprint(bp) {
 }
 
 async function reportBlueprint(bp) {
-  if (!bp.slug) return
+  if (!bp.slug || reportingSlug.value) return
   reportingSlug.value = bp.slug
   try {
     await api.post(`/blueprints/${bp.slug}/report`, { reason: 'Needs moderation review from gallery' })

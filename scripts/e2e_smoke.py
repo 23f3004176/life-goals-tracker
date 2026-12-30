@@ -143,7 +143,11 @@ def main():
             page.get_by_role("dialog", name="Dhyana Focus Timer").wait_for(timeout=5000)
             assert "25:00" in page.content()
             page.get_by_role("button", name="Close").click()
-            print("[OK] Aspirant demo login -> Dashboard cockpit, Focus Timer & calm consumer UI")
+            page.get_by_role("button", name="App Preview Tour").click()
+            page.get_by_role("dialog", name="Sankalp app preview tour").wait_for(timeout=5000)
+            assert "Step 1 of 6" in page.content()
+            page.get_by_role("button", name="Skip app tour").click()
+            print("[OK] Aspirant demo login -> Dashboard cockpit, Focus Timer, App Preview Tour & calm consumer UI")
 
             # 3b. Guest mode (no login) + Vrata Challenges & Sangha Circles + Dhyana Sabha Co-Focus Rooms
             ctx_guest = browser.new_context()

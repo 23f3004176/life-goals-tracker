@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import api from '@/services/api'
+import api, { resolveApiUrl } from '@/services/api'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import LanguagePicker from '@/components/Common/LanguagePicker.vue'
 import { shareText } from '@/utils/share'
@@ -12,13 +12,8 @@ const app = useAppStore()
 const loading = ref(true)
 const error = ref('')
 const profile = ref(null)
-const appOrigin = typeof window !== 'undefined' ? window.location.origin : ''
 
-const badgeUrl = computed(() => {
-  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
-  const fullBase = apiBase.startsWith('http') ? apiBase : `${appOrigin}${apiBase}`
-  return `${fullBase}/analytics/badge/${route.params.id}.svg`
-})
+const badgeUrl = computed(() => resolveApiUrl(`/analytics/badge/${route.params.id}.svg`))
 
 async function shareProfile() {
   if (!profile.value) return

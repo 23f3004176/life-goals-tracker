@@ -85,6 +85,7 @@ onMounted(async () => {
 })
 
 async function requestMagicLink() {
+  if (magicBusy.value) return
   if (!email.value.trim()) {
     error.value = 'Enter your email above to receive a one-time sign-in link.'
     return
@@ -101,13 +102,21 @@ async function requestMagicLink() {
   }
 }
 
+function safeNextPath(val) {
+  if (typeof val !== 'string') return ''
+  const trimmed = val.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) return ''
+  return trimmed
+}
+
 async function handleLogin() {
+  if (auth.loading) return
   error.value = ''
   try {
     const user = await auth.login(email.value, password.value)
     app.toast(`Namaste, ${user.name}!`, 'success')
-    const next = route.query.next
-    if (next && typeof next === 'string') return router.push(next)
+    const next = safeNextPath(route.query.next)
+    if (next) return router.push(next)
     router.push(user.role === 'admin' ? '/app/admin' : '/app/dashboard')
   } catch (err) {
     error.value = err.message
@@ -115,6 +124,7 @@ async function handleLogin() {
 }
 
 async function handleDemo(role) {
+  if (auth.loading) return
   error.value = ''
   try {
     const user = await auth.demoLogin(role)

@@ -79,6 +79,21 @@ def create_app(config_name: str | None = None) -> Flask:
         if req_id:
             response.headers["X-Request-ID"] = req_id
 
+        # Baseline defense-in-depth security headers on every response
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "microphone=(self), camera=(), geolocation=()")
+        if env_name == "production":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        if (
+            request.path.startswith("/api/")
+            and not request.path.startswith("/api/og/")
+            and not request.path.startswith("/api/analytics/badge/")
+            and request.path not in ("/api/docs", "/api/openapi.json")
+        ):
+            response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
+
         # Long-lived caching for Vite fingerprinted assets
         if request.path.startswith("/assets/") and response.status_code == 200:
             response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")

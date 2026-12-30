@@ -50,11 +50,12 @@ async function loadCircles() {
 }
 
 async function joinChallenge(ch) {
+  if (busySlug.value) return
   busySlug.value = ch.slug
   try {
     const res = await api.post(`/challenges/${ch.slug}/join`)
     app.toast(res.data.message || `Joined ${ch.title}!`, 'success')
-    celebrate('habit')
+    celebrate({ xp: 15, label: `Joined ${ch.title}!`, tone: 'milestone' })
     await loadChallenges()
   } catch (err) {
     app.toast(extractError(err, 'Could not join challenge.'), 'error')
@@ -64,6 +65,7 @@ async function joinChallenge(ch) {
 }
 
 async function leaveChallenge(ch) {
+  if (busySlug.value) return
   const ok = await app.confirm({
     title: `Leave ${ch.title}?`,
     message: 'Your linked Sadhana habit and past check-ins will remain safe in your account.',
@@ -139,7 +141,7 @@ function downloadCertificate(ch) {
 }
 
 async function createCircle() {
-  if (newCircleName.value.trim().length < 2) return
+  if (creatingCircle.value || newCircleName.value.trim().length < 2) return
   creatingCircle.value = true
   try {
     const res = await api.post('/sangha/circles', { name: newCircleName.value.trim() })
@@ -154,7 +156,7 @@ async function createCircle() {
 }
 
 async function joinCircle() {
-  if (!inviteCode.value.trim()) return
+  if (joiningCircle.value || !inviteCode.value.trim()) return
   joiningCircle.value = true
   try {
     const res = await api.post('/sangha/join', { inviteCode: inviteCode.value.trim() })
@@ -168,7 +170,9 @@ async function joinCircle() {
   }
 }
 
+const leavingCircleId = ref(null)
 async function leaveCircle(circle) {
+  if (leavingCircleId.value) return
   const ok = await app.confirm({
     title: `Leave "${circle.name}"?`,
     message: 'You can always rejoin later with the invite code.',
@@ -176,12 +180,15 @@ async function leaveCircle(circle) {
     danger: true
   })
   if (!ok) return
+  leavingCircleId.value = circle.id
   try {
     await api.delete(`/sangha/circles/${circle.id}/leave`)
     circles.value = circles.value.filter((c) => c.id !== circle.id)
     app.toast('Left Sangha circle.', 'info')
   } catch (err) {
     app.toast(extractError(err, 'Could not leave circle.'), 'error')
+  } finally {
+    leavingCircleId.value = null
   }
 }
 
@@ -196,6 +203,7 @@ async function copyCode(code) {
 
 async function sendNudge(circle, member) {
   const key = `${circle.id}-${member.userId}`
+  if (busyNudge.value === key) return
   busyNudge.value = key
   try {
     const res = await api.post(`/sangha/circles/${circle.id}/nudge/${member.userId}`)

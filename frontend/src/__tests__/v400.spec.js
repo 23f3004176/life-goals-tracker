@@ -5,8 +5,9 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { getPreset, playTempleBell } from '@/utils/soundscape'
 import { acquireWakeLock, releaseWakeLock } from '@/utils/wakeLock'
 import PwaInstallPrompt from '@/components/Common/PwaInstallPrompt.vue'
+import AppTourModal from '@/components/Common/AppTourModal.vue'
 import BlueprintsGalleryView from '@/views/BlueprintsGalleryView.vue'
-import api from '@/services/api'
+import api, { resolveApiUrl } from '@/services/api'
 
 describe('v4.0.0 utilities and components', () => {
   beforeEach(() => {
@@ -119,5 +120,30 @@ describe('v4.0.0 utilities and components', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Morning Dharma Roadmap')
     expect(wrapper.text()).toContain('12 adopted')
+  })
+
+  it('AppTourModal navigates through steps, skips cleanly, and resolveApiUrl builds full URL', async () => {
+    expect(resolveApiUrl('/docs')).toContain('/api/docs')
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/app/dashboard', component: { template: '<div />' } },
+        { path: '/app/goals', component: { template: '<div />' } },
+        { path: '/app/sadhana', component: { template: '<div />' } },
+        { path: '/app/rooms', component: { template: '<div />' } },
+        { path: '/app/journal', component: { template: '<div />' } }
+      ]
+    })
+    const wrapper = mount(AppTourModal, {
+      props: { open: true },
+      global: { plugins: [router] }
+    })
+    expect(wrapper.text()).toContain('Step 1 of 6')
+    await wrapper.find('button.btn-primary').trigger('click')
+    expect(wrapper.text()).toContain('Step 2 of 6')
+    await wrapper.find('button[aria-label="Skip app tour"]').trigger('click')
+    expect(wrapper.emitted('complete')).toBeTruthy()
+    expect(wrapper.emitted('close')).toBeTruthy()
   })
 })

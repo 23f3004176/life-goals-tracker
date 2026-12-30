@@ -64,13 +64,20 @@ async function fetchModeration() {
   }
 }
 
+const busyAdminAction = ref('')
+
 async function moderateReport(reportId, action) {
+  const key = `mod:${reportId}`
+  if (busyAdminAction.value) return
+  busyAdminAction.value = key
   try {
     await api.patch(`/admin/moderation/${reportId}`, { action })
     app.toast(`Moderation action applied: ${action}`, 'success')
     await Promise.all([fetchModeration(), fetchTemplates(), fetchLogs()])
   } catch (err) {
     app.toast(extractError(err, 'Could not apply moderation action.'), 'error')
+  } finally {
+    busyAdminAction.value = ''
   }
 }
 
@@ -222,6 +229,8 @@ async function removeGoal(g) {
 }
 
 async function addQuote() {
+  if (busyAdminAction.value) return
+  busyAdminAction.value = 'addQuote'
   try {
     await api.post('/admin/quotes', newQuote.value)
     newQuote.value = { sanskrit: '', transliteration: '', meaning: '', source: '', pillar: 'dharma' }
@@ -229,10 +238,13 @@ async function addQuote() {
     app.toast('Subhashita published live!', 'success')
   } catch (err) {
     app.toast(extractError(err), 'error')
+  } finally {
+    busyAdminAction.value = ''
   }
 }
 
 async function deleteQuote(q) {
+  if (busyAdminAction.value) return
   const ok = await app.confirm({
     title: 'Remove Sanskrit Subhashita?',
     message: `Delete quote from "${q.source || 'Subhashita'}"?`,
@@ -240,16 +252,21 @@ async function deleteQuote(q) {
     danger: true
   })
   if (!ok) return
+  busyAdminAction.value = `delQ:${q.id}`
   try {
     await api.delete(`/admin/quotes/${q.id}`)
     await Promise.all([fetchQuotes(), app.fetchQuotes(), fetchOverview(), fetchLogs()])
     app.toast('Quote removed.', 'info')
   } catch (err) {
     app.toast(extractError(err, 'Could not delete quote.'), 'error')
+  } finally {
+    busyAdminAction.value = ''
   }
 }
 
 async function addTemplate() {
+  if (busyAdminAction.value) return
+  busyAdminAction.value = 'addTpl'
   try {
     await api.post('/admin/templates', newTpl.value)
     newTpl.value = {
@@ -267,10 +284,13 @@ async function addTemplate() {
     app.toast('New Sankalp Blueprint published!', 'success')
   } catch (err) {
     app.toast(extractError(err), 'error')
+  } finally {
+    busyAdminAction.value = ''
   }
 }
 
 async function deleteTemplate(t) {
+  if (busyAdminAction.value) return
   const ok = await app.confirm({
     title: 'Remove Blueprint?',
     message: `Delete blueprint "${t.title}"?`,
@@ -278,22 +298,29 @@ async function deleteTemplate(t) {
     danger: true
   })
   if (!ok) return
+  busyAdminAction.value = `delT:${t.id}`
   try {
     await api.delete(`/admin/templates/${t.id}`)
     await Promise.all([fetchTemplates(), app.fetchTemplates(), fetchOverview(), fetchLogs()])
     app.toast('Blueprint removed.', 'info')
   } catch (err) {
     app.toast(extractError(err, 'Could not delete blueprint.'), 'error')
+  } finally {
+    busyAdminAction.value = ''
   }
 }
 
 async function runJob(name) {
+  if (busyAdminAction.value) return
+  busyAdminAction.value = `job:${name}`
   try {
     const res = await api.post(`/admin/jobs/run/${name}`)
     app.toast(`Job "${name}" executed: ${JSON.stringify(res.data.result)}`, 'success', 4800)
     await Promise.all([fetchOverview(), fetchLogs()])
   } catch (err) {
     app.toast(extractError(err), 'error')
+  } finally {
+    busyAdminAction.value = ''
   }
 }
 
@@ -528,7 +555,9 @@ onMounted(loadAll)
                 <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
               </select>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">Publish Quote</button>
+            <button type="submit" class="btn btn-primary btn-sm" :disabled="Boolean(busyAdminAction)">
+              {{ busyAdminAction === 'addQuote' ? 'Publishing...' : 'Publish Quote' }}
+            </button>
           </form>
 
           <div style="margin-top: 18px; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto">
@@ -537,7 +566,7 @@ onMounted(loadAll)
                 <div class="sanskrit" style="font-size: 0.88rem; color: var(--sindoor)">{{ q.sanskrit }}</div>
                 <div style="font-size: 0.78rem; color: var(--text-muted)">{{ q.source }} · {{ q.pillar }}</div>
               </div>
-              <button class="icon-btn" style="width: 28px; height: 28px" aria-label="Delete quote" @click="deleteQuote(q)"><HeritageIcon name="trash" :size="13" /></button>
+              <button class="icon-btn" style="width: 28px; height: 28px" aria-label="Delete quote" :disabled="Boolean(busyAdminAction)" @click="deleteQuote(q)"><HeritageIcon name="trash" :size="13" /></button>
             </div>
           </div>
         </div>
@@ -559,7 +588,9 @@ onMounted(loadAll)
               <input v-model.number="newTpl.durationDays" type="number" class="input" min="7" placeholder="Days" />
             </div>
             <textarea v-model="newTpl.milestones" class="textarea" rows="3" placeholder="One milestone per line..."></textarea>
-            <button type="submit" class="btn btn-primary btn-sm">Publish Blueprint</button>
+            <button type="submit" class="btn btn-primary btn-sm" :disabled="Boolean(busyAdminAction)">
+              {{ busyAdminAction === 'addTpl' ? 'Publishing...' : 'Publish Blueprint' }}
+            </button>
           </form>
 
           <div style="margin-top: 18px; display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto">
@@ -704,9 +735,15 @@ onMounted(loadAll)
             Trigger scheduled maintenance tasks on demand directly from Sabha Console.
           </p>
           <div style="display: flex; flex-direction: column; gap: 10px">
-            <button class="btn btn-primary" @click="runJob('sadhana_digest')">Run morning-sadhana-digest</button>
-            <button class="btn btn-outline" @click="runJob('overdue_sweep')">Run overdue-goal-sweep</button>
-            <button class="btn btn-peacock" @click="runJob('analytics_refresh')">Run analytics-cache-refresh</button>
+            <button class="btn btn-primary" :disabled="Boolean(busyAdminAction)" @click="runJob('sadhana_digest')">
+              {{ busyAdminAction === 'job:sadhana_digest' ? 'Running...' : 'Run morning-sadhana-digest' }}
+            </button>
+            <button class="btn btn-outline" :disabled="Boolean(busyAdminAction)" @click="runJob('overdue_sweep')">
+              {{ busyAdminAction === 'job:overdue_sweep' ? 'Running...' : 'Run overdue-goal-sweep' }}
+            </button>
+            <button class="btn btn-peacock" :disabled="Boolean(busyAdminAction)" @click="runJob('analytics_refresh')">
+              {{ busyAdminAction === 'job:analytics_refresh' ? 'Running...' : 'Run analytics-cache-refresh' }}
+            </button>
           </div>
         </div>
       </div>

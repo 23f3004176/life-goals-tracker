@@ -33,6 +33,7 @@ async function load() {
 }
 
 async function cloneBlueprint() {
+  if (adopting.value) return
   if (!auth.isAuthenticated) {
     router.push({ name: 'register', query: { next: route.fullPath } })
     return

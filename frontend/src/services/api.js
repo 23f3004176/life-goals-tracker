@@ -1,7 +1,17 @@
 import axios from 'axios'
 import { enqueueMutation, isQueueableMutation } from './offlineQueue'
 
-const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
+export const API_BASE = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  '/api'
+).replace(/\/+$/, '')
+
+export function resolveApiUrl(path = '') {
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  const fullBase = API_BASE.startsWith('http') ? API_BASE : `${origin}${API_BASE}`
+  return `${fullBase}${path.startsWith('/') ? path : `/${path}`}`
+}
 
 // 60s timeout covers Render free-tier cold starts (50s+) without spurious failures
 const api = axios.create({
@@ -78,10 +88,18 @@ api.interceptors.response.use(
       navigator.onLine === false &&
       isQueueableMutation(original.method, original.url)
     ) {
+      let parsedData = original.data
+      if (typeof parsedData === 'string') {
+        try {
+          parsedData = JSON.parse(parsedData || 'null')
+        } catch {
+          parsedData = null
+        }
+      }
       await enqueueMutation({
         method: original.method,
         url: original.url,
-        data: typeof original.data === 'string' ? JSON.parse(original.data || 'null') : original.data
+        data: parsedData
       })
       const queuedErr = new Error('Saved offline — will sync automatically when you reconnect.')
       queuedErr.isOfflineQueued = true
@@ -105,6 +123,8 @@ api.interceptors.response.use(
       !original.url?.includes('/auth/login') &&
       !original.url?.includes('/auth/register') &&
       !original.url?.includes('/auth/demo-login') &&
+      !original.url?.includes('/auth/magic-link') &&
+      !original.url?.includes('/auth/google') &&
       !original.url?.includes('/auth/logout') &&
       !original.url?.includes('/auth/refresh') &&
       !original.url?.includes('/auth/forgot-password') &&

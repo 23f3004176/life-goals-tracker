@@ -16,6 +16,7 @@ const loading = ref(false)
 const error = ref('')
 
 async function submit() {
+  if (loading.value) return
   error.value = ''
   if (!token.value.trim()) {
     error.value = 'Missing reset token. Open the link from your email again.'

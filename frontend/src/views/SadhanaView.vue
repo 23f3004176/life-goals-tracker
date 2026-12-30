@@ -226,7 +226,9 @@ onMounted(async () => {
             <option v-for="g in activeGoals" :key="g.id" :value="g.id">{{ g.title }}</option>
           </select>
         </div>
-        <button type="submit" class="btn btn-primary">{{ editingHabit ? 'Save Changes' : 'Save Sadhana' }}</button>
+        <button type="submit" class="btn btn-primary" :disabled="savingHabit">
+          {{ savingHabit ? 'Saving...' : editingHabit ? 'Save Changes' : 'Save Sadhana' }}
+        </button>
         <button type="button" class="btn btn-outline" @click="showForm = false">Cancel</button>
       </div>
       <div class="form-grid-2" style="margin-top: 12px">

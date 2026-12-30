@@ -170,8 +170,12 @@ function openEdit(entry) {
   showForm.value = true
 }
 
+const savingEntry = ref(false)
+const removingEntryId = ref(null)
+
 async function save() {
-  if (!form.value.title.trim()) return
+  if (savingEntry.value || !form.value.title.trim()) return
+  savingEntry.value = true
   const payload = {
     ...form.value,
     goalId: form.value.goalId ? Number(form.value.goalId) : null
@@ -188,10 +192,13 @@ async function save() {
     api.get('/journal/coach-prompt').then((r) => { coach.value = r.data }).catch(() => {})
   } catch (err) {
     app.toast(extractError(err, 'Could not save reflection.'), 'error')
+  } finally {
+    savingEntry.value = false
   }
 }
 
 async function removeEntry(entry) {
+  if (removingEntryId.value !== null) return
   const ok = await app.confirm({
     title: 'Delete Reflection?',
     message: `Remove "${entry.title}" from your Swadhyaya journal?`,
@@ -199,11 +206,14 @@ async function removeEntry(entry) {
     danger: true
   })
   if (!ok) return
+  removingEntryId.value = entry.id
   try {
     await ws.deleteEntry(entry.id)
     app.toast('Reflection removed.', 'info')
   } catch (err) {
     app.toast(extractError(err, 'Could not remove reflection.'), 'error')
+  } finally {
+    removingEntryId.value = null
   }
 }
 
@@ -374,7 +384,9 @@ onMounted(async () => {
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px">
         <button type="button" class="btn btn-outline" @click="showForm = false">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save Entry</button>
+        <button type="submit" class="btn btn-primary" :disabled="savingEntry">
+          {{ savingEntry ? 'Saving...' : 'Save Entry' }}
+        </button>
       </div>
     </form>
 

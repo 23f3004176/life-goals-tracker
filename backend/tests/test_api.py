@@ -1217,3 +1217,22 @@ def test_v400_png_og_pat_webcal_referrals_cohorts_moderation_reactions_ai(client
     assert cc.status_code == 200
     assert cc.get_json()["reply"]
     assert "memorySummary" in cc.get_json()
+
+    # 8. Security headers & push SSRF / cross-user hijack protection
+    health = client.get("/api/health")
+    assert health.headers.get("X-Content-Type-Options") == "nosniff"
+    assert health.headers.get("X-Frame-Options") == "DENY"
+    assert "noindex" in (health.headers.get("X-Robots-Tag") or "")
+
+    h2 = {"Authorization": f"Bearer {u2.get_json()['accessToken']}"}
+    bad_ssrf = client.post(
+        "/api/integrations/push/subscribe",
+        headers=h1,
+        json={"endpoint": "https://169.254.169.254/latest/meta-data", "keys": {}},
+    )
+    assert bad_ssrf.status_code == 400
+    good_ep = "https://fcm.googleapis.com/fcm/send/test-unique-sub-123"
+    assert client.post("/api/integrations/push/subscribe", headers=h1, json={"endpoint": good_ep, "keys": {"p256dh": "k", "auth": "a"}}).status_code == 201
+    hijack = client.post("/api/integrations/push/subscribe", headers=h2, json={"endpoint": good_ep, "keys": {"p256dh": "x", "auth": "y"}})
+    assert hijack.status_code == 409
+

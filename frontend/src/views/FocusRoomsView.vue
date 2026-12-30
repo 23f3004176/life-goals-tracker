@@ -107,7 +107,10 @@ function toggleRoomRunning() {
   else releaseWakeLock()
 }
 
+const roomBusy = ref(false)
 async function joinRoom(room) {
+  if (roomBusy.value) return
+  roomBusy.value = true
   activeSlug.value = room.slug
   secondsLeft.value = selectedMinutes.value * 60
   running.value = true
@@ -115,7 +118,11 @@ async function joinRoom(room) {
   acquireWakeLock()
   playTempleBell()
   track('room_joined', { room: room.slug })
-  await sendHeartbeat(room.slug)
+  try {
+    await sendHeartbeat(room.slug)
+  } finally {
+    roomBusy.value = false
+  }
 
   clearInterval(timerHandle)
   clearInterval(heartbeatHandle)
@@ -150,6 +157,8 @@ async function joinRoom(room) {
 }
 
 async function leaveActiveRoom() {
+  if (roomBusy.value) return
+  roomBusy.value = true
   const prev = activeSlug.value
   activeSlug.value = ''
   running.value = false
@@ -157,13 +166,15 @@ async function leaveActiveRoom() {
   clearInterval(timerHandle)
   clearInterval(heartbeatHandle)
   clearInterval(eventsHandle)
-  if (prev) {
-    try {
+  try {
+    if (prev) {
       const res = await api.post(`/rooms/${prev}/leave`)
       rooms.value = res.data.rooms || rooms.value
-    } catch {
-      // ignore
     }
+  } catch {
+    // ignore
+  } finally {
+    roomBusy.value = false
   }
 }
 

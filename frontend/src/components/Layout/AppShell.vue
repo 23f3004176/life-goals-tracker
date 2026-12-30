@@ -8,6 +8,7 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import CommandPalette from '@/components/Common/CommandPalette.vue'
 import FocusTimerModal from '@/components/Common/FocusTimerModal.vue'
 import LanguagePicker from '@/components/Common/LanguagePicker.vue'
+import AppTourModal from '@/components/Common/AppTourModal.vue'
 import { isSoundEnabled, setSoundEnabled } from '@/utils/celebrate'
 import { t } from '@/utils/i18n'
 
@@ -19,9 +20,24 @@ const app = useAppStore()
 const showNotifs = ref(false)
 const cmdOpen = ref(false)
 const focusOpen = ref(false)
+const tourOpen = ref(false)
 const focusState = ref({ running: false, formatted: '25:00', completed: false })
 const soundOn = ref(isSoundEnabled())
 const notifAnchorRef = ref(null)
+
+function onOpenTour() {
+  app.sidebarOpen = false
+  tourOpen.value = true
+}
+
+function markTourSeen() {
+  try {
+    localStorage.removeItem('sankalp_show_tour_once')
+    if (auth.user?.id) localStorage.setItem(`sankalp_tour_seen_v1:${auth.user.id}`, '1')
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const navItems = computed(() => {
   const items = [
@@ -129,9 +145,17 @@ onMounted(() => {
   }
   app.fetchNotifications()
   app.fetchHealth()
+  try {
+    if (localStorage.getItem('sankalp_show_tour_once') === '1') {
+      tourOpen.value = true
+    }
+  } catch {
+    // ignore
+  }
   document.addEventListener('click', handleDocumentClick)
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('sankalp:open-focus', onOpenFocus)
+  window.addEventListener('sankalp:open-tour', onOpenTour)
   window.addEventListener('sankalp:sound-changed', onSoundChanged)
 })
 
@@ -139,6 +163,7 @@ onUnmounted(() => {
   document.removeEventListener('click', handleDocumentClick)
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('sankalp:open-focus', onOpenFocus)
+  window.removeEventListener('sankalp:open-tour', onOpenTour)
   window.removeEventListener('sankalp:sound-changed', onSoundChanged)
 })
 </script>
@@ -195,6 +220,10 @@ onUnmounted(() => {
             <span>{{ auth.isAdmin ? 'Sabha Admin' : auth.user?.title || 'Aspirant' }}</span>
           </div>
         </div>
+        <button class="logout-btn" @click="onOpenTour" style="margin-bottom: 4px">
+          <HeritageIcon name="sparkles" :size="16" />
+          <span>App Preview Tour</span>
+        </button>
         <button class="logout-btn" @click="handleLogout">
           <HeritageIcon name="logout" :size="16" />
           <span>Sign Out</span>
@@ -332,6 +361,7 @@ onUnmounted(() => {
 
     <CommandPalette :open="cmdOpen" @close="cmdOpen = false" />
     <FocusTimerModal :open="focusOpen" @close="focusOpen = false" @tick="focusState = $event" />
+    <AppTourModal :open="tourOpen" @close="tourOpen = false" @complete="markTourSeen" />
   </div>
 </template>
 

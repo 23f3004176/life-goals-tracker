@@ -367,18 +367,32 @@ def push_status():
 @integrations_bp.post("/integrations/push/subscribe")
 @active_user_required
 def push_subscribe():
+    import ipaddress
+    from urllib.parse import urlparse
     from ..models import PushSubscription
 
     user = current_user()
     data = request.get_json(silent=True) or {}
     endpoint = (data.get("endpoint") or "").strip()[:500]
     keys = data.get("keys") or {}
-    if not endpoint.startswith("https://") and not endpoint.startswith("http://localhost"):
+    parsed = urlparse(endpoint)
+    host = (parsed.hostname or "").lower()
+    is_local_dev = host == "localhost" and parsed.scheme == "http"
+    if not host or (not is_local_dev and parsed.scheme != "https"):
         return jsonify({"error": "A valid HTTPS push endpoint is required."}), 400
+    if not is_local_dev:
+        try:
+            ip_obj = ipaddress.ip_address(host)
+            if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+                return jsonify({"error": "Private or loopback push endpoints are not allowed."}), 400
+        except ValueError:
+            if host in ("localhost", "metadata.google.internal") or host.endswith(".local"):
+                return jsonify({"error": "Invalid push endpoint host."}), 400
 
     existing = PushSubscription.query.filter_by(endpoint=endpoint).first()
     if existing:
-        existing.user_id = user.id
+        if existing.user_id != user.id:
+            return jsonify({"error": "This push subscription is already registered to another account."}), 409
         existing.p256dh = str(keys.get("p256dh") or "")[:256]
         existing.auth = str(keys.get("auth") or "")[:128]
         existing.user_agent = (request.headers.get("User-Agent") or "")[:200]

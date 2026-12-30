@@ -69,6 +69,11 @@ export const useAuthStore = defineStore('auth', {
       try {
         const res = await api.post('/auth/register', payload)
         this._setSession(res.data)
+        try {
+          localStorage.setItem('sankalp_show_tour_once', '1')
+        } catch {
+          // ignore storage errors
+        }
         migrateGuestDataToAccount().catch(() => {})
         return res.data.user
       } catch (err) {

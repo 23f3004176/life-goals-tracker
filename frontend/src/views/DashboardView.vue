@@ -68,7 +68,10 @@ const kshamaHabit = computed(() =>
   ) || null
 )
 
+const movingHabitId = ref(null)
 async function moveHabitSlot(habit, dir) {
+  if (movingHabitId.value !== null) return
+  movingHabitId.value = habit.id
   const idx = DINACHARYA_SLOTS.indexOf(habit.timeOfDay || 'Morning')
   const nextIdx = (idx + dir + DINACHARYA_SLOTS.length) % DINACHARYA_SLOTS.length
   const nextSlot = DINACHARYA_SLOTS[nextIdx]
@@ -77,6 +80,8 @@ async function moveHabitSlot(habit, dir) {
     app.toast(`Moved “${habit.title}” to ${nextSlot}`, 'info')
   } catch (err) {
     app.toast(extractError(err, 'Could not move ritual.'), 'error')
+  } finally {
+    movingHabitId.value = null
   }
 }
 
@@ -129,6 +134,10 @@ function dismissOnboarding() {
   } catch {
     // ignore storage errors
   }
+}
+
+function openAppPreview() {
+  window.dispatchEvent(new CustomEvent('sankalp:open-tour'))
 }
 
 const ringCircumference = 2 * Math.PI * 26
@@ -368,7 +377,12 @@ onMounted(load)
             <h3>Prarambh — Start in 60 Seconds</h3>
             <p class="head-sub">Complete these 3 small steps to unlock your full daily rhythm.</p>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" @click="dismissOnboarding">Dismiss</button>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap">
+            <button type="button" class="btn btn-peacock btn-sm" @click="openAppPreview">
+              <HeritageIcon name="sparkles" :size="13" /> App Preview
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="dismissOnboarding">Dismiss</button>
+          </div>
         </div>
         <div class="onb-grid">
           <div v-for="step in onboardingSteps" :key="step.id" class="onb-step" :class="{ done: step.done }">
@@ -577,6 +591,7 @@ onMounted(load)
                     class="slot-move-btn"
                     title="Move to earlier slot"
                     :aria-label="`Move ${h.title} earlier`"
+                    :disabled="movingHabitId === h.id"
                     @click="moveHabitSlot(h, -1)"
                   >←</button>
                   <button
@@ -584,6 +599,7 @@ onMounted(load)
                     class="slot-move-btn"
                     title="Move to later slot"
                     :aria-label="`Move ${h.title} later`"
+                    :disabled="movingHabitId === h.id"
                     @click="moveHabitSlot(h, 1)"
                   >→</button>
                 </span>

@@ -44,6 +44,7 @@ const filtered = computed(() => {
 })
 
 async function adopt(tpl) {
+  if (adoptingId.value !== null) return
   adoptingId.value = tpl.id
   try {
     const goal = await goalsStore.adoptTemplate(tpl.id)
@@ -57,7 +58,7 @@ async function adopt(tpl) {
 }
 
 async function publishBlueprint() {
-  if (pubForm.value.title.trim().length < 3) return
+  if (publishing.value || pubForm.value.title.trim().length < 3) return
   publishing.value = true
   try {
     const res = await api.post('/blueprints', {
