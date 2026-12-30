@@ -9,7 +9,7 @@ celery==5.4.0
 redis>=6.1.0,<7.0
 psycopg[binary]==3.3.11
 Werkzeug==3.1.9
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 gunicorn==23.0.0
 pytest==9.2.0
 sentry-sdk[flask]==3.1.0
