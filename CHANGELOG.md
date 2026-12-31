@@ -4,6 +4,16 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.0.2] — 2026-12-31
+
+### Added
+- **Collapsible Desktop Sidebar Toggle:** Added a persistent desktop sidebar collapse/expand button (`#desktop-sidebar-toggle`) in `AppShell.vue` with a new `panel-left` icon in `HeritageIcon.vue`, smoothly transitioning between the `268px` full rail and a `76px` centered icon rail (`localStorage` key `sankalp_sidebar_collapsed`) on viewports `> 960px` while leaving mobile drawer navigation (`<= 960px`) untouched.
+- **Keyboard Shortcuts & Accessible Tooltips:** Wired `[` and `Ctrl/Cmd+B` (honoring `sankalp_shortcuts_enabled` and ignoring editable inputs) to toggle the sidebar, updated `ShortcutsModal.vue` via `SHORTCUT_GROUPS`, and added ARIA labels/state (`aria-expanded`, `aria-controls`) plus hover tooltips for every collapsed rail control.
+- **Test Coverage:** Added Vitest assertions for `[`, `Ctrl+B`, and `AppShell` collapse persistence in `v500.spec.js`, plus Playwright width/shortcut/mobile-visibility checks in `scripts/e2e_smoke.py`.
+
+### Fixed
+- **Telemetry Beacon URL:** Changed `telemetry.js` from `` `${resolveApiUrl()}/events` `` to `resolveApiUrl('/events')`, fixing a double-slash `/api//events` path on first-party cookieless event beacons.
+
 ## [5.0.1] — 2026-12-31
 
 ### Fixed

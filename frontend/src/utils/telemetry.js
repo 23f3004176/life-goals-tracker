@@ -23,7 +23,7 @@ export function track(eventName, props = {}) {
       window.umami.track(eventName, props)
     }
     if (FIRST_PARTY_EVENTS.has(eventName) && typeof fetch === 'function') {
-      const url = `${resolveApiUrl()}/events`
+      const url = resolveApiUrl('/events')
       const body = JSON.stringify({ event: eventName, meta: props || {} })
       if (navigator?.sendBeacon) {
         const blob = new Blob([body], { type: 'application/json' })

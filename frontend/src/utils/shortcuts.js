@@ -25,6 +25,8 @@ export const SHORTCUT_GROUPS = [
     items: [
       { keys: ['?'], label: 'Show keyboard shortcuts guide' },
       { keys: ['⌘/Ctrl', 'K'], label: 'Quick command palette' },
+      { keys: ['⌘/Ctrl', 'B'], label: 'Toggle sidebar rail' },
+      { keys: ['['], label: 'Toggle sidebar rail' },
       { keys: ['f'], label: 'Toggle Dhyana Focus Timer' },
       { keys: ['t'], label: 'Toggle Light / Dark theme' },
       { keys: ['m'], label: 'Mute / unmute chimes' },
@@ -67,6 +69,7 @@ export function createShortcutHandler({
   onToggleFocus,
   onToggleTheme,
   onToggleSound,
+  onToggleSidebar,
   onOpenTour,
   onShortcutUsed
 }) {
@@ -116,6 +119,12 @@ export function createShortcutHandler({
       e.preventDefault()
       onShortcutUsed?.('?')
       onToggleHelp?.()
+      return
+    }
+    if (key === '[' && !e.shiftKey) {
+      e.preventDefault()
+      onShortcutUsed?.('[')
+      onToggleSidebar?.()
       return
     }
     if (lower === 'g' && !e.shiftKey) {

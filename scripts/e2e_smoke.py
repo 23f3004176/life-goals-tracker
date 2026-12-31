@@ -148,10 +148,32 @@ def main():
             page.locator("#dashboard-calm-focus-toggle").click()
             assert page.locator("#dashboard-calm-focus-toggle").get_attribute("aria-checked") == "true"
             page.locator("#dashboard-calm-focus-toggle").click()
+            # Desktop collapsible sidebar toggle (button + Ctrl+B + '[' shortcuts)
+            sb_toggle = page.locator("#desktop-sidebar-toggle")
+            sb = page.locator("#app-sidebar")
+            sb_expanded_w = sb.evaluate("el => el.getBoundingClientRect().width")
+            assert sb_expanded_w >= 250, f"Expected expanded sidebar >= 250px, got {sb_expanded_w}"
+            sb_toggle.click()
+            page.wait_for_timeout(320)
+            assert sb_toggle.get_attribute("aria-expanded") == "false"
+            assert "collapsed" in (sb.get_attribute("class") or "")
+            sb_collapsed_w = sb.evaluate("el => el.getBoundingClientRect().width")
+            assert sb_collapsed_w <= 90, f"Expected collapsed sidebar <= 90px, got {sb_collapsed_w}"
+            page.keyboard.press("Control+b")
+            page.wait_for_timeout(320)
+            assert sb_toggle.get_attribute("aria-expanded") == "true"
+            page.keyboard.press("[")
+            page.wait_for_timeout(320)
+            assert sb_toggle.get_attribute("aria-expanded") == "false"
+            page.keyboard.press("[")
+            page.wait_for_timeout(320)
+            assert sb_toggle.get_attribute("aria-expanded") == "true"
             page.keyboard.press("Shift+?")
             page.get_by_role("dialog", name="Keyboard shortcuts").wait_for(timeout=5000)
             page.get_by_role("button", name="Close shortcuts guide").click()
             page.set_viewport_size({"width": 360, "height": 800})
+            assert not sb_toggle.is_visible(), "Desktop sidebar toggle should be hidden on mobile"
+            assert page.locator(".mobile-menu-btn").is_visible(), "Mobile menu button should be visible on mobile"
             dash_overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
             assert dash_overflow <= 4, f"Dashboard mobile overflow: {dash_overflow}px"
             page.set_viewport_size({"width": 1280, "height": 860})
@@ -163,7 +185,7 @@ def main():
             page.get_by_role("dialog", name="Sankalp app preview tour").wait_for(timeout=5000)
             assert "Step 1 of 6" in page.content()
             page.get_by_role("button", name="Skip app tour").click()
-            print("[OK] Aspirant demo login -> Dashboard cockpit, Calm Focus toggle, Shortcuts modal, Focus Timer & Tour")
+            print("[OK] Aspirant demo login -> Dashboard cockpit, Sidebar toggle, Calm Focus, Shortcuts, Focus Timer & Tour")
 
             # 3a. Settings 5-tab sanctuary + mobile 360x800 overflow check
             page.goto(f"{BASE}/app/settings", wait_until="networkidle")

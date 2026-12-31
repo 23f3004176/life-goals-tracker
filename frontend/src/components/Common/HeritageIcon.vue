@@ -161,6 +161,10 @@ defineProps({
       <path d="M11 5 6 9H2v6h4l5 4V5z" />
       <path d="m22 9-6 6M16 9l6 6" />
     </g>
+    <g v-else-if="name === 'panel-left'">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </g>
     <g v-else>
       <circle cx="12" cy="12" r="8" />
     </g>

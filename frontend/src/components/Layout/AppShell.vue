@@ -11,9 +11,11 @@ import LanguagePicker from '@/components/Common/LanguagePicker.vue'
 import AppTourModal from '@/components/Common/AppTourModal.vue'
 import ShortcutsModal from '@/components/Common/ShortcutsModal.vue'
 import { isSoundEnabled, setSoundEnabled } from '@/utils/celebrate'
-import { createShortcutHandler } from '@/utils/shortcuts'
+import { createShortcutHandler, areShortcutsEnabled, isEditableTarget } from '@/utils/shortcuts'
 import { track } from '@/utils/telemetry'
 import { t } from '@/utils/i18n'
+
+const SIDEBAR_STORAGE_KEY = 'sankalp_sidebar_collapsed'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +30,21 @@ const shortcutsOpen = ref(false)
 const focusState = ref({ running: false, formatted: '25:00', completed: false })
 const soundOn = ref(isSoundEnabled())
 const notifAnchorRef = ref(null)
+const sidebarCollapsed = ref(false)
+try {
+  sidebarCollapsed.value = localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true'
+} catch {
+  sidebarCollapsed.value = false
+}
+
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  try {
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarCollapsed.value ? 'true' : 'false')
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function onOpenTour() {
   app.sidebarOpen = false
@@ -138,6 +155,7 @@ const shortcutHandler = createShortcutHandler({
   onToggleFocus: () => { focusOpen.value = !focusOpen.value },
   onToggleTheme: () => { app.toggleTheme() },
   onToggleSound: () => { toggleSound() },
+  onToggleSidebar: () => { toggleSidebar() },
   onOpenTour: () => { tourOpen.value = true },
   onShortcutUsed: (combo) => { track('shortcut_used', { combo }) }
 })
@@ -147,6 +165,19 @@ function handleKeydown(e) {
     e.preventDefault()
     cmdOpen.value = !cmdOpen.value
     showNotifs.value = false
+    return
+  }
+  if (
+    (e.metaKey || e.ctrlKey) &&
+    !e.altKey &&
+    !e.shiftKey &&
+    e.key.toLowerCase() === 'b' &&
+    areShortcutsEnabled() &&
+    !isEditableTarget(e.target)
+  ) {
+    e.preventDefault()
+    toggleSidebar()
+    track('shortcut_used', { combo: 'Ctrl+B' })
     return
   }
   if (e.key === 'Escape') {
@@ -196,7 +227,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
     <!-- Mobile backdrop -->
     <div
       v-if="app.sidebarOpen"
@@ -205,9 +236,18 @@ onUnmounted(() => {
     ></div>
 
     <!-- Royal Peacock Sidebar -->
-    <aside class="sidebar" :class="{ open: app.sidebarOpen }">
+    <aside
+      id="app-sidebar"
+      class="sidebar"
+      :class="{ open: app.sidebarOpen, collapsed: sidebarCollapsed }"
+    >
       <div class="sidebar-top">
-        <router-link to="/app/dashboard" @click="app.sidebarOpen = false">
+        <router-link
+          to="/app/dashboard"
+          class="sidebar-brand-link"
+          aria-label="Sankalp Home"
+          @click="app.sidebarOpen = false"
+        >
           <BrandCrest :size="38" light />
         </router-link>
         <button class="sidebar-close" @click="app.sidebarOpen = false" aria-label="Close navigation">
@@ -222,6 +262,8 @@ onUnmounted(() => {
           :to="item.to"
           class="nav-item"
           :class="{ active: route.path === item.to }"
+          :aria-label="item.label"
+          :title="sidebarCollapsed ? `${item.label} (${item.sub})` : undefined"
           @click="app.sidebarOpen = false"
         >
           <HeritageIcon :name="item.icon" :size="18" />
@@ -236,22 +278,33 @@ onUnmounted(() => {
         <div class="sidebar-lang">
           <LanguagePicker dark />
         </div>
-        <div class="stack-status">
+        <div class="stack-status" :title="sidebarCollapsed ? serviceLabel : undefined">
           <span class="status-dot" :class="{ live: app.health?.status === 'ok' }"></span>
           <span>{{ serviceLabel }}</span>
         </div>
-        <div class="user-chip">
+        <div class="user-chip" :title="sidebarCollapsed ? (auth.user?.name || 'Aspirant') : undefined">
           <div class="avatar">{{ initials }}</div>
           <div class="user-chip-info">
             <strong>{{ auth.user?.name }}</strong>
             <span>{{ auth.isAdmin ? 'Sabha Admin' : auth.user?.title || 'Aspirant' }}</span>
           </div>
         </div>
-        <button class="logout-btn" @click="onOpenTour" style="margin-bottom: 4px">
+        <button
+          class="logout-btn"
+          aria-label="App Preview Tour"
+          :title="sidebarCollapsed ? 'App Preview Tour' : undefined"
+          @click="onOpenTour"
+          style="margin-bottom: 4px"
+        >
           <HeritageIcon name="sparkles" :size="16" />
           <span>App Preview Tour</span>
         </button>
-        <button class="logout-btn" @click="handleLogout">
+        <button
+          class="logout-btn"
+          aria-label="Sign Out"
+          :title="sidebarCollapsed ? 'Sign Out' : undefined"
+          @click="handleLogout"
+        >
           <HeritageIcon name="logout" :size="16" />
           <span>Sign Out</span>
         </button>
@@ -268,6 +321,18 @@ onUnmounted(() => {
             aria-label="Open menu"
           >
             <HeritageIcon name="menu" :size="18" />
+          </button>
+          <button
+            id="desktop-sidebar-toggle"
+            type="button"
+            class="desktop-sidebar-toggle icon-btn"
+            @click="toggleSidebar"
+            :aria-expanded="!sidebarCollapsed"
+            aria-controls="app-sidebar"
+            :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+            :title="sidebarCollapsed ? 'Expand sidebar ([ or Ctrl+B)' : 'Collapse sidebar ([ or Ctrl+B)'"
+          >
+            <HeritageIcon name="panel-left" :size="18" />
           </button>
           <div class="topbar-greeting">
             <span class="topbar-brand sanskrit">ॐ संकल्प</span>
@@ -427,7 +492,8 @@ onUnmounted(() => {
   inset: 0 auto 0 0;
   z-index: 60;
   padding: 20px 14px;
-  transition: transform var(--t-base);
+  overflow-x: hidden;
+  transition: transform var(--t-base), width var(--t-base), padding var(--t-base);
 }
 
 .sidebar-top {
@@ -436,6 +502,12 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 2px 6px 18px;
   border-bottom: 1px solid rgba(217, 170, 78, 0.22);
+}
+
+.sidebar-brand-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .sidebar-close {
@@ -450,6 +522,7 @@ onUnmounted(() => {
 .sidebar-nav {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -465,6 +538,11 @@ onUnmounted(() => {
   color: #d6ccba;
   border: 1px solid transparent;
   transition: all var(--t-fast);
+  white-space: nowrap;
+}
+
+.nav-item :deep(svg) {
+  flex-shrink: 0;
 }
 
 .nav-item:hover {
@@ -598,6 +676,7 @@ onUnmounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  transition: margin-left var(--t-base);
 }
 
 .topbar {
@@ -621,6 +700,11 @@ onUnmounted(() => {
 
 .mobile-menu-btn {
   display: none;
+}
+
+.desktop-sidebar-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
 .topbar-greeting {
@@ -782,6 +866,60 @@ onUnmounted(() => {
   display: none;
 }
 
+@media (min-width: 961px) {
+  .app-shell.sidebar-collapsed .sidebar {
+    width: 76px;
+    padding: 20px 10px;
+  }
+  .app-shell.sidebar-collapsed .shell-right {
+    margin-left: 76px;
+  }
+  .app-shell.sidebar-collapsed .sidebar-top {
+    justify-content: center;
+    padding: 2px 0 18px;
+  }
+  .app-shell.sidebar-collapsed .sidebar-top :deep(.crest-text) {
+    display: none;
+  }
+  .app-shell.sidebar-collapsed .sidebar-nav {
+    align-items: center;
+  }
+  .app-shell.sidebar-collapsed .nav-item {
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .app-shell.sidebar-collapsed .nav-label,
+  .app-shell.sidebar-collapsed .sidebar-lang,
+  .app-shell.sidebar-collapsed .stack-status span:last-child,
+  .app-shell.sidebar-collapsed .user-chip-info,
+  .app-shell.sidebar-collapsed .logout-btn span {
+    display: none;
+  }
+  .app-shell.sidebar-collapsed .sidebar-footer {
+    align-items: center;
+  }
+  .app-shell.sidebar-collapsed .stack-status {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .app-shell.sidebar-collapsed .user-chip {
+    padding: 4px;
+    justify-content: center;
+  }
+  .app-shell.sidebar-collapsed .logout-btn {
+    width: 44px;
+    height: 40px;
+    padding: 0;
+    gap: 0;
+  }
+}
+
 @media (max-width: 960px) {
   .sidebar {
     transform: translateX(-100%);
@@ -793,6 +931,9 @@ onUnmounted(() => {
   .mobile-menu-btn {
     display: inline-flex;
   }
+  .desktop-sidebar-toggle {
+    display: none;
+  }
   .sidebar-backdrop {
     display: block;
     position: fixed;
@@ -802,6 +943,7 @@ onUnmounted(() => {
   }
   .shell-right {
     margin-left: 0;
+    transition: none;
   }
   .topbar {
     padding: 0 14px;

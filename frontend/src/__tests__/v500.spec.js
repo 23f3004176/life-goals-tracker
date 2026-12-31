@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
 import ShortcutsModal from '@/components/Common/ShortcutsModal.vue'
+import AppShell from '@/components/Layout/AppShell.vue'
 import PricingView from '@/views/PricingView.vue'
 import GurukulView from '@/views/GurukulView.vue'
 import { createShortcutHandler } from '@/utils/shortcuts'
@@ -31,19 +32,26 @@ describe('v5.0.0 ToggleSwitch, Shortcuts, Crypto, Pricing & Gurukul', () => {
     expect(wrapper.emitted('update:modelValue')?.[2]).toEqual([true])
   })
 
-  it('Shortcuts engine ignores editable inputs and supports g+d and ?', () => {
+  it('Shortcuts engine ignores editable inputs and supports g+d, ?, f, and [', () => {
     const router = { push: vi.fn() }
     const onToggleHelp = vi.fn()
     const onToggleFocus = vi.fn()
-    const handler = createShortcutHandler({ router, onToggleHelp, onToggleFocus })
+    const onToggleSidebar = vi.fn()
+    const handler = createShortcutHandler({ router, onToggleHelp, onToggleFocus, onToggleSidebar })
 
     // Ignored inside input
     handler({ key: '?', target: { tagName: 'INPUT' }, preventDefault: vi.fn() })
+    handler({ key: '[', target: { tagName: 'TEXTAREA' }, preventDefault: vi.fn() })
     expect(onToggleHelp).not.toHaveBeenCalled()
+    expect(onToggleSidebar).not.toHaveBeenCalled()
 
     // '?' opens guide
     handler({ key: '?', target: { tagName: 'BODY' }, preventDefault: vi.fn() })
     expect(onToggleHelp).toHaveBeenCalledTimes(1)
+
+    // '[' toggles sidebar rail
+    handler({ key: '[', target: { tagName: 'BODY' }, preventDefault: vi.fn() })
+    expect(onToggleSidebar).toHaveBeenCalledTimes(1)
 
     // 'f' toggles focus timer
     handler({ key: 'f', target: { tagName: 'BODY' }, preventDefault: vi.fn() })
@@ -53,6 +61,75 @@ describe('v5.0.0 ToggleSwitch, Shortcuts, Crypto, Pricing & Gurukul', () => {
     handler({ key: 'g', target: { tagName: 'BODY' }, preventDefault: vi.fn() })
     handler({ key: 'd', target: { tagName: 'BODY' }, preventDefault: vi.fn() })
     expect(router.push).toHaveBeenCalledWith('/app/dashboard')
+  })
+
+  it('AppShell desktop sidebar toggle collapses rail, persists state, and responds to Ctrl+B and [', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { notifications: [], unreadCount: 0, status: 'ok' } })
+    const origBeacon = navigator.sendBeacon
+    navigator.sendBeacon = vi.fn(() => true)
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/app/dashboard', component: { template: '<div>Dash</div>' }, meta: { title: 'Dashboard — Sankalp' } },
+        { path: '/app/goals', component: { template: '<div>Goals</div>' } },
+        { path: '/app/sadhana', component: { template: '<div>Sadhana</div>' } },
+        { path: '/app/journal', component: { template: '<div>Journal</div>' } },
+        { path: '/app/rooms', component: { template: '<div>Rooms</div>' } },
+        { path: '/app/challenges', component: { template: '<div>Challenges</div>' } },
+        { path: '/app/gurukul', component: { template: '<div>Gurukul</div>' } },
+        { path: '/app/templates', component: { template: '<div>Templates</div>' } },
+        { path: '/app/analytics', component: { template: '<div>Analytics</div>' } },
+        { path: '/app/settings', component: { template: '<div>Settings</div>' } },
+        { path: '/', component: { template: '<div>Home</div>' } },
+        { path: '/login', component: { template: '<div>Login</div>' } }
+      ]
+    })
+    await router.push('/app/dashboard')
+    await router.isReady()
+
+    const wrapper = mount(AppShell, {
+      global: {
+        plugins: [router, createPinia()],
+        stubs: {
+          BrandCrest: true,
+          CommandPalette: true,
+          FocusTimerModal: true,
+          LanguagePicker: true,
+          AppTourModal: true,
+          ShortcutsModal: true
+        }
+      }
+    })
+    await flushPromises()
+
+    const toggle = wrapper.find('#desktop-sidebar-toggle')
+    const sidebar = wrapper.find('#app-sidebar')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(sidebar.classes()).not.toContain('collapsed')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(sidebar.classes()).toContain('collapsed')
+    expect(wrapper.find('.app-shell').classes()).toContain('sidebar-collapsed')
+    expect(localStorage.getItem('sankalp_sidebar_collapsed')).toBe('true')
+
+    // Ctrl+B expands back
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true }))
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(localStorage.getItem('sankalp_sidebar_collapsed')).toBe('false')
+
+    // '[' collapses again
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }))
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(sidebar.classes()).toContain('collapsed')
+    expect(navigator.sendBeacon).toHaveBeenCalled()
+    expect(navigator.sendBeacon.mock.calls[0][0]).toMatch(/\/api\/events$/)
+    expect(navigator.sendBeacon.mock.calls[0][0]).not.toContain('//events')
+
+    wrapper.unmount()
+    navigator.sendBeacon = origBeacon
   })
 
   it('ShortcutsModal renders cheat-sheet groups and toggles shortcut preference', async () => {
