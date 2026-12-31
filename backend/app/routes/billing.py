@@ -147,15 +147,25 @@ def _provider_flags():
 
 
 def _activate_subscription(sub: Subscription, user: User):
-    duration = 365 if sub.interval == "year" else 30
+    from ..models import CohortEnrollment, CohortProgram
+
     now = utcnow()
     sub.status = "active"
     sub.activated_at = now
-    sub.expires_at = now + timedelta(days=duration)
-    user.plan_tier = "supporter"
-    user.plan_expires_at = sub.expires_at
-    if sub.plan_code in ("india_annual", "global_annual"):
-        user.is_scholarship_sponsor = True
+    if (sub.plan_code or "").startswith("cohort:"):
+        slug = sub.plan_code.split("cohort:", 1)[1]
+        cohort = CohortProgram.query.filter_by(slug=slug).first()
+        if cohort:
+            sub.expires_at = now + timedelta(days=int(cohort.duration_days or 30))
+            if not CohortEnrollment.query.filter_by(cohort_id=cohort.id, user_id=user.id).first():
+                db.session.add(CohortEnrollment(cohort_id=cohort.id, user_id=user.id, status="active"))
+    else:
+        duration = 365 if sub.interval == "year" else 30
+        sub.expires_at = now + timedelta(days=duration)
+        user.plan_tier = "supporter"
+        user.plan_expires_at = sub.expires_at
+        if sub.plan_code in ("india_annual", "global_annual"):
+            user.is_scholarship_sponsor = True
     db.session.commit()
 
 
@@ -204,14 +214,35 @@ def billing_status():
 @active_user_required
 @limiter.limit("10 per minute")
 def create_checkout():
+    from ..models import CohortProgram
+
     user = current_user()
     data = request.get_json(silent=True) or {}
-    plan_code = (data.get("planCode") or "").strip().lower()
-    plan = _PLAN_BY_CODE.get(plan_code)
-    if not plan or plan_code in ("free", "campus"):
-        return jsonify({"error": "Please select a valid Supporter plan."}), 400
+    cohort_slug = (data.get("cohortSlug") or "").strip()
+    currency_pref = (data.get("currency") or "INR").strip().upper()
+    if cohort_slug:
+        cohort = CohortProgram.query.filter_by(slug=cohort_slug, is_active=True).first()
+        if not cohort:
+            return jsonify({"error": "Cohort not found."}), 404
+        if (cohort.price_inr or 0) <= 0 and (cohort.price_usd or 0) <= 0:
+            return jsonify({"error": "This cohort is free — enroll directly from /gurukul."}), 400
+        plan_code = f"cohort:{cohort.slug}"
+        is_india = currency_pref != "USD" and (cohort.price_inr or 0) > 0
+        plan = {
+            "code": plan_code,
+            "name": f"Gurukul: {cohort.title}",
+            "priceINR": int(cohort.price_inr or 0),
+            "priceUSD": int(cohort.price_usd or 0),
+            "interval": "cohort",
+            "region": "IN" if is_india else "GLOBAL",
+        }
+    else:
+        plan_code = (data.get("planCode") or "").strip().lower()
+        plan = _PLAN_BY_CODE.get(plan_code)
+        if not plan or plan_code in ("free", "campus"):
+            return jsonify({"error": "Please select a valid Supporter plan."}), 400
+        is_india = plan.get("region") == "IN"
 
-    is_india = plan.get("region") == "IN"
     if is_india:
         key_id = current_app.config.get("RAZORPAY_KEY_ID")
         key_secret = current_app.config.get("RAZORPAY_KEY_SECRET")
@@ -404,6 +435,12 @@ def stripe_webhook():
     v1 = parts.get("v1", "").strip()
     if not ts or not v1:
         return jsonify({"error": "Missing Stripe signature parameters."}), 401
+    try:
+        ts_int = int(ts)
+    except ValueError:
+        return jsonify({"error": "Invalid Stripe signature timestamp."}), 401
+    if abs(time.time() - ts_int) > 300:
+        return jsonify({"error": "Expired Stripe webhook timestamp."}), 401
     signed_payload = f"{ts}.".encode("utf-8") + raw_body
     expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, v1):

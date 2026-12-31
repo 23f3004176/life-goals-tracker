@@ -1,5 +1,5 @@
 <script setup>
-defineProps({
+const props = defineProps({
   modelValue: { type: Boolean, default: false },
   label: { type: String, required: true },
   description: { type: String, default: '' },
@@ -9,33 +9,34 @@ defineProps({
 
 const emit = defineEmits(['update:modelValue', 'change'])
 
-function toggle(e, disabled, modelValue) {
-  if (disabled) return
+function toggle(e) {
+  if (props.disabled) return
   e?.preventDefault?.()
-  const next = !modelValue
+  e?.stopPropagation?.()
+  const next = !props.modelValue
   emit('update:modelValue', next)
   emit('change', next)
 }
 </script>
 
 <template>
-  <div class="toggle-row" :class="{ disabled }">
-    <div class="toggle-copy" @click="toggle($event, disabled, modelValue)">
-      <span class="toggle-label">{{ label }}</span>
-      <span v-if="description" class="toggle-desc">{{ description }}</span>
+  <div class="toggle-row" :class="{ disabled: props.disabled }">
+    <div class="toggle-copy" @click="toggle">
+      <span class="toggle-label">{{ props.label }}</span>
+      <span v-if="props.description" class="toggle-desc">{{ props.description }}</span>
     </div>
     <button
-      :id="id || undefined"
+      :id="props.id || undefined"
       type="button"
       role="switch"
       class="toggle-track"
-      :class="{ checked: modelValue }"
-      :aria-checked="modelValue ? 'true' : 'false'"
-      :aria-label="label"
-      :disabled="disabled"
-      @click="toggle($event, disabled, modelValue)"
-      @keydown.space.prevent="toggle($event, disabled, modelValue)"
-      @keydown.enter.prevent="toggle($event, disabled, modelValue)"
+      :class="{ checked: props.modelValue }"
+      :aria-checked="props.modelValue ? 'true' : 'false'"
+      :aria-label="props.label"
+      :disabled="props.disabled"
+      @click="toggle"
+      @keydown.space.prevent="toggle"
+      @keydown.enter.prevent="toggle"
     >
       <span class="toggle-thumb"></span>
     </button>
@@ -60,6 +61,8 @@ function toggle(e, disabled, modelValue) {
   gap: 2px;
   cursor: pointer;
   min-width: 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .toggle-label {
   font-size: 0.92rem;
@@ -72,16 +75,27 @@ function toggle(e, disabled, modelValue) {
   line-height: 1.4;
 }
 .toggle-track {
+  box-sizing: border-box;
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
   flex-shrink: 0;
-  width: 46px;
+  width: 48px;
   height: 26px;
-  padding: 3px;
+  padding: 2px;
   border-radius: 999px;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--bg-inset);
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   transition: background-color var(--t-fast), border-color var(--t-fast);
+}
+.toggle-track:hover:not(:disabled) {
+  border-color: var(--gold);
 }
 .toggle-track:focus-visible {
   outline: 2px solid var(--gold);
@@ -93,16 +107,17 @@ function toggle(e, disabled, modelValue) {
 }
 .toggle-thumb {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
   background: #fffdf8;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   transform: translateX(0);
+  pointer-events: none;
   transition: transform var(--t-fast);
 }
 .toggle-track.checked .toggle-thumb {
-  transform: translateX(20px);
+  transform: translateX(22px);
 }
 @media (prefers-reduced-motion: reduce) {
   .toggle-track,

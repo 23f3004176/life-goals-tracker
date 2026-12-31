@@ -55,6 +55,26 @@ const studentPlan = computed(() => plansData.value.plans.find((p) => p.code === 
 
 const providerLive = computed(() => (isGlobal.value ? plansData.value.stripeConfigured : plansData.value.razorpayConfigured))
 
+function loadRazorpaySdk() {
+  if (typeof window === 'undefined') return Promise.resolve(false)
+  if (window.Razorpay) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const existing = document.getElementById('razorpay-checkout-sdk')
+    if (existing) {
+      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)))
+      existing.addEventListener('error', () => resolve(false))
+      return
+    }
+    const script = document.createElement('script')
+    script.id = 'razorpay-checkout-sdk'
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.async = true
+    script.onload = () => resolve(Boolean(window.Razorpay))
+    script.onerror = () => resolve(false)
+    document.head.appendChild(script)
+  })
+}
+
 async function startCheckout(planCode) {
   if (!planCode || checkoutBusy.value) return
   track('upgrade_clicked', { plan: planCode })
@@ -69,7 +89,26 @@ async function startCheckout(planCode) {
     if (res.data?.checkoutUrl) {
       window.location.href = res.data.checkoutUrl
     } else if (res.data?.provider === 'razorpay') {
-      checkoutNotice.value = `Razorpay order ${res.data.orderId} created. Complete payment in the checkout window once frontend SDK is enabled.`
+      const sdkReady = await loadRazorpaySdk()
+      if (sdkReady && window.Razorpay) {
+        const rzp = new window.Razorpay({
+          key: res.data.keyId,
+          amount: res.data.amount,
+          currency: res.data.currency || 'INR',
+          name: 'Sankalp',
+          description: res.data.plan?.name || 'Sankalp Plus',
+          order_id: res.data.orderId,
+          prefill: { name: auth.user?.name || '', email: auth.user?.email || '' },
+          theme: { color: '#9b2c2c' },
+          handler: () => {
+            app.toast('Payment received! Activating your Supporter badge…', 'success')
+            checkoutNotice.value = 'Payment received — your plan updates automatically once Razorpay confirms the webhook.'
+          }
+        })
+        rzp.open()
+      } else {
+        checkoutNotice.value = `Razorpay order ${res.data.orderId} created. Please allow checkout.razorpay.com to complete payment.`
+      }
     }
   } catch (err) {
     const msg = err?.response?.data?.message || extractError(err, 'Checkout is currently in preview mode.')

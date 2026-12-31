@@ -159,6 +159,7 @@ function setHighContrast(val) {
   if (val) document.documentElement.setAttribute('data-contrast', 'high')
   else document.documentElement.removeAttribute('data-contrast')
   try { localStorage.setItem('sankalp_high_contrast', val ? 'true' : 'false') } catch { /* ignore */ }
+  app.toast(val ? 'High-contrast reading mode enabled.' : 'Standard heritage contrast restored.', 'info')
 }
 
 function setReducedMotion(val) {
@@ -166,6 +167,7 @@ function setReducedMotion(val) {
   if (val) document.documentElement.setAttribute('data-motion', 'reduced')
   else document.documentElement.removeAttribute('data-motion')
   try { localStorage.setItem('sankalp_reduced_motion', val ? 'true' : 'false') } catch { /* ignore */ }
+  app.toast(val ? 'Reduced motion enabled.' : 'Subtle animations restored.', 'info')
 }
 
 function setShortcutsToggle(val) {
@@ -459,20 +461,25 @@ async function saveProfile() {
   }
 }
 
-async function toggleDigestSetting() {
+async function toggleDigestSetting(nextVal) {
   if (savingDigest.value) return
-  const next = !profile.value.digestEnabled
+  const prev = Boolean(profile.value.digestEnabled)
+  const next = typeof nextVal === 'boolean' ? nextVal : !prev
   profile.value.digestEnabled = next
   savingDigest.value = true
   try {
     await auth.updateProfile({ digestEnabled: next })
     app.toast(next ? 'Daily Sadhana digest turned on.' : 'Daily Sadhana digest paused.', 'success')
   } catch (err) {
-    profile.value.digestEnabled = !next
+    profile.value.digestEnabled = prev
     app.toast(extractError(err, 'Could not update digest preference.'), 'error')
   } finally {
     savingDigest.value = false
   }
+}
+
+function onShortcutsChanged(e) {
+  if (typeof e?.detail === 'boolean') shortcutsOn.value = e.detail
 }
 
 async function selectTheme(mode) {
@@ -584,6 +591,7 @@ async function handleDeleteAccount() {
 
 onMounted(async () => {
   window.addEventListener('sankalp:sound-changed', onSoundChanged)
+  window.addEventListener('sankalp:shortcuts-changed', onShortcutsChanged)
   const verifyToken = typeof route.query.verify === 'string' ? route.query.verify : ''
   if (verifyToken) {
     try {
@@ -631,6 +639,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('sankalp:sound-changed', onSoundChanged)
+  window.removeEventListener('sankalp:shortcuts-changed', onShortcutsChanged)
 })
 </script>
 

@@ -172,8 +172,11 @@ def render_heritage_png(
     _draw_text(canvas, width, height, p_name, 132, 129, 3, (255, 248, 232))
     _draw_text(canvas, width, height, "SANKALP CALM LIFE OS", 700, 130, 3, gold)
 
-    headline = title or "SANKALP LIFE GOALS"
-    lines = _wrap_lines(headline, max_chars=22, max_lines=2)
+    headline = (title or "SANKALP LIFE GOALS").strip()
+    ascii_headline = "".join(ch if ch.upper() in _FONT_5X7 else " " for ch in headline)
+    if not ascii_headline.strip():
+        ascii_headline = f"{p_name.upper()} SANKALP"
+    lines = _wrap_lines(ascii_headline, max_chars=22, max_lines=2)
     y_cursor = 216
     for line in lines:
         _draw_text(canvas, width, height, line, 110, y_cursor, 6, cream)

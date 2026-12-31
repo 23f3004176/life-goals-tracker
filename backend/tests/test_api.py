@@ -1351,6 +1351,9 @@ def test_v500_totp_billing_gurukul_orgs_events_seo_e2e_ogtext(client):
     ts = str(int(time.time()))
     st_sig = hmac.new(b"whsec_test_secret", f"{ts}.".encode() + st_body, hashlib.sha256).hexdigest()
     assert client.post("/api/billing/webhook/stripe", data=st_body, headers={"Stripe-Signature": f"t={ts},v1={st_sig}"}).status_code == 200
+    old_ts = str(int(time.time()) - 600)
+    old_sig = hmac.new(b"whsec_test_secret", f"{old_ts}.".encode() + st_body, hashlib.sha256).hexdigest()
+    assert client.post("/api/billing/webhook/stripe", data=st_body, headers={"Stripe-Signature": f"t={old_ts},v1={old_sig}"}).status_code == 401
 
     b_status = client.get("/api/billing/status", headers=h1).get_json()
     assert b_status["planTier"] == "supporter"
@@ -1373,6 +1376,34 @@ def test_v500_totp_billing_gurukul_orgs_events_seo_e2e_ogtext(client):
     assert new_cohort.status_code == 201
     paid_slug = new_cohort.get_json()["cohort"]["slug"]
     assert client.post(f"/api/gurukul/cohorts/{paid_slug}/enroll", headers=h1).status_code == 503
+    assert client.post("/api/billing/checkout", headers=h1, json={"cohortSlug": paid_slug}).status_code == 503
+
+    # Webhook auto-enrolls paid Gurukul cohort subscriptions
+    from app.models import CohortEnrollment
+
+    with client.application.app_context():
+        u = User.query.filter_by(email="vikram5@test.local").first()
+        db.session.add(
+            Subscription(
+                user_id=u.id,
+                plan_code=f"cohort:{paid_slug}",
+                provider="razorpay",
+                provider_order_id="order_cohort_789",
+                currency="INR",
+                amount_minor=29900,
+                interval="cohort",
+                status="pending",
+            )
+        )
+        db.session.commit()
+    coh_body = json.dumps(
+        {"event": "payment.captured", "payload": {"payment": {"entity": {"id": "pay_c1", "order_id": "order_cohort_789"}}}}
+    ).encode("utf-8")
+    coh_sig = hmac.new(b"rzp_wh_test_secret", coh_body, hashlib.sha256).hexdigest()
+    assert client.post("/api/billing/webhook/razorpay", data=coh_body, headers={"X-Razorpay-Signature": coh_sig}).status_code == 200
+    with client.application.app_context():
+        u = User.query.filter_by(email="vikram5@test.local").first()
+        assert CohortEnrollment.query.filter_by(user_id=u.id).count() >= 2
 
     # Create private journal with E2E flag (must NEVER leak in org analytics)
     je = client.post(
@@ -1414,7 +1445,7 @@ def test_v500_totp_billing_gurukul_orgs_events_seo_e2e_ogtext(client):
     assert cohorts_admin.status_code == 200
     assert cohorts_admin.get_json()["funnelEvents"]["shortcut_used"] >= 1
 
-    # 5. Dynamic SEO sitemap, meta resolver, and upgraded PNG OG card text rendering
+    # 5. Dynamic SEO sitemap, meta resolver, and upgraded PNG OG card text rendering (+ Indic fallback)
     sm = client.get("/api/seo/sitemap.xml")
     assert sm.status_code == 200
     assert "Varanasi" in sm.get_data(as_text=True)
@@ -1429,5 +1460,8 @@ def test_v500_totp_billing_gurukul_orgs_events_seo_e2e_ogtext(client):
     png = render_heritage_png(progress=65, pillar="artha", title="MASTER DSA", subtitle="65% COMPLETE")
     assert png.startswith(b"\x89PNG\r\n\x1a\n")
     assert len(png) > 4000
+    png_hi = render_heritage_png(progress=50, pillar="dharma", title="संकल्प साधना", subtitle="50%")
+    assert png_hi.startswith(b"\x89PNG\r\n\x1a\n")
+    assert len(png_hi) > 4000
 
 

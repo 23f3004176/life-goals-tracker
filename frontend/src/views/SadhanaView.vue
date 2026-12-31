@@ -74,8 +74,10 @@ function openEdit(habit) {
   showForm.value = true
 }
 
+const savingHabit = ref(false)
 async function saveHabit() {
-  if (!form.value.title.trim()) return
+  if (savingHabit.value || !form.value.title.trim()) return
+  savingHabit.value = true
   const payload = {
     ...form.value,
     goalId: form.value.goalId ? Number(form.value.goalId) : null
@@ -92,6 +94,8 @@ async function saveHabit() {
     showForm.value = false
   } catch (err) {
     app.toast(extractError(err, 'Could not save ritual.'), 'error')
+  } finally {
+    savingHabit.value = false
   }
 }
 
@@ -300,10 +304,10 @@ onMounted(async () => {
         <tbody>
           <tr v-for="h in filteredHabits" :key="h.id">
             <td>
-              <strong>{{ busyDayFloor && h.microVersion ? h.microVersion : h.title }}</strong>
+              <strong>{{ busyDayFloor && h.microVersion ? h.microVersion : (busyDayFloor ? `2 min gentle ${h.title}` : h.title) }}</strong>
               <span v-if="busyDayFloor" class="badge badge-gold" style="margin-left: 6px; font-size: 0.65rem">2m Floor</span>
               <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px">
-                <span v-if="busyDayFloor && h.microVersion">Full: {{ h.title }} ·</span>
+                <span v-if="busyDayFloor">Full: {{ h.title }} ·</span>
                 <span v-else-if="h.sanskritName" class="sanskrit">{{ h.sanskritName }} ·</span>
                 <span>{{ h.timeOfDay }}</span>
                 <button

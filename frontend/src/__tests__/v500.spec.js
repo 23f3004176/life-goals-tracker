@@ -25,8 +25,10 @@ describe('v5.0.0 ToggleSwitch, Shortcuts, Crypto, Pricing & Gurukul', () => {
     expect(btn.attributes('aria-checked')).toBe('false')
     await btn.trigger('click')
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([true])
-    await btn.trigger('keydown.space')
+    await wrapper.find('.toggle-copy').trigger('click')
     expect(wrapper.emitted('update:modelValue')?.[1]).toEqual([true])
+    await btn.trigger('keydown.space')
+    expect(wrapper.emitted('update:modelValue')?.[2]).toEqual([true])
   })
 
   it('Shortcuts engine ignores editable inputs and supports g+d and ?', () => {

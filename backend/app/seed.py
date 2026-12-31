@@ -591,13 +591,13 @@ def _seed_database_inner():
 
     # 5. Daily Sadhana Habits for Aarav
     habits_data = [
-        ("Wake before sunrise", "Brahma Muhurta", "dharma", "Morning", [0, -1, -2, -3, -4, -5]),
-        ("20 min Surya Namaskar & Pranayama", "Prana Sadhana", "kama", "Morning", [0, -1, -2, -3, -4, -6]),
-        ("90 min Deep Craft Work (No Distractions)", "Ekagrata", "artha", "Morning", [0, -1, -2, -4, -5]),
-        ("Read 20 pages of timeless wisdom", "Swadhyaya", "moksha", "Evening", [0, -1, -3, -4, -5, -6]),
-        ("10 min Evening Gratitude & Reflection", "Kritajnata", "moksha", "Night", [0, -1, -2, -3, -5]),
+        ("Wake before sunrise", "Brahma Muhurta", "dharma", "Morning", [0, -1, -2, -3, -4, -5], "Sit upright & take 3 calm breaths", "When my alarm rings"),
+        ("20 min Surya Namaskar & Pranayama", "Prana Sadhana", "kama", "Morning", [0, -1, -2, -3, -4, -6], "2 min stretch & 5 deep breaths", "After brushing teeth"),
+        ("90 min Deep Craft Work (No Distractions)", "Ekagrata", "artha", "Morning", [0, -1, -2, -4, -5], "5 min single-task focus sprint", "After morning tea"),
+        ("Read 20 pages of timeless wisdom", "Swadhyaya", "moksha", "Evening", [0, -1, -3, -4, -5, -6], "Read 1 calm page", "After evening dinner"),
+        ("10 min Evening Gratitude & Reflection", "Kritajnata", "moksha", "Night", [0, -1, -2, -3, -5], "Write 1 line of gratitude", "Before plugging in phone"),
     ]
-    for title, sk, pillar, tod, offsets in habits_data:
+    for title, sk, pillar, tod, offsets, micro, cue in habits_data:
         h = Habit(
             user_id=aarav.id,
             title=title,
@@ -605,6 +605,8 @@ def _seed_database_inner():
             pillar=pillar,
             time_of_day=tod,
             target_per_week=7,
+            micro_version=micro,
+            stack_trigger=cue,
         )
         db.session.add(h)
         db.session.flush()

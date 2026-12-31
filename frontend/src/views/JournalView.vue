@@ -190,15 +190,28 @@ function openNew() {
 }
 
 function openEdit(entry) {
+  const locked =
+    entry.isEncrypted &&
+    !decryptedMap.value[entry.id] &&
+    (isEncryptedPayload(entry.gratitude) || isEncryptedPayload(entry.wins) || isEncryptedPayload(entry.lessons))
+  if (locked) {
+    unlockingId.value = entry.id
+    unlockPass.value = ''
+    app.toast('Unlock this encrypted reflection locally before editing.', 'info')
+    return
+  }
   editing.value = entry
+  const dec = decryptedMap.value[entry.id]
+  encryptEntry.value = Boolean(entry.isEncrypted)
+  encryptPassphrase.value = ''
   form.value = {
     title: entry.title,
     entryDate: entry.entryDate,
     mood: entry.mood,
     goalId: entry.goalId || '',
-    gratitude: entry.gratitude,
-    wins: entry.wins,
-    lessons: entry.lessons
+    gratitude: dec?.gratitude ?? entry.gratitude,
+    wins: dec?.wins ?? entry.wins,
+    lessons: dec?.lessons ?? entry.lessons
   }
   showForm.value = true
 }
@@ -444,8 +457,11 @@ onMounted(async () => {
           type="password"
           class="input"
           placeholder="Private passphrase (never leaves your device)"
-          style="margin-top: 6px; margin-bottom: 6px"
+          style="margin-top: 6px; margin-bottom: 4px"
         />
+        <p v-if="encryptEntry" style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 4px">
+          Body fields (gratitude, wins, lessons) are AES-256-GCM encrypted in your browser; the entry title stays unencrypted for search.
+        </p>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px">
         <button type="button" class="btn btn-outline" @click="showForm = false">Cancel</button>

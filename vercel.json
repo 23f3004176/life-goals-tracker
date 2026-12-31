@@ -28,6 +28,28 @@
   ],
   "rewrites": [
     {
+      "source": "/share/:token",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|Twitterbot|facebookexternalhit|LinkedInBot|TelegramBot|Discordbot|Slackbot).*"
+        }
+      ],
+      "destination": "/api/og-meta?path=/share/:token"
+    },
+    {
+      "source": "/b/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|Twitterbot|facebookexternalhit|LinkedInBot|TelegramBot|Discordbot|Slackbot).*"
+        }
+      ],
+      "destination": "/api/og-meta?path=/b/:slug"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

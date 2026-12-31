@@ -1,5 +1,5 @@
 /**
- * Optional Vercel Serverless Function: injects dynamic Open Graph meta tags
+ * Vercel Serverless Function: injects dynamic Open Graph meta tags
  * for link-preview crawlers visiting /share/:token or /b/:slug.
  * Zero extra build dependencies; gracefully falls back on timeout.
  */

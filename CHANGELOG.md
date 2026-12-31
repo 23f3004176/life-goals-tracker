@@ -4,6 +4,17 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.0.1] — 2026-12-31
+
+### Fixed
+- **ToggleSwitch Hardening & Sync:** Simplified `ToggleSwitch.vue` to read `props` directly with `appearance: none`, `box-sizing: border-box`, `touch-action: manipulation`, and `pointer-events: none` on the thumb; synced `sankalp:shortcuts-changed` between `ShortcutsModal.vue` and `SettingsView.vue`, switched `toggleDigestSetting()` to use explicit `nextVal`, and added tactile toast confirmations on accessibility toggles.
+- **2-Minute Busy-Day Floor Visibility:** Seeded `micro_version` and `stack_trigger` defaults in `seed.py` and added clear `"2 min gentle ..."` fallback copy inside `SadhanaView.vue` when a habit lacks a custom floor.
+- **Double-Submit Guard on Sadhana Form:** Declared missing `savingHabit` ref with `try/finally` in `SadhanaView.vue`.
+- **Encrypted Journal Edit Flow:** `JournalView.vue` now prompts local unlock before editing locked entries, preloads decrypted plaintext with E2E encryption enabled when unlocked, and clarifies that entry titles stay unencrypted for search.
+- **Paid Gurukul Cohort Checkout & Webhook Replay Protection:** `POST /api/billing/checkout` now supports `cohortSlug` with automatic `CohortEnrollment` creation inside `_activate_subscription()`, and `stripe_webhook()` enforces a 5-minute timestamp replay window (`±300s`).
+- **Razorpay Checkout SDK Modal:** `PricingView.vue` now loads `checkout.razorpay.com/v1/checkout.js` dynamically and opens the native Razorpay popup once merchant keys are configured.
+- **Vercel Crawler Meta Proxy & PNG Unicode Fallback:** Moved `og-meta.js` to root `api/og-meta.js`, added social-crawler user-agent rewrites for `/share/:token` and `/b/:slug` in `vercel.json`, added non-ASCII fallback headlines in `og_png.py`, bumped `sw.js` cache to `sankalp-shell-v4`, and documented all billing/integration env vars in `render.yaml` and `.env.example`.
+
 ## [5.0.0] — 2026-12-31
 
 ### Added

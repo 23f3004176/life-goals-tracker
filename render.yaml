@@ -59,3 +59,18 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
+      # Optional: enable live Razorpay (INR/UPI) & Stripe (USD) Supporter & Gurukul checkout
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_GLOBAL_MONTHLY
+        sync: false
+      - key: STRIPE_PRICE_GLOBAL_ANNUAL
+        sync: false
