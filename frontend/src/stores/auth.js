@@ -51,10 +51,15 @@ export const useAuthStore = defineStore('auth', {
         this.initialized = true
       }
     },
-    async login(email, password) {
+    async login(email, password, totpCode = '') {
       this.loading = true
       try {
-        const res = await api.post('/auth/login', { email, password })
+        const body = { email, password }
+        if (totpCode) body.totpCode = totpCode
+        const res = await api.post('/auth/login', body)
+        if (res.data?.requiresTotp) {
+          return { requiresTotp: true, message: res.data.message || 'Enter your 6-digit authenticator code.' }
+        }
         this._setSession(res.data)
         migrateGuestDataToAccount().catch(() => {})
         return res.data.user

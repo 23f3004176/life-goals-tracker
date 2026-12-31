@@ -73,6 +73,16 @@ function onSwMessage(event) {
 
 onMounted(() => {
   app.applyTheme(app.theme)
+  try {
+    if (localStorage.getItem('sankalp_high_contrast') === 'true') {
+      document.documentElement.setAttribute('data-contrast', 'high')
+    }
+    if (localStorage.getItem('sankalp_reduced_motion') === 'true') {
+      document.documentElement.setAttribute('data-motion', 'reduced')
+    }
+  } catch {
+    // ignore storage errors
+  }
   app.fetchQuotes()
   app.fetchTemplates()
   app.fetchHealth()

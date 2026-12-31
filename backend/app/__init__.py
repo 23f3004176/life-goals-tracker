@@ -90,7 +90,7 @@ def create_app(config_name: str | None = None) -> Flask:
             request.path.startswith("/api/")
             and not request.path.startswith("/api/og/")
             and not request.path.startswith("/api/analytics/badge/")
-            and request.path not in ("/api/docs", "/api/openapi.json")
+            and request.path not in ("/api/docs", "/api/openapi.json", "/api/seo/sitemap.xml")
         ):
             response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
 
@@ -173,6 +173,10 @@ def create_app(config_name: str | None = None) -> Flask:
     from .routes.integrations import integrations_bp
     from .routes.rooms import rooms_bp
     from .routes.docs import docs_bp
+    from .routes.billing import billing_bp
+    from .routes.gurukul import gurukul_bp
+    from .routes.events import events_bp
+    from .routes.seo import seo_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
@@ -189,6 +193,10 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(integrations_bp)
     app.register_blueprint(rooms_bp)
     app.register_blueprint(docs_bp)
+    app.register_blueprint(billing_bp)
+    app.register_blueprint(gurukul_bp)
+    app.register_blueprint(events_bp)
+    app.register_blueprint(seo_bp)
 
     # JWT blocklist & error handlers
     @jwt.token_in_blocklist_loader

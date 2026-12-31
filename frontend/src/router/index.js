@@ -57,6 +57,18 @@ const routes = [
     meta: { title: 'Blueprints by Category — Sankalp' }
   },
   {
+    path: '/pricing',
+    name: 'pricing',
+    component: () => import('@/views/PricingView.vue'),
+    meta: { title: 'Pricing & Scholarships — Sankalp' }
+  },
+  {
+    path: '/gurukul',
+    name: 'gurukul-public',
+    component: () => import('@/views/GurukulView.vue'),
+    meta: { title: 'Gurukul Cohorts & Orgs — Sankalp' }
+  },
+  {
     path: '/guest',
     name: 'guest',
     component: () => import('@/views/GuestWorkspaceView.vue'),
@@ -157,6 +169,12 @@ const routes = [
         name: 'challenges',
         component: () => import('@/views/ChallengesView.vue'),
         meta: { title: 'Vrata & Sangha — Challenges & Circles' }
+      },
+      {
+        path: 'gurukul',
+        name: 'gurukul',
+        component: () => import('@/views/GurukulView.vue'),
+        meta: { title: 'Gurukul Cohorts & Orgs — Sankalp' }
       },
       {
         path: 'rooms',

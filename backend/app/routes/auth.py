@@ -136,6 +136,20 @@ def login():
     if user.status != "active":
         return jsonify({"error": "This account is suspended. Please contact the Sabha Admin."}), 403
 
+    if user.totp_enabled and user.totp_secret:
+        from ..totp import verify_totp
+
+        code = (data.get("totpCode") or "").strip()
+        if not code:
+            return jsonify(
+                {
+                    "requiresTotp": True,
+                    "message": "Enter the 6-digit code from your authenticator app.",
+                }
+            )
+        if not verify_totp(user.totp_secret, code):
+            return jsonify({"error": "Invalid 6-digit authenticator code. Please try again."}), 401
+
     user.last_login_at = utcnow()
     db.session.commit()
     log_activity("USER_LOGIN", f"{user.role.title()} signed in.", user, "info")
@@ -681,3 +695,64 @@ def revoke_api_token(token_id: int):
     db.session.commit()
     log_activity("API_TOKEN_REVOKED", f"Revoked Personal Access Token '{label}'.", user, "warning")
     return jsonify({"message": "Token revoked.", "id": token_id})
+
+
+@auth_bp.post("/2fa/setup")
+@active_user_required
+@limiter.limit("10 per minute")
+def setup_totp():
+    """Generate a fresh RFC 6238 TOTP secret (not enforced until verified)."""
+    from ..totp import generate_totp_secret, provisioning_uri
+
+    user = current_user()
+    if user.totp_enabled:
+        return jsonify({"error": "Two-factor authentication is already enabled."}), 400
+    secret = generate_totp_secret()
+    user.totp_secret = secret
+    user.totp_enabled = False
+    db.session.commit()
+    uri = provisioning_uri(secret, user.email, issuer="Sankalp")
+    return jsonify({"secret": secret, "otpauthUri": uri})
+
+
+@auth_bp.post("/2fa/verify")
+@active_user_required
+@limiter.limit("15 per minute")
+def verify_enable_totp():
+    """Verify the first 6-digit authenticator code and activate TOTP 2FA."""
+    from ..totp import verify_totp
+
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    code = (data.get("code") or data.get("totpCode") or "").strip()
+    if not user.totp_secret:
+        return jsonify({"error": "Run 2FA setup first before verifying."}), 400
+    if not verify_totp(user.totp_secret, code):
+        return jsonify({"error": "Invalid 6-digit authenticator code."}), 400
+    user.totp_enabled = True
+    db.session.commit()
+    log_activity("TOTP_ENABLED", "Enabled RFC 6238 two-factor authentication.", user, "success")
+    return jsonify({"totpEnabled": True, "message": "Two-factor authentication enabled."})
+
+
+@auth_bp.post("/2fa/disable")
+@active_user_required
+@limiter.limit("10 per minute")
+def disable_totp():
+    """Disable TOTP 2FA after verifying either current password or a valid 6-digit code."""
+    from ..totp import verify_totp
+
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    password = data.get("password") or ""
+    code = (data.get("code") or data.get("totpCode") or "").strip()
+    pw_ok = bool(password and user.check_password(password))
+    code_ok = bool(user.totp_secret and code and verify_totp(user.totp_secret, code))
+    if not pw_ok and not code_ok:
+        return jsonify({"error": "Provide your current password or a valid 6-digit code to disable 2FA."}), 400
+    user.totp_enabled = False
+    user.totp_secret = None
+    db.session.commit()
+    log_activity("TOTP_DISABLED", "Disabled two-factor authentication.", user, "warning")
+    return jsonify({"totpEnabled": False, "message": "Two-factor authentication disabled."})
+

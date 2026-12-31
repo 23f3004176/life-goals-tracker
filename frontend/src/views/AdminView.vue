@@ -714,6 +714,15 @@ onMounted(loadAll)
           <span>{{ bp.adoptCount }} adopted</span>
         </div>
       </div>
+      <div v-if="cohorts.funnelEvents && Object.keys(cohorts.funnelEvents).length" class="surface-card card-pad" style="margin-top: 18px">
+        <h3 style="margin-bottom: 12px">First-Party Funnel Events (Zero-PII)</h3>
+        <div class="kpi-grid">
+          <div v-for="(cnt, evtName) in cohorts.funnelEvents" :key="evtName" class="surface-card" style="padding: 12px 14px; background: var(--bg-inset)">
+            <div class="kpi-label">{{ evtName.replace(/_/g, ' ') }}</div>
+            <div class="kpi-value" style="font-size: 1.5rem">{{ cnt }}</div>
+          </div>
+        </div>
+      </div>
     </template>
 
     <!-- CELERY & SYSTEM -->

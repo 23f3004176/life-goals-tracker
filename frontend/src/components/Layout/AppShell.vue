@@ -9,7 +9,10 @@ import CommandPalette from '@/components/Common/CommandPalette.vue'
 import FocusTimerModal from '@/components/Common/FocusTimerModal.vue'
 import LanguagePicker from '@/components/Common/LanguagePicker.vue'
 import AppTourModal from '@/components/Common/AppTourModal.vue'
+import ShortcutsModal from '@/components/Common/ShortcutsModal.vue'
 import { isSoundEnabled, setSoundEnabled } from '@/utils/celebrate'
+import { createShortcutHandler } from '@/utils/shortcuts'
+import { track } from '@/utils/telemetry'
 import { t } from '@/utils/i18n'
 
 const route = useRoute()
@@ -21,6 +24,7 @@ const showNotifs = ref(false)
 const cmdOpen = ref(false)
 const focusOpen = ref(false)
 const tourOpen = ref(false)
+const shortcutsOpen = ref(false)
 const focusState = ref({ running: false, formatted: '25:00', completed: false })
 const soundOn = ref(isSoundEnabled())
 const notifAnchorRef = ref(null)
@@ -30,6 +34,11 @@ function onOpenTour() {
   tourOpen.value = true
 }
 
+function onOpenShortcuts() {
+  app.sidebarOpen = false
+  shortcutsOpen.value = true
+}
+
 function markTourSeen() {
   try {
     localStorage.removeItem('sankalp_show_tour_once')
@@ -37,6 +46,7 @@ function markTourSeen() {
   } catch {
     // ignore storage errors
   }
+  track('tour_completed')
 }
 
 const navItems = computed(() => {
@@ -47,6 +57,7 @@ const navItems = computed(() => {
     { to: '/app/journal', label: t('nav_journal'), sub: 'Journal', icon: 'book' },
     { to: '/app/rooms', label: t('nav_rooms'), sub: 'Co-Focus', icon: 'clock' },
     { to: '/app/challenges', label: t('nav_challenges'), sub: 'Challenges', icon: 'users' },
+    { to: '/app/gurukul', label: 'Gurukul', sub: 'Cohorts & Orgs', icon: 'sparkles' },
     { to: '/app/templates', label: t('nav_templates'), sub: 'Templates', icon: 'scroll' },
     { to: '/app/analytics', label: t('nav_analytics'), sub: 'Insights', icon: 'chart' },
     { to: '/app/settings', label: t('nav_settings'), sub: 'Profile', icon: 'settings' }
@@ -121,6 +132,16 @@ function onSoundChanged(e) {
   soundOn.value = Boolean(e?.detail)
 }
 
+const shortcutHandler = createShortcutHandler({
+  router,
+  onToggleHelp: () => { shortcutsOpen.value = !shortcutsOpen.value },
+  onToggleFocus: () => { focusOpen.value = !focusOpen.value },
+  onToggleTheme: () => { app.toggleTheme() },
+  onToggleSound: () => { toggleSound() },
+  onOpenTour: () => { tourOpen.value = true },
+  onShortcutUsed: (combo) => { track('shortcut_used', { combo }) }
+})
+
 function handleKeydown(e) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
@@ -132,8 +153,12 @@ function handleKeydown(e) {
     showNotifs.value = false
     cmdOpen.value = false
     focusOpen.value = false
+    shortcutsOpen.value = false
+    tourOpen.value = false
     app.sidebarOpen = false
+    return
   }
+  shortcutHandler(e)
 }
 
 onMounted(() => {
@@ -156,6 +181,7 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('sankalp:open-focus', onOpenFocus)
   window.addEventListener('sankalp:open-tour', onOpenTour)
+  window.addEventListener('sankalp:open-shortcuts', onOpenShortcuts)
   window.addEventListener('sankalp:sound-changed', onSoundChanged)
 })
 
@@ -164,6 +190,7 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('sankalp:open-focus', onOpenFocus)
   window.removeEventListener('sankalp:open-tour', onOpenTour)
+  window.removeEventListener('sankalp:open-shortcuts', onOpenShortcuts)
   window.removeEventListener('sankalp:sound-changed', onSoundChanged)
 })
 </script>
@@ -274,6 +301,15 @@ onUnmounted(() => {
             <span>{{ focusState.running ? focusState.formatted : t('focus_pill') }}</span>
           </button>
           <button
+            type="button"
+            class="icon-btn hide-sm"
+            @click="shortcutsOpen = true"
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+          >
+            <span style="font-weight: 700; font-size: 0.92rem">?</span>
+          </button>
+          <button
             class="icon-btn hide-sm"
             @click="toggleSound"
             :title="soundOn ? 'Mute celebration chimes' : 'Enable celebration chimes'"
@@ -362,6 +398,7 @@ onUnmounted(() => {
     <CommandPalette :open="cmdOpen" @close="cmdOpen = false" />
     <FocusTimerModal :open="focusOpen" @close="focusOpen = false" @tick="focusState = $event" />
     <AppTourModal :open="tourOpen" @close="tourOpen = false" @complete="markTourSeen" />
+    <ShortcutsModal :open="shortcutsOpen" @close="shortcutsOpen = false" />
   </div>
 </template>
 

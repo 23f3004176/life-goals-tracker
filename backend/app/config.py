@@ -75,6 +75,13 @@ class Config:
     VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()
     VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:hello@sankalp.app").strip()
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "").strip()
+    RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+    RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+    STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+    STRIPE_PRICE_GLOBAL_MONTHLY = os.getenv("STRIPE_PRICE_GLOBAL_MONTHLY", "").strip()
+    STRIPE_PRICE_GLOBAL_ANNUAL = os.getenv("STRIPE_PRICE_GLOBAL_ANNUAL", "").strip()
     EXPORTS_DIR = os.path.join(INSTANCE_DIR, "exports")
     os.makedirs(EXPORTS_DIR, exist_ok=True)
 

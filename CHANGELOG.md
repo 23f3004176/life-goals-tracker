@@ -4,6 +4,18 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.0.0] — 2026-12-31
+
+### Added
+- **Global Keyboard Shortcuts & Accessible Toggle Switches:** Reusable `ToggleSwitch.vue` (`role="switch"`, `Space`/`Enter`, reduced-motion safe), global shortcuts engine (`shortcuts.js` — `?`, `g d`, `g g`, `g s`, `g j`, `g r`, `g c`, `g u`, `g a`, `g ,`, `f`, `t`, `m`, `n`, `Shift+P`, `Esc`), and `ShortcutsModal.vue` cheat-sheet with live on/off toggle.
+- **RFC 6238 TOTP Two-Factor Authentication:** Pure-stdlib `backend/app/totp.py` with `POST /api/auth/2fa/setup`, `/verify`, `/disable`, login `requiresTotp` challenge step in `LoginView.vue`, and 2FA controls inside Settings → Data & Security.
+- **Ethical Monetization, Pricing & Scholarships (`/pricing`):** `Subscription` model, `GET /api/billing/plans` & `/status`, real Razorpay (INR/UPI) & Stripe (USD) checkout (`POST /api/billing/checkout` returning graceful `503` preview mode when merchant keys are unset), constant-time HMAC-SHA256 webhooks (`/webhook/razorpay`, `/webhook/stripe`), Vidyarthi student scholarships (`POST /api/billing/scholarship/apply`), and `PricingView.vue` with currency/interval `ToggleSwitch`es.
+- **Gurukul Cohort Marketplace & Privacy-First B2B Orgs (`/gurukul`, `/app/gurukul`):** `CohortProgram`, `CohortEnrollment`, `Organization`, `OrganizationMember` models, moderated cohort creation (`15%` platform fee transparency), and `GET /api/orgs/<id>/analytics` aggregate metrics strictly excluding private journals and goal text.
+- **Client-Side Zero-Knowledge Journal Encryption & Print Book:** Browser-native `crypto.js` (`PBKDF2` + `AES-256-GCM`) with `isEncrypted` DB flag, inline unlock prompt in `JournalView.vue`, and **"Print Annual Book"** archival print action.
+- **First-Party Cookieless Funnel Telemetry & Programmatic SEO:** `FunnelEvent` allowlisted ingestion (`POST /api/events`), Admin Cohorts `funnelEvents` display, dynamic `GET /api/seo/sitemap.xml` (14 Indian cities + public blueprints), `GET /api/seo/meta`, optional Vercel edge meta injector (`frontend/api/og-meta.js`), and real `5×7` bitmap headline/subtitle rendering in `og_png.py`.
+- **Day-1 Calm Focus, 2-Minute Floor & Accessibility Modes:** Persistent `Day-1 Calm Focus Mode` toggle in `DashboardView.vue` (plus modular `DinacharyaStrip.vue` extraction), `2-Minute Busy-Day Floor Mode` toggle in `SadhanaView.vue`, plus `[data-contrast='high']` & `[data-motion='reduced']` toggles hydrated on boot and surfaced in Settings → Atmosphere.
+- **Database Migration & Test Coverage:** Alembic migration `c8f2a4b6d901` (round-trip tested `upgrade → downgrade → upgrade`), OpenAPI docs bumped to `5.0.0`, backend `21/21` pytest (`80.62%` cov), frontend `44/44` Vitest, and expanded Playwright E2E checks.
+
 ## [4.0.0] — 2026-12-30
 
 ### Fixed

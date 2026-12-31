@@ -433,7 +433,9 @@ async function enterDemo(role = 'user') {
         </div>
         <div class="footer-links">
           <div>
-            <h4>Free Tools</h4>
+            <h4>Explore</h4>
+            <router-link to="/pricing">Pricing &amp; Scholarships</router-link>
+            <router-link to="/gurukul">Gurukul Cohorts</router-link>
             <router-link to="/quiz">Purushartha Quiz</router-link>
             <router-link to="/tools/brahma-muhurta-calculator">Brahma Muhurta Calculator</router-link>
             <router-link to="/tools/pomodoro-tanpura">Pomodoro + Tanpura</router-link>

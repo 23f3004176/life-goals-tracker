@@ -7,7 +7,9 @@ import { useAppStore } from '@/stores/app'
 import { useGoalsStore } from '@/stores/goals'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import LanguagePicker from '@/components/Common/LanguagePicker.vue'
+import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
 import { isSoundEnabled, setSoundEnabled, playChime } from '@/utils/celebrate'
+import { areShortcutsEnabled, setShortcutsEnabled } from '@/utils/shortcuts'
 import { t } from '@/utils/i18n'
 
 const route = useRoute()
@@ -50,7 +52,7 @@ const TABS = [
     key: 'security',
     sanskrit: 'सुरक्षा',
     label: 'Data & Security',
-    hint: 'Password, exports, API & safety',
+    hint: 'Password, 2FA, exports & API',
     icon: 'shield'
   }
 ]
@@ -140,6 +142,86 @@ const telegramBusy = ref(false)
 const pushState = ref({ configured: false, subscribed: false, vapidPublicKey: null })
 const pushBusy = ref(false)
 const soundOn = ref(isSoundEnabled())
+const highContrast = ref((() => {
+  try { return localStorage.getItem('sankalp_high_contrast') === 'true' } catch { return false }
+})())
+const reducedMotion = ref((() => {
+  try { return localStorage.getItem('sankalp_reduced_motion') === 'true' } catch { return false }
+})())
+const shortcutsOn = ref(areShortcutsEnabled())
+const totpSetup = ref(null)
+const totpVerifyCode = ref('')
+const totpDisableInput = ref('')
+const totpBusy = ref(false)
+
+function setHighContrast(val) {
+  highContrast.value = Boolean(val)
+  if (val) document.documentElement.setAttribute('data-contrast', 'high')
+  else document.documentElement.removeAttribute('data-contrast')
+  try { localStorage.setItem('sankalp_high_contrast', val ? 'true' : 'false') } catch { /* ignore */ }
+}
+
+function setReducedMotion(val) {
+  reducedMotion.value = Boolean(val)
+  if (val) document.documentElement.setAttribute('data-motion', 'reduced')
+  else document.documentElement.removeAttribute('data-motion')
+  try { localStorage.setItem('sankalp_reduced_motion', val ? 'true' : 'false') } catch { /* ignore */ }
+}
+
+function setShortcutsToggle(val) {
+  shortcutsOn.value = setShortcutsEnabled(val)
+}
+
+function openShortcutsGuide() {
+  window.dispatchEvent(new CustomEvent('sankalp:open-shortcuts'))
+}
+
+async function startTotpSetup() {
+  if (totpBusy.value) return
+  totpBusy.value = true
+  try {
+    const res = await api.post('/auth/2fa/setup')
+    totpSetup.value = res.data
+    app.toast('Add the Base32 secret to your authenticator app, then verify.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not start 2FA setup.'), 'error')
+  } finally {
+    totpBusy.value = false
+  }
+}
+
+async function confirmTotpSetup() {
+  if (totpBusy.value || !totpVerifyCode.value.trim()) return
+  totpBusy.value = true
+  try {
+    await api.post('/auth/2fa/verify', { code: totpVerifyCode.value.trim() })
+    totpSetup.value = null
+    totpVerifyCode.value = ''
+    await auth.refreshMe()
+    app.toast('Two-factor authentication enabled!', 'success')
+  } catch (err) {
+    app.toast(extractError(err, 'Invalid 6-digit code.'), 'error')
+  } finally {
+    totpBusy.value = false
+  }
+}
+
+async function disableTotp() {
+  if (totpBusy.value || !totpDisableInput.value.trim()) return
+  totpBusy.value = true
+  try {
+    const val = totpDisableInput.value.trim()
+    const payload = /^\d{6}$/.test(val) ? { code: val } : { password: val }
+    await api.post('/auth/2fa/disable', payload)
+    totpDisableInput.value = ''
+    await auth.refreshMe()
+    app.toast('Two-factor authentication disabled.', 'info')
+  } catch (err) {
+    app.toast(extractError(err, 'Could not disable 2FA.'), 'error')
+  } finally {
+    totpBusy.value = false
+  }
+}
 
 const SKIN_OPTIONS = [
   { key: 'royal', label: 'Royal Classic', subtitle: 'Sindoor · Mayura · Gold', minRef: 0, swatches: ['#9b2c2c', '#174e52', '#b68a2d'] },
@@ -790,26 +872,54 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+
+          <div class="surface-card card-pad set-card">
+            <div>
+              <h3>Calm Accessibility &amp; Keyboard Navigation</h3>
+              <p class="card-sub">Fine-tune contrast, motion, and single-key navigation for comfortable daily use.</p>
+            </div>
+            <ToggleSwitch
+              id="set-high-contrast"
+              :model-value="highContrast"
+              label="High-Contrast Reading Mode"
+              description="Crisper ink and stronger borders for sunlight or low-vision readability."
+              @update:model-value="setHighContrast"
+            />
+            <div class="divider-line"></div>
+            <ToggleSwitch
+              id="set-reduced-motion"
+              :model-value="reducedMotion"
+              label="Reduced Motion Mode"
+              description="Pause shimmer and transition animations for sensory calm."
+              @update:model-value="setReducedMotion"
+            />
+            <div class="divider-line"></div>
+            <ToggleSwitch
+              id="set-shortcuts-enabled"
+              :model-value="shortcutsOn"
+              label="Keyboard Shortcuts"
+              description="Enable g+d navigation, f for focus timer, t for theme, and ? for guide."
+              @update:model-value="setShortcutsToggle"
+            />
+            <div class="action-row">
+              <button type="button" class="btn btn-outline btn-sm" @click="openShortcutsGuide">
+                View Shortcuts (?)
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- TAB 3: REMINDERS (Smarana) -->
         <div v-else-if="activeTab === 'reminders'" class="tab-stack">
           <div class="surface-card card-pad set-card">
-            <div class="pref-row">
-              <div>
-                <h3>Daily Sadhana Digest</h3>
-                <p class="card-sub">One calm summary near your focus window — never noisy spam.</p>
-              </div>
-              <button
-                type="button"
-                class="btn btn-sm"
-                :class="profile.digestEnabled ? 'btn-peacock' : 'btn-outline'"
-                :disabled="savingDigest"
-                @click="toggleDigestSetting"
-              >
-                {{ savingDigest ? 'Saving...' : profile.digestEnabled ? 'Enabled' : 'Paused' }}
-              </button>
-            </div>
+            <ToggleSwitch
+              id="set-digest-toggle"
+              :model-value="profile.digestEnabled"
+              :disabled="savingDigest"
+              label="Daily Sadhana Digest"
+              description="One calm summary near your focus window — never noisy spam."
+              @update:model-value="toggleDigestSetting"
+            />
             <div class="divider-line"></div>
             <div class="pref-row">
               <div>
@@ -959,13 +1069,54 @@ onUnmounted(() => {
           <div class="surface-card card-pad set-card pledge-card">
             <h3>Sankalp Dakshina · Zero-Ads Pledge</h3>
             <p class="card-sub">
-              Your attention is sacred. Sankalp’s core sanctuary is <strong>forever free with zero ads, zero trackers, and zero guilt</strong>. Optional Supporter checkout (Razorpay/UPI &amp; Stripe) will activate here once merchant keys are configured.
+              Your attention is sacred. Sankalp’s core sanctuary is <strong>forever free with zero ads, zero trackers, and zero guilt</strong>. Explore optional Supporter plans, Vidyarthi scholarships, and Gurukul cohorts below.
             </p>
+            <div class="action-row">
+              <router-link to="/pricing" class="btn btn-primary btn-sm">View Plans &amp; Scholarships →</router-link>
+              <router-link to="/app/gurukul" class="btn btn-outline btn-sm">Open Gurukul &amp; Orgs</router-link>
+            </div>
           </div>
         </div>
 
         <!-- TAB 5: DATA & SECURITY (Suraksha) -->
         <div v-else-if="activeTab === 'security'" class="tab-stack">
+          <div class="surface-card card-pad set-card">
+            <div class="card-title-row">
+              <div>
+                <h3>Two-Factor Authentication (TOTP)</h3>
+                <p class="card-sub">Protect your account with Google Authenticator, Authy, or 1Password (RFC 6238).</p>
+              </div>
+              <span class="badge" :class="auth.user?.totpEnabled ? 'badge-success' : 'badge-neutral'">
+                {{ auth.user?.totpEnabled ? 'Enabled' : 'Off' }}
+              </span>
+            </div>
+
+            <template v-if="!auth.user?.totpEnabled">
+              <div v-if="!totpSetup" class="action-row">
+                <button type="button" class="btn btn-peacock btn-sm" :disabled="totpBusy" @click="startTotpSetup">
+                  {{ totpBusy ? 'Generating…' : 'Set Up Authenticator 2FA' }}
+                </button>
+              </div>
+              <div v-else style="display: flex; flex-direction: column; gap: 10px">
+                <p class="card-sub">Add this manual Base32 secret to your authenticator app:</p>
+                <div class="tg-code-box mono-box">{{ totpSetup.secret }}</div>
+                <div class="inline-form">
+                  <input v-model="totpVerifyCode" type="text" inputmode="numeric" maxlength="6" class="input" placeholder="6-digit code" style="max-width: 160px" />
+                  <button type="button" class="btn btn-primary btn-sm" :disabled="totpBusy || totpVerifyCode.length < 6" @click="confirmTotpSetup">
+                    Verify &amp; Enable
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="totpSetup = null">Cancel</button>
+                </div>
+              </div>
+            </template>
+            <div v-else class="inline-form">
+              <input v-model="totpDisableInput" type="password" class="input" placeholder="Current password or 6-digit code" style="flex: 1; min-width: 200px" />
+              <button type="button" class="btn btn-outline btn-sm" :disabled="totpBusy || !totpDisableInput.trim()" @click="disableTotp">
+                Disable 2FA
+              </button>
+            </div>
+          </div>
+
           <form @submit.prevent="updatePassword" class="surface-card card-pad set-card">
             <div>
               <h3>Password &amp; Active Devices</h3>

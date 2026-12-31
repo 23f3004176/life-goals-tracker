@@ -16,6 +16,8 @@ const app = useAppStore()
 
 const email = ref('')
 const password = ref('')
+const totpCode = ref('')
+const requiresTotp = ref(false)
 const showPw = ref(false)
 const error = ref('')
 const magicBusy = ref(false)
@@ -113,11 +115,16 @@ async function handleLogin() {
   if (auth.loading) return
   error.value = ''
   try {
-    const user = await auth.login(email.value, password.value)
-    app.toast(`Namaste, ${user.name}!`, 'success')
+    const result = await auth.login(email.value, password.value, requiresTotp.value ? totpCode.value.trim() : '')
+    if (result?.requiresTotp) {
+      requiresTotp.value = true
+      app.toast(result.message || 'Enter your 6-digit authenticator code.', 'info')
+      return
+    }
+    app.toast(`Namaste, ${result.name}!`, 'success')
     const next = safeNextPath(route.query.next)
     if (next) return router.push(next)
-    router.push(user.role === 'admin' ? '/app/admin' : '/app/dashboard')
+    router.push(result.role === 'admin' ? '/app/admin' : '/app/dashboard')
   } catch (err) {
     error.value = err.message
   }
@@ -175,6 +182,7 @@ async function handleDemo(role) {
               placeholder="aarav@sankalp.in"
               required
               autocomplete="email"
+              :disabled="requiresTotp"
             />
           </div>
 
@@ -194,6 +202,7 @@ async function handleDemo(role) {
                 placeholder="Enter your password"
                 required
                 autocomplete="current-password"
+                :disabled="requiresTotp"
               />
               <button type="button" class="pw-toggle" @click="showPw = !showPw">
                 {{ showPw ? 'Hide' : 'Show' }}
@@ -201,8 +210,32 @@ async function handleDemo(role) {
             </div>
           </div>
 
+          <div v-if="requiresTotp" class="field">
+            <label for="login-totp">6-Digit Authenticator Code (2FA)</label>
+            <input
+              id="login-totp"
+              v-model="totpCode"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              class="input"
+              placeholder="123456"
+              autocomplete="one-time-code"
+              required
+            />
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              style="align-self: flex-start; padding-left: 0"
+              @click="requiresTotp = false; totpCode = ''; error = ''"
+            >
+              ← Use a different account
+            </button>
+          </div>
+
           <button type="submit" class="btn btn-primary btn-lg" :disabled="auth.loading" style="width: 100%">
-            {{ auth.loading ? 'Signing In...' : 'Sign In' }}
+            {{ auth.loading ? 'Signing In...' : (requiresTotp ? 'Verify & Sign In' : 'Sign In') }}
           </button>
           <button type="button" class="btn btn-ghost btn-sm" :disabled="magicBusy" @click="requestMagicLink" style="width: 100%">
             {{ magicBusy ? 'Sending link...' : 'Send passwordless magic link instead' }}

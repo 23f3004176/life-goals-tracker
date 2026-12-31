@@ -112,9 +112,19 @@ def main():
             assert "System Status" in page.content()
             page.goto(f"{BASE}/blueprints", wait_until="networkidle")
             assert "Community Sankalp Blueprints" in page.content()
+            page.goto(f"{BASE}/pricing", wait_until="networkidle")
+            assert "Calm Pricing Built for Lifelong Discipline" in page.content()
+            page.set_viewport_size({"width": 360, "height": 800})
+            pr_overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            assert pr_overflow <= 4, f"Pricing mobile overflow: {pr_overflow}px"
+            page.goto(f"{BASE}/gurukul", wait_until="networkidle")
+            assert "Gurukul Cohorts &amp; Workspaces" in page.content() or "Gurukul Cohorts" in page.content()
+            gk_overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            assert gk_overflow <= 4, f"Gurukul mobile overflow: {gk_overflow}px"
+            page.set_viewport_size({"width": 1280, "height": 860})
             page.goto(f"{BASE}/api/docs", wait_until="networkidle")
             assert "Sankalp API Reference" in page.content()
-            print("[OK] Forgot password, Quiz, SEO tools, Blueprints, API Docs & Trust/Status pages")
+            print("[OK] Forgot password, Quiz, SEO tools, Blueprints, Pricing, Gurukul, API Docs & Trust/Status pages")
 
             # 2b. Multi-viewport horizontal overflow check (mobile 360, tablet 768, TV 1920)
             for vw, vh, label in ((360, 800, "mobile"), (768, 1024, "tablet"), (1920, 1080, "TV")):
@@ -125,7 +135,7 @@ def main():
             page.set_viewport_size({"width": 1280, "height": 860})
             print("[OK] Zero horizontal overflow across mobile, tablet, and TV viewports")
 
-            # 3. Aspirant demo login -> Dashboard (Tapasya bar + Focus Timer modal + no dev chrome)
+            # 3. Aspirant demo login -> Dashboard (Tapasya bar + Calm Focus toggle + ? shortcuts + Focus Timer)
             page.goto(f"{BASE}/login", wait_until="networkidle")
             page.get_by_role("button", name="Aspirant Demo").click()
             page.wait_for_url("**/app/dashboard", timeout=15000)
@@ -135,6 +145,12 @@ def main():
             assert "Today’s Sadhana Rituals" in dash_html
             assert "Flask API Live" not in dash_html
             assert "Redis + Celery Live" not in dash_html
+            page.locator("#dashboard-calm-focus-toggle").click()
+            assert page.locator("#dashboard-calm-focus-toggle").get_attribute("aria-checked") == "true"
+            page.locator("#dashboard-calm-focus-toggle").click()
+            page.keyboard.press("Shift+?")
+            page.get_by_role("dialog", name="Keyboard shortcuts").wait_for(timeout=5000)
+            page.get_by_role("button", name="Close shortcuts guide").click()
             page.set_viewport_size({"width": 360, "height": 800})
             dash_overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
             assert dash_overflow <= 4, f"Dashboard mobile overflow: {dash_overflow}px"
@@ -147,7 +163,7 @@ def main():
             page.get_by_role("dialog", name="Sankalp app preview tour").wait_for(timeout=5000)
             assert "Step 1 of 6" in page.content()
             page.get_by_role("button", name="Skip app tour").click()
-            print("[OK] Aspirant demo login -> Dashboard cockpit, Focus Timer, App Preview Tour & calm consumer UI")
+            print("[OK] Aspirant demo login -> Dashboard cockpit, Calm Focus toggle, Shortcuts modal, Focus Timer & Tour")
 
             # 3a. Settings 5-tab sanctuary + mobile 360x800 overflow check
             page.goto(f"{BASE}/app/settings", wait_until="networkidle")

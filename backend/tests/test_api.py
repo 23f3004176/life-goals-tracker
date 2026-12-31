@@ -1236,3 +1236,198 @@ def test_v400_png_og_pat_webcal_referrals_cohorts_moderation_reactions_ai(client
     hijack = client.post("/api/integrations/push/subscribe", headers=h2, json={"endpoint": good_ep, "keys": {"p256dh": "x", "auth": "y"}})
     assert hijack.status_code == 409
 
+
+def test_v500_totp_billing_gurukul_orgs_events_seo_e2e_ogtext(client):
+    import hashlib
+    import hmac
+    import json
+    import time
+    from app.extensions import db
+    from app.models import Subscription, User
+    from app.totp import _hotp
+
+    # 1. Register user + TOTP 2FA setup / verify / login enforcement / disable
+    reg = client.post(
+        "/api/auth/register",
+        json={"name": "Vikram V5", "email": "vikram5@test.local", "password": "Password@5"},
+    )
+    assert reg.status_code == 201
+    h1 = {"Authorization": f"Bearer {reg.get_json()['accessToken']}"}
+
+    setup = client.post("/api/auth/2fa/setup", headers=h1)
+    assert setup.status_code == 200
+    secret = setup.get_json()["secret"]
+    assert setup.get_json()["otpauthUri"].startswith("otpauth://totp/")
+
+    bad_v = client.post("/api/auth/2fa/verify", headers=h1, json={"code": "000000"})
+    assert bad_v.status_code == 400
+    valid_code = _hotp(secret, int(time.time() // 30))
+    ok_v = client.post("/api/auth/2fa/verify", headers=h1, json={"code": valid_code})
+    assert ok_v.status_code == 200
+    assert ok_v.get_json()["totpEnabled"] is True
+
+    # Login without totpCode returns requiresTotp without issuing tokens
+    login_step1 = client.post(
+        "/api/auth/login", json={"email": "vikram5@test.local", "password": "Password@5"}
+    )
+    assert login_step1.status_code == 200
+    assert login_step1.get_json()["requiresTotp"] is True
+    assert "accessToken" not in login_step1.get_json()
+
+    login_bad = client.post(
+        "/api/auth/login",
+        json={"email": "vikram5@test.local", "password": "Password@5", "totpCode": "000000"},
+    )
+    assert login_bad.status_code == 401
+
+    login_ok = client.post(
+        "/api/auth/login",
+        json={"email": "vikram5@test.local", "password": "Password@5", "totpCode": valid_code},
+    )
+    assert login_ok.status_code == 200
+    assert login_ok.get_json()["accessToken"]
+
+    dis = client.post("/api/auth/2fa/disable", headers=h1, json={"password": "Password@5"})
+    assert dis.status_code == 200
+    assert dis.get_json()["totpEnabled"] is False
+
+    # 2. Billing plans, unconfigured preview checkout, scholarship, & HMAC webhooks
+    plans = client.get("/api/billing/plans")
+    assert plans.status_code == 200
+    assert len(plans.get_json()["plans"]) >= 6
+
+    preview_co = client.post("/api/billing/checkout", headers=h1, json={"planCode": "india_annual"})
+    assert preview_co.status_code == 503
+    assert preview_co.get_json()["mode"] == "preview"
+
+    sch = client.post(
+        "/api/billing/scholarship/apply",
+        headers=h1,
+        json={"institution": "Self-study", "reason": "Preparing for UPSC calmly every morning."},
+    )
+    assert sch.status_code == 201
+
+    # Seed pending Razorpay + Stripe subscriptions and test HMAC-verified webhooks
+    client.application.config["RAZORPAY_WEBHOOK_SECRET"] = "rzp_wh_test_secret"
+    client.application.config["STRIPE_WEBHOOK_SECRET"] = "whsec_test_secret"
+    with client.application.app_context():
+        u = User.query.filter_by(email="vikram5@test.local").first()
+        db.session.add(
+            Subscription(
+                user_id=u.id,
+                plan_code="india_annual",
+                provider="razorpay",
+                provider_order_id="order_test_123",
+                currency="INR",
+                amount_minor=99900,
+                interval="year",
+                status="pending",
+            )
+        )
+        db.session.add(
+            Subscription(
+                user_id=u.id,
+                plan_code="global_monthly",
+                provider="stripe",
+                provider_order_id="cs_test_456",
+                currency="USD",
+                amount_minor=799,
+                interval="month",
+                status="pending",
+            )
+        )
+        db.session.commit()
+
+    rzp_body = json.dumps(
+        {"event": "payment.captured", "payload": {"payment": {"entity": {"id": "pay_1", "order_id": "order_test_123"}}}}
+    ).encode("utf-8")
+    assert client.post("/api/billing/webhook/razorpay", data=rzp_body, headers={"X-Razorpay-Signature": "bad"}).status_code == 401
+    rzp_sig = hmac.new(b"rzp_wh_test_secret", rzp_body, hashlib.sha256).hexdigest()
+    assert client.post("/api/billing/webhook/razorpay", data=rzp_body, headers={"X-Razorpay-Signature": rzp_sig}).status_code == 200
+
+    st_body = json.dumps(
+        {"type": "checkout.session.completed", "data": {"object": {"id": "cs_test_456", "payment_intent": "pi_456"}}}
+    ).encode("utf-8")
+    ts = str(int(time.time()))
+    st_sig = hmac.new(b"whsec_test_secret", f"{ts}.".encode() + st_body, hashlib.sha256).hexdigest()
+    assert client.post("/api/billing/webhook/stripe", data=st_body, headers={"Stripe-Signature": f"t={ts},v1={st_sig}"}).status_code == 200
+
+    b_status = client.get("/api/billing/status", headers=h1).get_json()
+    assert b_status["planTier"] == "supporter"
+    assert b_status["isScholarshipSponsor"] is True
+
+    # 3. Gurukul cohort marketplace & B2B Organization privacy-first analytics
+    cohorts = client.get("/api/gurukul/cohorts")
+    assert cohorts.status_code == 200
+    assert cohorts.get_json()["platformFeePct"] == 15
+    assert len(cohorts.get_json()["cohorts"]) >= 4
+
+    free_slug = cohorts.get_json()["cohorts"][0]["slug"]
+    assert client.post(f"/api/gurukul/cohorts/{free_slug}/enroll", headers=h1).status_code == 201
+
+    new_cohort = client.post(
+        "/api/gurukul/cohorts",
+        headers=h1,
+        json={"title": "Morning Gita Reading", "pillar": "moksha", "durationDays": 21, "priceINR": 299},
+    )
+    assert new_cohort.status_code == 201
+    paid_slug = new_cohort.get_json()["cohort"]["slug"]
+    assert client.post(f"/api/gurukul/cohorts/{paid_slug}/enroll", headers=h1).status_code == 503
+
+    # Create private journal with E2E flag (must NEVER leak in org analytics)
+    je = client.post(
+        "/api/journal",
+        headers=h1,
+        json={
+            "title": "Encrypted Entry",
+            "gratitude": "ENCv1:abc:def:ghi",
+            "isEncrypted": True,
+        },
+    )
+    assert je.status_code == 201
+    assert je.get_json()["entry"]["isEncrypted"] is True
+
+    org_res = client.post("/api/orgs", headers=h1, json={"name": "IIT Mindfulness Club", "orgType": "campus"})
+    assert org_res.status_code == 201
+    org_id = org_res.get_json()["organization"]["id"]
+    invite_code = org_res.get_json()["organization"]["inviteCode"]
+
+    reg2 = client.post(
+        "/api/auth/register",
+        json={"name": "Student Two", "email": "stu2@test.local", "password": "Password@5"},
+    )
+    h2 = {"Authorization": f"Bearer {reg2.get_json()['accessToken']}"}
+    assert client.post("/api/orgs/join", headers=h2, json={"inviteCode": invite_code}).status_code == 200
+    assert client.get(f"/api/orgs/{org_id}/analytics", headers=h2).status_code == 403
+    org_an = client.get(f"/api/orgs/{org_id}/analytics", headers=h1)
+    assert org_an.status_code == 200
+    assert org_an.get_json()["metrics"]["memberCount"] == 2
+    assert "Encrypted Entry" not in org_an.get_data(as_text=True)
+
+    # 4. Cookieless funnel events & admin cohorts aggregation
+    assert client.post("/api/events", json={"event": "unsupported_event"}).status_code == 400
+    assert client.post("/api/events", json={"event": "shortcut_used", "meta": {"combo": "g+d"}}).status_code == 201
+    with client.application.app_context():
+        User.query.filter_by(email="vikram5@test.local").first().role = "admin"
+        db.session.commit()
+    cohorts_admin = client.get("/api/admin/cohorts", headers=h1)
+    assert cohorts_admin.status_code == 200
+    assert cohorts_admin.get_json()["funnelEvents"]["shortcut_used"] >= 1
+
+    # 5. Dynamic SEO sitemap, meta resolver, and upgraded PNG OG card text rendering
+    sm = client.get("/api/seo/sitemap.xml")
+    assert sm.status_code == 200
+    assert "Varanasi" in sm.get_data(as_text=True)
+    assert "noindex" not in (sm.headers.get("X-Robots-Tag") or "")
+
+    meta = client.get("/api/seo/meta?path=/pricing")
+    assert meta.status_code == 200
+    assert "Pricing" in meta.get_json()["title"]
+
+    from app.og_png import render_heritage_png
+
+    png = render_heritage_png(progress=65, pillar="artha", title="MASTER DSA", subtitle="65% COMPLETE")
+    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    assert len(png) > 4000
+
+

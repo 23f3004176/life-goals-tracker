@@ -417,7 +417,7 @@ def export_platform_csv():
 def founder_cohorts():
     """Founder retention, adoption, push opt-in, and referral funnel metrics."""
     from datetime import timedelta, timezone
-    from ..models import PushSubscription
+    from ..models import FunnelEvent, PushSubscription
 
     def _to_utc(dt):
         if not dt:
@@ -437,6 +437,12 @@ def founder_cohorts():
         .limit(5)
         .all()
     )
+    funnel_rows = (
+        db.session.query(FunnelEvent.event_name, func.count(FunnelEvent.id))
+        .group_by(FunnelEvent.event_name)
+        .all()
+    )
+    funnel_events = {name: int(cnt) for name, cnt in funnel_rows}
     return jsonify(
         {
             "totalUsers": total,
@@ -452,6 +458,7 @@ def founder_cohorts():
                 {"slug": b.slug, "title": b.title, "pillar": b.pillar, "adoptCount": int(b.adopt_count or 0)}
                 for b in top_bps
             ],
+            "funnelEvents": funnel_events,
         }
     )
 

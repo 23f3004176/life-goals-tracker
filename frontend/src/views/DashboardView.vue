@@ -11,6 +11,8 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import Charts from '@/components/Common/Charts.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
 import AkhandDiya from '@/components/Common/AkhandDiya.vue'
+import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
+import DinacharyaStrip from '@/components/Dashboard/DinacharyaStrip.vue'
 import { t } from '@/utils/i18n'
 
 const router = useRouter()
@@ -26,6 +28,13 @@ const quickMood = ref('grateful')
 const savingNote = ref(false)
 const busyHabitId = ref(null)
 const completingMs = ref(false)
+const calmFocus = ref((() => {
+  try { return localStorage.getItem('sankalp_calm_focus') === 'true' } catch { return false }
+})())
+function setCalmFocus(val) {
+  calmFocus.value = Boolean(val)
+  try { localStorage.setItem('sankalp_calm_focus', calmFocus.value ? 'true' : 'false') } catch { /* ignore */ }
+}
 
 const MOODS = [
   { key: 'grateful', label: 'Grateful' },
@@ -370,6 +379,17 @@ onMounted(load)
         </div>
       </section>
 
+      <!-- Day-1 Calm Focus Toggle -->
+      <div class="surface-card" style="padding: 6px 16px; margin-bottom: 14px; border-radius: 14px">
+        <ToggleSwitch
+          id="dashboard-calm-focus-toggle"
+          :model-value="calmFocus"
+          label="Day-1 Calm Focus Mode"
+          description="Hide charts and extra metrics so you only see your Diya, today's rituals, next step, and reflection."
+          @update:model-value="setCalmFocus"
+        />
+      </div>
+
       <!-- First-Run Day-1 Onboarding Checklist -->
       <section v-if="showOnboarding" class="surface-card card-pad onb-card">
         <div class="card-head" style="margin-bottom: 12px">
@@ -552,62 +572,15 @@ onMounted(load)
         </button>
       </section>
 
+      <template v-if="!calmFocus">
       <!-- Daily Dinacharya Time-Block Flow -->
-      <section v-if="ws.habits.length" class="surface-card card-pad" style="margin-bottom: 18px">
-        <div class="card-head" style="margin-bottom: 12px">
-          <div>
-            <h3>{{ t('dinacharya_title') }}</h3>
-            <p class="head-sub">{{ t('dinacharya_sub') }}</p>
-          </div>
-          <router-link to="/app/sadhana" class="card-link">Edit →</router-link>
-        </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px">
-          <div
-            v-for="block in dinacharyaBlocks"
-            :key="block.slot"
-            style="padding: 10px 12px; border-radius: 12px; background: var(--bg-inset)"
-            :style="block.isNow ? 'border: 1.5px solid var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 16%, transparent)' : 'border: 1px solid var(--border)'"
-          >
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px">
-              <strong style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sindoor)">
-                {{ block.slot }}
-                <span v-if="block.isNow" class="badge badge-gold" style="margin-left: 4px; font-size: 0.62rem; padding: 1px 6px">Now</span>
-              </strong>
-              <span style="font-size: 0.72rem; color: var(--text-muted)">{{ block.items.filter((h) => h.weekStatus?.[todayIso]).length }}/{{ block.items.length }}</span>
-            </div>
-            <div v-if="!block.items.length" style="font-size: 0.76rem; color: var(--text-muted)">Open space</div>
-            <div v-else style="display: flex; flex-direction: column; gap: 6px">
-              <div
-                v-for="h in block.items"
-                :key="h.id"
-                style="font-size: 0.8rem; display: flex; align-items: center; justify-content: space-between; gap: 6px"
-              >
-                <span :style="h.weekStatus?.[todayIso] ? 'opacity: 0.65; text-decoration: line-through' : ''">
-                  {{ h.weekStatus?.[todayIso] ? '✓' : '○' }} {{ h.title }}
-                </span>
-                <span style="display: inline-flex; gap: 2px; flex-shrink: 0">
-                  <button
-                    type="button"
-                    class="slot-move-btn"
-                    title="Move to earlier slot"
-                    :aria-label="`Move ${h.title} earlier`"
-                    :disabled="movingHabitId === h.id"
-                    @click="moveHabitSlot(h, -1)"
-                  >←</button>
-                  <button
-                    type="button"
-                    class="slot-move-btn"
-                    title="Move to later slot"
-                    :aria-label="`Move ${h.title} later`"
-                    :disabled="movingHabitId === h.id"
-                    @click="moveHabitSlot(h, 1)"
-                  >→</button>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <DinacharyaStrip
+        v-if="ws.habits.length"
+        :blocks="dinacharyaBlocks"
+        :today-iso="todayIso"
+        :moving-habit-id="movingHabitId"
+        @move="moveHabitSlot"
+      />
 
       <!-- Smart Drishti Insights -->
       <section v-if="insights.length" class="insights-row">
@@ -764,6 +737,7 @@ onMounted(load)
           </div>
         </div>
       </div>
+      </template>
     </template>
 
     <GoalFormModal :open="showCreateModal" @close="showCreateModal = false" @save="handleCreate" />

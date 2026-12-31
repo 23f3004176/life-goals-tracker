@@ -8,10 +8,11 @@ def _openapi_spec() -> dict:
         "openapi": "3.0.3",
         "info": {
             "title": "Sankalp API",
-            "version": "4.0.0",
+            "version": "5.0.0",
             "description": (
                 "REST API for Sankalp — Indian-heritage life goals, daily Sadhana rituals, "
-                "Dhyana focus sprints, Swadhyaya journaling, Sangha accountability, and public blueprints. "
+                "Dhyana focus sprints, Swadhyaya journaling (with E2E encryption), TOTP 2FA, "
+                "ethical billing, Gurukul cohorts, Campus/Workplace orgs, and public blueprints. "
                 "Authenticate via JWT access tokens or Personal Access Tokens (Authorization: Bearer skp_...)."
             ),
         },
@@ -28,7 +29,10 @@ def _openapi_spec() -> dict:
         "paths": {
             "/health": {"get": {"summary": "Service & DB health check", "responses": {"200": {"description": "OK"}}}},
             "/auth/register": {"post": {"summary": "Register account (accepts optional referralCode)", "responses": {"201": {"description": "Created"}}}},
-            "/auth/login": {"post": {"summary": "Email/password sign-in", "responses": {"200": {"description": "OK"}}}},
+            "/auth/login": {"post": {"summary": "Email/password sign-in (supports TOTP 2FA)", "responses": {"200": {"description": "OK"}}}},
+            "/auth/2fa/setup": {"post": {"summary": "Generate RFC 6238 TOTP secret & otpauth URI", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
+            "/auth/2fa/verify": {"post": {"summary": "Verify 6-digit code & enable 2FA", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
+            "/auth/2fa/disable": {"post": {"summary": "Disable 2FA (password or valid code)", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
             "/auth/providers": {"get": {"summary": "List enabled sign-in & push providers", "responses": {"200": {"description": "OK"}}}},
             "/auth/google": {"post": {"summary": "Verify Google Identity Services ID token", "responses": {"200": {"description": "OK"}}}},
             "/auth/referrals": {"get": {"summary": "Referral invite code, count, and unlocked skins", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
@@ -50,22 +54,40 @@ def _openapi_spec() -> dict:
             },
             "/journal": {
                 "get": {"summary": "List Swadhyaya journal entries", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}},
-                "post": {"summary": "Create a journal reflection", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Created"}}},
+                "post": {"summary": "Create a journal reflection (supports isEncrypted)", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Created"}}},
             },
             "/journal/export/markdown": {"get": {"summary": "Export journals as Obsidian/Notion Markdown", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "Markdown"}}}},
+            "/billing/plans": {"get": {"summary": "Pricing catalog (INR/UPI, USD/Stripe, Student, B2B)", "responses": {"200": {"description": "OK"}}}},
+            "/billing/status": {"get": {"summary": "Active plan tier & entitlements", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
+            "/billing/checkout": {"post": {"summary": "Create Razorpay order or Stripe Checkout session", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "Checkout created"}}}},
+            "/billing/webhook/razorpay": {"post": {"summary": "HMAC-SHA256 verified Razorpay webhook", "responses": {"200": {"description": "Received"}}}},
+            "/billing/webhook/stripe": {"post": {"summary": "HMAC-SHA256 verified Stripe webhook", "responses": {"200": {"description": "Received"}}}},
+            "/billing/scholarship/apply": {"post": {"summary": "Apply for Vidyarthi student scholarship", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Recorded"}}}},
+            "/gurukul/cohorts": {
+                "get": {"summary": "List guided Gurukul cohort programs", "responses": {"200": {"description": "OK"}}},
+                "post": {"summary": "Host a new cohort program (moderated)", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Created"}}},
+            },
+            "/gurukul/cohorts/{slug}/enroll": {"post": {"summary": "Enroll in a cohort (free instant, paid gated)", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Enrolled"}}}},
+            "/orgs/me": {"get": {"summary": "List joined Campus/Workplace organizations", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
+            "/orgs": {"post": {"summary": "Create a Campus/Workplace organization", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Created"}}}},
+            "/orgs/join": {"post": {"summary": "Join an organization via inviteCode", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "Joined"}}}},
+            "/orgs/{org_id}/analytics": {"get": {"summary": "Privacy-first aggregate org metrics (owner/admin)", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
+            "/events": {"post": {"summary": "Zero-PII cookieless funnel event counter", "responses": {"201": {"description": "Recorded"}}}},
+            "/seo/sitemap.xml": {"get": {"summary": "Dynamic programmatic SEO sitemap", "responses": {"200": {"description": "XML"}}}},
+            "/seo/meta": {"get": {"summary": "Dynamic Open Graph metadata resolver", "responses": {"200": {"description": "OK"}}}},
             "/ai/starter-bundle": {"post": {"summary": "Add tailored pillar goal + 2 micro-habits", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Created"}}}},
             "/ai/coach-chat": {"post": {"summary": "3-turn Swadhyaya Coach chat with 30d memory", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
             "/templates": {"get": {"summary": "Public Blueprints gallery (?pillar=&category=&search=&sort=trending|newest)", "responses": {"200": {"description": "OK"}}}},
             "/blueprints": {"post": {"summary": "Publish a public creator blueprint", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Created"}}}},
             "/blueprints/{slug}/report": {"post": {"summary": "Report a public blueprint for moderation", "responses": {"201": {"description": "Reported"}}}},
-            "/og/share/{token}.png": {"get": {"summary": "1200x630 PNG OG preview card for shared goal", "responses": {"200": {"description": "PNG"}}}},
-            "/og/blueprint/{slug}.png": {"get": {"summary": "1200x630 PNG OG preview card for blueprint", "responses": {"200": {"description": "PNG"}}}},
+            "/og/share/{token}.png": {"get": {"summary": "1200x630 PNG OG preview card with title text", "responses": {"200": {"description": "PNG"}}}},
+            "/og/blueprint/{slug}.png": {"get": {"summary": "1200x630 PNG OG preview card with title text", "responses": {"200": {"description": "PNG"}}}},
             "/calendar/feed-info": {"get": {"summary": "Get subscribable webcal:// feed URL", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
             "/calendar/feed/rotate": {"post": {"summary": "Rotate private webcal:// feed token", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
             "/calendar/feed/{token}.ics": {"get": {"summary": "Live auto-updating iCalendar feed", "responses": {"200": {"description": "ICS"}}}},
             "/rooms/{slug}/react": {"post": {"summary": "Send silent room encouragement glyph", "security": [{"BearerAuth": []}], "responses": {"201": {"description": "Sent"}}}},
             "/rooms/{slug}/events": {"get": {"summary": "Poll live silent reactions since_id", "responses": {"200": {"description": "OK"}}}},
-            "/admin/cohorts": {"get": {"summary": "Founder retention cohorts (admin only)", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
+            "/admin/cohorts": {"get": {"summary": "Founder retention cohorts & funnelEvents (admin)", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
             "/admin/moderation": {"get": {"summary": "Moderation report queue (admin only)", "security": [{"BearerAuth": []}], "responses": {"200": {"description": "OK"}}}},
         },
     }

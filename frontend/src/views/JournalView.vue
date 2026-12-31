@@ -8,6 +8,9 @@ import { useAppStore } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
+import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
+import { encryptText, decryptText, isEncryptedPayload, isCryptoSupported } from '@/utils/crypto'
+import { track } from '@/utils/telemetry'
 import { t } from '@/utils/i18n'
 
 const route = useRoute()
@@ -20,6 +23,36 @@ const chatOpen = ref(false)
 const chatMessages = ref([])
 const chatInput = ref('')
 const chatBusy = ref(false)
+const encryptEntry = ref(false)
+const encryptPassphrase = ref('')
+const decryptedMap = ref({})
+const unlockingId = ref(null)
+const unlockPass = ref('')
+const cryptoAvailable = isCryptoSupported()
+
+function printAnnualBook() {
+  track('book_printed', { count: ws.entries.length })
+  window.print()
+}
+
+async function unlockEntry(entry) {
+  if (!unlockPass.value) return
+  try {
+    decryptedMap.value = {
+      ...decryptedMap.value,
+      [entry.id]: {
+        gratitude: isEncryptedPayload(entry.gratitude) ? await decryptText(entry.gratitude, unlockPass.value) : entry.gratitude,
+        wins: isEncryptedPayload(entry.wins) ? await decryptText(entry.wins, unlockPass.value) : entry.wins,
+        lessons: isEncryptedPayload(entry.lessons) ? await decryptText(entry.lessons, unlockPass.value) : entry.lessons
+      }
+    }
+    unlockingId.value = null
+    unlockPass.value = ''
+    app.toast('Unlocked locally in your browser.', 'success')
+  } catch {
+    app.toast('Wrong passphrase — could not decrypt.', 'error')
+  }
+}
 
 async function sendCoachMessage() {
   const text = chatInput.value.trim()
@@ -175,20 +208,33 @@ const removingEntryId = ref(null)
 
 async function save() {
   if (savingEntry.value || !form.value.title.trim()) return
-  savingEntry.value = true
-  const payload = {
-    ...form.value,
-    goalId: form.value.goalId ? Number(form.value.goalId) : null
+  if (encryptEntry.value && !encryptPassphrase.value) {
+    app.toast('Enter a passphrase to encrypt this entry locally.', 'warning')
+    return
   }
+  savingEntry.value = true
   try {
+    const payload = {
+      ...form.value,
+      goalId: form.value.goalId ? Number(form.value.goalId) : null,
+      isEncrypted: Boolean(encryptEntry.value || editing.value?.isEncrypted)
+    }
+    if (encryptEntry.value) {
+      payload.gratitude = form.value.gratitude ? await encryptText(form.value.gratitude, encryptPassphrase.value) : ''
+      payload.wins = form.value.wins ? await encryptText(form.value.wins, encryptPassphrase.value) : ''
+      payload.lessons = form.value.lessons ? await encryptText(form.value.lessons, encryptPassphrase.value) : ''
+      payload.isEncrypted = true
+    }
     if (editing.value) {
       await ws.updateEntry(editing.value.id, payload)
       app.toast('Reflection updated.', 'success')
     } else {
       await ws.createEntry(payload)
-      app.toast('Swadhyaya entry recorded.', 'success')
+      app.toast(encryptEntry.value ? 'Encrypted reflection saved locally-locked!' : 'Swadhyaya entry recorded.', 'success')
     }
     showForm.value = false
+    encryptEntry.value = false
+    encryptPassphrase.value = ''
     api.get('/journal/coach-prompt').then((r) => { coach.value = r.data }).catch(() => {})
   } catch (err) {
     app.toast(extractError(err, 'Could not save reflection.'), 'error')
@@ -261,10 +307,13 @@ onMounted(async () => {
         <p>{{ t('journal_sub') }}</p>
       </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap">
-        <button type="button" class="btn btn-outline btn-sm" @click="exportMarkdown">
+        <button type="button" class="btn btn-outline btn-sm no-print" @click="printAnnualBook">
+          <HeritageIcon name="scroll" :size="14" /> Print Annual Book
+        </button>
+        <button type="button" class="btn btn-outline btn-sm no-print" @click="exportMarkdown">
           <HeritageIcon name="download" :size="14" /> {{ t('btn_export_md') }}
         </button>
-        <button class="btn btn-primary" @click="openNew">
+        <button class="btn btn-primary no-print" @click="openNew">
           <HeritageIcon name="plus" :size="16" /> {{ t('btn_new_reflection') }}
         </button>
       </div>
@@ -382,6 +431,22 @@ onMounted(async () => {
           <textarea id="j-lessons" v-model="form.lessons" class="textarea" rows="2" placeholder="What insight will guide tomorrow?"></textarea>
         </div>
       </div>
+      <div v-if="cryptoAvailable" style="margin-top: 12px; padding: 6px 12px; border-radius: 12px; background: var(--bg-inset); border: 1px solid var(--border)">
+        <ToggleSwitch
+          id="journal-encrypt-toggle"
+          v-model="encryptEntry"
+          label="Client-Side E2E Encryption (AES-256-GCM)"
+          description="Locked inside your browser before saving — server only stores ciphertext."
+        />
+        <input
+          v-if="encryptEntry"
+          v-model="encryptPassphrase"
+          type="password"
+          class="input"
+          placeholder="Private passphrase (never leaves your device)"
+          style="margin-top: 6px; margin-bottom: 6px"
+        />
+      </div>
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px">
         <button type="button" class="btn btn-outline" @click="showForm = false">Cancel</button>
         <button type="submit" class="btn btn-primary" :disabled="savingEntry">
@@ -409,9 +474,10 @@ onMounted(async () => {
         <div class="entry-head">
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
             <span class="badge badge-gold">{{ e.mood }}</span>
+            <span v-if="e.isEncrypted" class="badge badge-neutral">🔒 Encrypted</span>
             <span style="font-size: 0.8rem; color: var(--text-muted)">{{ e.entryDate }}</span>
           </div>
-          <div style="display: flex; gap: 4px">
+          <div class="no-print" style="display: flex; gap: 4px">
             <button class="icon-btn" style="width: 28px; height: 28px" title="Edit reflection" aria-label="Edit reflection" @click="openEdit(e)"><HeritageIcon name="edit" :size="13" /></button>
             <button class="icon-btn" style="width: 28px; height: 28px" title="Delete reflection" aria-label="Delete reflection" @click="removeEntry(e)"><HeritageIcon name="trash" :size="13" /></button>
           </div>
@@ -426,18 +492,33 @@ onMounted(async () => {
         >
           <HeritageIcon name="target" :size="12" /> {{ e.goalTitle }}
         </button>
-        <div v-if="e.gratitude" class="entry-block">
-          <strong>Gratitude</strong>
-          <p>{{ e.gratitude }}</p>
-        </div>
-        <div v-if="e.wins" class="entry-block">
-          <strong>Wins</strong>
-          <p>{{ e.wins }}</p>
-        </div>
-        <div v-if="e.lessons" class="entry-block">
-          <strong>Lessons</strong>
-          <p>{{ e.lessons }}</p>
-        </div>
+
+        <template v-if="e.isEncrypted && !decryptedMap[e.id] && (isEncryptedPayload(e.gratitude) || isEncryptedPayload(e.wins) || isEncryptedPayload(e.lessons))">
+          <p style="font-size: 0.84rem; color: var(--text-muted); margin: 6px 0">
+            This reflection is end-to-end encrypted in your browser.
+          </p>
+          <div v-if="unlockingId === e.id" class="no-print" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px">
+            <input v-model="unlockPass" type="password" class="input" placeholder="Passphrase" style="flex: 1; min-width: 140px" @keyup.enter="unlockEntry(e)" />
+            <button type="button" class="btn btn-primary btn-sm" @click="unlockEntry(e)">Unlock</button>
+          </div>
+          <button v-else type="button" class="btn btn-outline btn-sm no-print" @click="unlockingId = e.id; unlockPass = ''">
+            Unlock Locally
+          </button>
+        </template>
+        <template v-else>
+          <div v-if="(decryptedMap[e.id]?.gratitude ?? e.gratitude)" class="entry-block">
+            <strong>Gratitude</strong>
+            <p>{{ decryptedMap[e.id]?.gratitude ?? e.gratitude }}</p>
+          </div>
+          <div v-if="(decryptedMap[e.id]?.wins ?? e.wins)" class="entry-block">
+            <strong>Wins</strong>
+            <p>{{ decryptedMap[e.id]?.wins ?? e.wins }}</p>
+          </div>
+          <div v-if="(decryptedMap[e.id]?.lessons ?? e.lessons)" class="entry-block">
+            <strong>Lessons</strong>
+            <p>{{ decryptedMap[e.id]?.lessons ?? e.lessons }}</p>
+          </div>
+        </template>
       </article>
     </div>
 

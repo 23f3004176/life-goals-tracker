@@ -74,6 +74,7 @@ def create_entry():
         wins=(data.get("wins") or "").strip(),
         lessons=(data.get("lessons") or "").strip(),
         goal_id=goal_id,
+        is_encrypted=bool(data.get("isEncrypted", False)),
     )
     db.session.add(entry)
     db.session.commit()
@@ -105,6 +106,8 @@ def update_entry(entry_id: int):
     for field in ("gratitude", "wins", "lessons"):
         if field in data:
             setattr(entry, field, (data[field] or "").strip())
+    if "isEncrypted" in data:
+        entry.is_encrypted = bool(data["isEncrypted"])
     if "goalId" in data:
         try:
             entry.goal_id = _resolve_goal_id(data["goalId"], user.id)

@@ -49,6 +49,11 @@ class User(db.Model):
     webcal_token = db.Column(db.String(64), nullable=True, unique=True, index=True)
     referral_code = db.Column(db.String(16), nullable=True, unique=True, index=True)
     referred_by_id = db.Column(db.Integer, nullable=True, index=True)
+    plan_tier = db.Column(db.String(20), nullable=False, default="free", server_default="free")
+    plan_expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    totp_secret = db.Column(db.String(64), nullable=True)
+    totp_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    is_scholarship_sponsor = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
@@ -97,6 +102,10 @@ class User(db.Model):
             "emailVerified": bool(self.email_verified),
             "digestEnabled": bool(self.digest_enabled),
             "referralCode": self.referral_code,
+            "planTier": self.plan_tier or "free",
+            "planExpiresAt": self.plan_expires_at.isoformat() if self.plan_expires_at else None,
+            "totpEnabled": bool(self.totp_enabled),
+            "isScholarshipSponsor": bool(self.is_scholarship_sponsor),
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "lastLoginAt": self.last_login_at.isoformat() if self.last_login_at else None,
         }
@@ -342,6 +351,7 @@ class JournalEntry(db.Model):
     wins = db.Column(db.Text, nullable=False, default="")
     lessons = db.Column(db.Text, nullable=False, default="")
     goal_id = db.Column(db.Integer, db.ForeignKey("goals.id", ondelete="SET NULL"), nullable=True)
+    is_encrypted = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = db.Column(
         db.DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
@@ -360,6 +370,7 @@ class JournalEntry(db.Model):
             "lessons": self.lessons,
             "goalId": self.goal_id,
             "goalTitle": self.linked_goal.title if self.linked_goal else None,
+            "isEncrypted": bool(self.is_encrypted),
             "createdAt": self.created_at.isoformat() if self.created_at else None,
             "updatedAt": self.updated_at.isoformat() if self.updated_at else None,
         }
@@ -757,5 +768,155 @@ class RoomReaction(db.Model):
             "glyph": self.glyph,
             "createdAt": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class Subscription(db.Model):
+    """Tracks Razorpay/Stripe checkout orders and active Supporter subscriptions."""
+
+    __tablename__ = "subscriptions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_code = db.Column(db.String(40), nullable=False)
+    provider = db.Column(db.String(20), nullable=False)  # 'razorpay' | 'stripe'
+    provider_order_id = db.Column(db.String(120), nullable=False, index=True)
+    provider_payment_id = db.Column(db.String(120), nullable=True)
+    currency = db.Column(db.String(8), nullable=False, default="INR")
+    amount_minor = db.Column(db.Integer, nullable=False, default=0)
+    interval = db.Column(db.String(16), nullable=False, default="month")
+    status = db.Column(db.String(24), nullable=False, default="pending", index=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    activated_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "planCode": self.plan_code,
+            "provider": self.provider,
+            "orderId": self.provider_order_id,
+            "currency": self.currency,
+            "amountMinor": int(self.amount_minor or 0),
+            "interval": self.interval,
+            "status": self.status,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+            "activatedAt": self.activated_at.isoformat() if self.activated_at else None,
+            "expiresAt": self.expires_at.isoformat() if self.expires_at else None,
+        }
+
+
+class CohortProgram(db.Model):
+    """Guided multi-day Gurukul accountability cohort hosted by mentors or Sankalp."""
+
+    __tablename__ = "cohort_programs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    slug = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    title = db.Column(db.String(180), nullable=False)
+    description = db.Column(db.Text, nullable=False, default="")
+    pillar = db.Column(db.String(20), nullable=False, default="dharma")
+    duration_days = db.Column(db.Integer, nullable=False, default=21)
+    price_inr = db.Column(db.Integer, nullable=False, default=0)
+    price_usd = db.Column(db.Integer, nullable=False, default=0)
+    creator_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    creator_name = db.Column(db.String(120), nullable=False, default="Sankalp Curated")
+    schedule_note = db.Column(db.String(120), nullable=False, default="Self-paced + Weekly Sabha")
+    is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    enrollments = db.relationship(
+        "CohortEnrollment", backref="cohort", lazy="dynamic", cascade="all, delete-orphan"
+    )
+
+    def to_dict(self, enrolled_count: int = 0):
+        return {
+            "id": self.id,
+            "slug": self.slug,
+            "title": self.title,
+            "description": self.description,
+            "pillar": self.pillar,
+            "durationDays": int(self.duration_days or 21),
+            "priceINR": int(self.price_inr or 0),
+            "priceUSD": int(self.price_usd or 0),
+            "creatorId": self.creator_id,
+            "creatorName": self.creator_name,
+            "scheduleNote": self.schedule_note,
+            "enrolledCount": int(enrolled_count),
+            "isActive": bool(self.is_active),
+        }
+
+
+class CohortEnrollment(db.Model):
+    """Links an aspirant to a Gurukul cohort program."""
+
+    __tablename__ = "cohort_enrollments"
+    __table_args__ = (db.UniqueConstraint("cohort_id", "user_id", name="uq_cohort_user"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    cohort_id = db.Column(
+        db.Integer, db.ForeignKey("cohort_programs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status = db.Column(db.String(20), nullable=False, default="active")
+    enrolled_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class Organization(db.Model):
+    """Privacy-first B2B Campus or Workplace Sangha workspace."""
+
+    __tablename__ = "organizations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(140), nullable=False)
+    org_type = db.Column(db.String(24), nullable=False, default="campus")  # campus|workplace|community
+    invite_code = db.Column(db.String(24), unique=True, nullable=False, index=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+    members = db.relationship(
+        "OrganizationMember", backref="organization", lazy="dynamic", cascade="all, delete-orphan"
+    )
+
+    def to_dict(self, member_count: int = 0):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "orgType": self.org_type,
+            "inviteCode": self.invite_code,
+            "ownerId": self.owner_id,
+            "memberCount": int(member_count),
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class OrganizationMember(db.Model):
+    """Membership linking a user to a Campus/Workplace organization."""
+
+    __tablename__ = "organization_members"
+    __table_args__ = (db.UniqueConstraint("org_id", "user_id", name="uq_org_user"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    org_id = db.Column(
+        db.Integer, db.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role = db.Column(db.String(20), nullable=False, default="member")  # owner|admin|member
+    joined_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class FunnelEvent(db.Model):
+    """Zero-PII cookieless aggregate funnel counter (no user_id, email, or IP)."""
+
+    __tablename__ = "funnel_events"
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_name = db.Column(db.String(40), nullable=False, index=True)
+    meta_json = db.Column(db.Text, nullable=False, default="{}")
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
 
 

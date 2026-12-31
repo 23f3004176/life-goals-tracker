@@ -9,6 +9,7 @@ import { useAppStore, PILLARS } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import SadhanaHeatmap from '@/components/Common/SadhanaHeatmap.vue'
+import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
 import { t } from '@/utils/i18n'
 
 const router = useRouter()
@@ -19,6 +20,7 @@ const app = useAppStore()
 const showForm = ref(false)
 const editingHabit = ref(null)
 const pillarFilter = ref('')
+const busyDayFloor = ref(false)
 const form = ref({
   title: '',
   sanskritName: '',
@@ -257,6 +259,15 @@ onMounted(async () => {
       </div>
     </div>
 
+    <div v-if="ws.habits.length && !ws.loadingHabits" class="surface-card" style="padding: 4px 16px; margin-bottom: 16px; border-radius: 14px">
+      <ToggleSwitch
+        id="sadhana-busy-floor-toggle"
+        v-model="busyDayFloor"
+        label="2-Minute Busy-Day Floor Mode"
+        description="Hectic day? Swap rituals to their gentle minimum-viable version so streaks stay warmly alive."
+      />
+    </div>
+
     <div v-if="ws.loadingHabits" class="dash-skeleton" role="status" aria-label="Loading habits">
       <div class="skeleton" style="height: 220px; border-radius: 14px"></div>
     </div>
@@ -289,9 +300,11 @@ onMounted(async () => {
         <tbody>
           <tr v-for="h in filteredHabits" :key="h.id">
             <td>
-              <strong>{{ h.title }}</strong>
+              <strong>{{ busyDayFloor && h.microVersion ? h.microVersion : h.title }}</strong>
+              <span v-if="busyDayFloor" class="badge badge-gold" style="margin-left: 6px; font-size: 0.65rem">2m Floor</span>
               <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px">
-                <span v-if="h.sanskritName" class="sanskrit">{{ h.sanskritName }} ·</span>
+                <span v-if="busyDayFloor && h.microVersion">Full: {{ h.title }} ·</span>
+                <span v-else-if="h.sanskritName" class="sanskrit">{{ h.sanskritName }} ·</span>
                 <span>{{ h.timeOfDay }}</span>
                 <button
                   v-if="h.goalId && h.goalTitle"
@@ -304,7 +317,7 @@ onMounted(async () => {
               </div>
               <div v-if="h.stackTrigger || h.microVersion" style="font-size: 0.73rem; color: var(--text-muted); display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px">
                 <span v-if="h.stackTrigger">Cue: {{ h.stackTrigger }}</span>
-                <span v-if="h.microVersion">Floor: {{ h.microVersion }}</span>
+                <span v-if="!busyDayFloor && h.microVersion">Floor: {{ h.microVersion }}</span>
               </div>
             </td>
             <td><span class="badge" :class="`badge-${h.pillar}`">{{ h.pillar }}</span></td>

@@ -366,7 +366,12 @@ def og_shared_goal_png(share_token: str):
     goal = Goal.query.filter_by(share_token=token).first() if len(token) >= 16 else None
     if not goal:
         return jsonify({"error": "Shared Sankalp not found."}), 404
-    png = render_heritage_png(progress=int(goal.progress or 0), pillar=goal.pillar)
+    png = render_heritage_png(
+        progress=int(goal.progress or 0),
+        pillar=goal.pillar,
+        title=goal.title,
+        subtitle=f"PROGRESS {int(goal.progress or 0)}% - SANKALP",
+    )
     return Response(png, mimetype="image/png", headers={"Cache-Control": "public, max-age=300"})
 
 
@@ -379,7 +384,12 @@ def og_public_blueprint_png(slug: str):
     bp = GoalTemplate.query.filter_by(slug=(slug or "").strip(), is_public=True).first()
     if not bp:
         return jsonify({"error": "Blueprint not found."}), 404
-    png = render_heritage_png(progress=None, pillar=bp.pillar)
+    png = render_heritage_png(
+        progress=None,
+        pillar=bp.pillar,
+        title=bp.title,
+        subtitle=f"{int(bp.duration_days or 90)} DAY BLUEPRINT",
+    )
     return Response(png, mimetype="image/png", headers={"Cache-Control": "public, max-age=300"})
 
 

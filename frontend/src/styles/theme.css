@@ -355,6 +355,37 @@ button {
   }
 }
 
+/* Explicit user-toggled Reduced Motion Mode */
+[data-motion='reduced'] *,
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+[data-motion='reduced'] .skeleton::after {
+  animation: none;
+}
+
+/* Explicit user-toggled High-Contrast Reading Mode (WCAG AAA-friendly) */
+[data-contrast='high'] {
+  --text-primary: #110b07;
+  --text-secondary: #2b1d12;
+  --text-muted: #463325;
+  --border: rgba(48, 30, 14, 0.48);
+  --border-strong: rgba(48, 30, 14, 0.72);
+}
+[data-theme='dark'][data-contrast='high'] {
+  --bg-page: #0a0806;
+  --bg-surface: #14100c;
+  --text-primary: #ffffff;
+  --text-secondary: #f1e6d2;
+  --text-muted: #d6c3a4;
+  --border: rgba(236, 196, 110, 0.5);
+  --border-strong: rgba(236, 196, 110, 0.78);
+}
+
 @media print {
   .sidebar,
   .topbar,
