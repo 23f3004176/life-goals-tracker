@@ -632,7 +632,7 @@ async function enterDemo(role = 'user') {
 .wisdom-en span {
   font-style: normal;
   font-size: 0.86rem;
-  color: #d6c5a7;
+  color: #ede2cc;
 }
 
 /* Sections */

@@ -489,7 +489,7 @@ onMounted(async () => {
       <article v-for="e in ws.entries" :key="e.id" class="surface-card card-pad entry-card">
         <div class="entry-head">
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
-            <span class="badge badge-gold">{{ e.mood }}</span>
+            <span class="badge badge-gold" style="text-transform: capitalize">{{ e.mood }}</span>
             <span v-if="e.isEncrypted" class="badge badge-neutral">🔒 Encrypted</span>
             <span style="font-size: 0.8rem; color: var(--text-muted)">{{ e.entryDate }}</span>
           </div>

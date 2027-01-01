@@ -180,7 +180,7 @@ onMounted(() => app.fetchTemplates())
         <div class="tpl-head">
           <div style="display: flex; gap: 6px; flex-wrap: wrap">
             <span class="badge" :class="`badge-${t.pillar}`">{{ t.pillar }}</span>
-            <span class="badge badge-neutral">{{ t.category }}</span>
+            <span class="badge badge-neutral" style="text-transform: capitalize">{{ t.category }}</span>
           </div>
           <span class="badge badge-gold">{{ t.durationDays }} days</span>
         </div>

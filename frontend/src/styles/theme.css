@@ -223,6 +223,29 @@ h1, h2, h3, h4, h5 {
   color: var(--text-primary);
 }
 
+h1, h2 {
+  text-wrap: balance;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 14px;
+  z-index: 2000;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-hero-deep);
+  color: #fff8ed;
+  border: 1px solid var(--gold-bright);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  transition: top var(--t-fast);
+}
+.skip-link:focus {
+  top: 14px;
+}
+
 .sanskrit {
   font-family: var(--font-sanskrit);
   letter-spacing: 0.02em;

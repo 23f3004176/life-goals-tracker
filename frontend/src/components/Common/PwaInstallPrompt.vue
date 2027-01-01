@@ -102,4 +102,12 @@ onUnmounted(() => {
   opacity: 0;
   transform: translateY(12px);
 }
+@media (max-width: 768px) {
+  .pwa-banner {
+    left: 12px;
+    right: 12px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+  }
+}
 </style>

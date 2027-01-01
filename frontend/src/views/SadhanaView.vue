@@ -287,14 +287,14 @@ onMounted(async () => {
     </EmptyState>
 
     <div v-else class="table-wrap">
-      <table class="data-table">
+      <table class="data-table sadhana-table">
         <thead>
           <tr>
-            <th>Sadhana Ritual</th>
+            <th class="col-ritual">Sadhana Ritual</th>
             <th>Pillar</th>
-            <th v-for="d in ws.days" :key="d" style="text-align: center" :class="{ 'today-col': d === todayIso }">
+            <th v-for="d in ws.days" :key="d" style="text-align: center; white-space: nowrap" :class="{ 'today-col': d === todayIso }">
               <div>{{ d === todayIso ? 'Today' : shortDay(d) }}</div>
-              <div style="font-size: 0.7rem; opacity: 0.7">{{ dayNum(d) }}</div>
+              <div style="font-size: 0.7rem; opacity: 0.7; font-variant-numeric: tabular-nums">{{ dayNum(d) }}</div>
             </th>
             <th style="text-align: center">Weekly</th>
             <th style="text-align: center">Streak</th>
@@ -303,12 +303,15 @@ onMounted(async () => {
         </thead>
         <tbody>
           <tr v-for="h in filteredHabits" :key="h.id">
-            <td>
-              <strong>{{ busyDayFloor && h.microVersion ? h.microVersion : (busyDayFloor ? `2 min gentle ${h.title}` : h.title) }}</strong>
-              <span v-if="busyDayFloor" class="badge badge-gold" style="margin-left: 6px; font-size: 0.65rem">2m Floor</span>
-              <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px">
-                <span v-if="busyDayFloor">Full: {{ h.title }} ·</span>
-                <span v-else-if="h.sanskritName" class="sanskrit">{{ h.sanskritName }} ·</span>
+            <td class="col-ritual">
+              <div class="ritual-title-row">
+                <strong>{{ busyDayFloor && h.microVersion ? h.microVersion : (busyDayFloor ? `2 min gentle ${h.title}` : h.title) }}</strong>
+                <span v-if="busyDayFloor" class="badge badge-gold" style="font-size: 0.65rem; padding: 2px 7px">2m Floor</span>
+              </div>
+              <div class="ritual-meta">
+                <span v-if="busyDayFloor">Full: {{ h.title }}</span>
+                <span v-else-if="h.sanskritName" class="sanskrit">{{ h.sanskritName }}</span>
+                <span v-if="busyDayFloor || h.sanskritName" aria-hidden="true">·</span>
                 <span>{{ h.timeOfDay }}</span>
                 <button
                   v-if="h.goalId && h.goalTitle"
@@ -319,7 +322,7 @@ onMounted(async () => {
                   → {{ h.goalTitle }}
                 </button>
               </div>
-              <div v-if="h.stackTrigger || h.microVersion" style="font-size: 0.73rem; color: var(--text-muted); display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px">
+              <div v-if="h.stackTrigger || h.microVersion" class="ritual-cues">
                 <span v-if="h.stackTrigger">Cue: {{ h.stackTrigger }}</span>
                 <span v-if="!busyDayFloor && h.microVersion">Floor: {{ h.microVersion }}</span>
               </div>
@@ -337,13 +340,13 @@ onMounted(async () => {
                 <HeritageIcon v-if="h.weekStatus?.[d]" name="check" :size="14" />
               </button>
             </td>
-            <td style="text-align: center; font-size: 0.82rem; font-weight: 700">
+            <td style="text-align: center; font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap">
               <span :style="{ color: weekDoneCount(h) >= (h.targetPerWeek || 7) ? 'var(--tulsi)' : 'var(--text-secondary)' }">
                 {{ weekDoneCount(h) }}/{{ h.targetPerWeek || 7 }}
               </span>
             </td>
-            <td style="text-align: center">
-              <span class="badge badge-gold">🔥 {{ h.streak }}d</span>
+            <td style="text-align: center; white-space: nowrap">
+              <span class="badge badge-gold" style="font-variant-numeric: tabular-nums">🔥 {{ h.streak }}d</span>
             </td>
             <td style="text-align: right">
               <div style="display: inline-flex; gap: 4px">
@@ -394,6 +397,47 @@ onMounted(async () => {
   min-width: 180px;
   flex: 0 1 260px;
   height: 8px;
+}
+.sadhana-table td,
+.sadhana-table th {
+  padding: 10px 8px;
+}
+.sadhana-table th:first-child,
+.sadhana-table td:first-child {
+  padding-left: 14px;
+}
+.sadhana-table th:last-child,
+.sadhana-table td:last-child {
+  padding-right: 12px;
+}
+.col-ritual {
+  min-width: 245px;
+  max-width: 310px;
+}
+.ritual-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  line-height: 1.3;
+}
+.ritual-meta {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 2px;
+}
+.ritual-cues {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 4px;
+  line-height: 1.32;
 }
 .today-col {
   background: rgba(182, 138, 45, 0.08);

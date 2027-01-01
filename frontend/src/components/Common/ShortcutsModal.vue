@@ -68,6 +68,7 @@ function onToggleEnabled(val) {
   inset: 0;
   z-index: 1000;
   background: rgba(14, 24, 26, 0.6);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   display: grid;
   place-items: center;

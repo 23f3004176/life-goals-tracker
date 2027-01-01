@@ -64,7 +64,7 @@ onUnmounted(() => {
         <div style="display: flex; gap: 7px; flex-wrap: wrap">
           <span class="badge" :class="`badge-${goal.pillar}`">{{ goal.pillar }}</span>
           <span class="badge" :class="`badge-${goal.priority}`">{{ goal.priority }}</span>
-          <span class="badge badge-neutral">{{ goal.category }}</span>
+          <span class="badge badge-neutral" style="text-transform: capitalize">{{ goal.category }}</span>
         </div>
         <button class="icon-btn" @click="emit('close')" aria-label="Close drawer">
           <HeritageIcon name="x" :size="17" />
@@ -82,8 +82,9 @@ onUnmounted(() => {
 
         <div class="detail-meta-grid">
           <div class="meta-box">
-            <span>Status</span>
+            <label for="drawer-goal-status">Status</label>
             <select
+              id="drawer-goal-status"
               class="select"
               :value="goal.status"
               @change="emit('status-change', goal, $event.target.value)"

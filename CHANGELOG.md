@@ -4,6 +4,15 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.0.3] — 2027-01-01
+
+### Improved
+- **Zero-Clip Sidebar Navigation:** Tightened sidebar vertical rhythm, grouped `Tour` and `Sign Out` into a compact 2-column footer row (stacking cleanly in collapsed `76px` mode), and hid the duplicate desktop language picker (kept in the topbar on desktop and revealed inside the mobile drawer at `<= 480px`). All 10 navigation items now fit without clipping on `1280×860`, `1280×720`, and `360×800`.
+- **Dashboard & Sadhana Visual Craft:** Restructured `Prarambh` onboarding steps vertically for equal card heights and balanced text wrapping; widened the `Sadhana` ritual column with cleaner stacked `Cue:` / `Floor:` metadata and tabular numbers; refined `Goals` filter bar spacing and shortened `Settings` timezone labels (`IST · Asia/Kolkata (+5:30)`) so they never truncate behind the dropdown chevron.
+- **Typography, Badges & Contrast:** Added `text-wrap: balance` on `h1`/`h2` to eliminate single-word headline orphans; scoped `text-transform: capitalize` strictly to pillar, priority, and mood badges so mixed badges (`↑ +100% vs last week`, `Linked to ...`, `↑ +100% rituals vs prior week`) keep natural casing; brightened the landing wisdom quote attribution; added `font-variant-numeric: tabular-nums` on KPIs, XP, and timers.
+- **Cross-Browser Safari & Mobile Polish:** Added `-webkit-backdrop-filter` prefixes across `app.css`, `CommandPalette.vue`, `ShortcutsModal.vue`, and `FocusTimerModal.vue`; lifted both `ToastStack` and `PwaInstallPrompt` above the 5-tab mobile bottom navigation bar with safe-area padding.
+- **Accessibility & Command Palette:** Added a keyboard-accessible **Skip to main content** link (`#main-content`) in `AppShell.vue`, linked `GoalDetailDrawer` Status `<select>` to an explicit `<label>`, and added **Gurukul**, **Pricing**, **Toggle Sidebar (`[ / Ctrl+B`)**, and **Keyboard Shortcuts (`?`)** to `CommandPalette.vue`.
+
 ## [5.0.2] — 2026-12-31
 
 ### Added

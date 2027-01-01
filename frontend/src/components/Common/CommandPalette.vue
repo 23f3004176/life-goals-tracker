@@ -26,18 +26,22 @@ const actions = computed(() => {
     { id: 'nav-journal', label: 'Go to Swadhyaya Journal', group: 'Navigate', icon: 'book', run: () => router.push('/app/journal') },
     { id: 'nav-rooms', label: 'Join Dhyana Sabha (Co-Focus Rooms)', group: 'Navigate', icon: 'clock', run: () => router.push('/app/rooms') },
     { id: 'nav-challenges', label: 'Go to Vrata Challenges & Sangha Circles', group: 'Navigate', icon: 'users', run: () => router.push('/app/challenges') },
+    { id: 'nav-gurukul', label: 'Go to Gurukul Cohorts & Orgs', group: 'Navigate', icon: 'sparkles', run: () => router.push('/app/gurukul') },
     { id: 'nav-tpl', label: 'Go to Sankalp Blueprints', group: 'Navigate', icon: 'scroll', run: () => router.push('/app/templates') },
     { id: 'nav-an', label: 'Go to Drishti Analytics', group: 'Navigate', icon: 'chart', run: () => router.push('/app/analytics') },
     { id: 'nav-set', label: 'Go to Profile & Settings', group: 'Navigate', icon: 'settings', run: () => router.push('/app/settings') },
+    { id: 'nav-pricing', label: 'View Pricing & Student Scholarships', group: 'Navigate', icon: 'award', run: () => router.push('/pricing') },
     { id: 'act-plan', label: 'Smart Plan Decomposer (Goal → Habits)', group: 'Actions', icon: 'sparkles', run: () => router.push({ path: '/app/goals', query: { decompose: '1' } }) },
     { id: 'act-focus', label: 'Start Dhyana Focus Timer (25m)', group: 'Actions', icon: 'clock', run: () => window.dispatchEvent(new CustomEvent('sankalp:open-focus', { detail: { minutes: 25 } })) },
+    { id: 'act-sidebar', label: 'Toggle Sidebar Rail ([ or Ctrl+B)', group: 'Actions', icon: 'panel-left', run: () => window.dispatchEvent(new CustomEvent('sankalp:toggle-sidebar')) },
+    { id: 'act-shortcuts', label: 'Show Keyboard Shortcuts (?)', group: 'Actions', icon: 'grid', run: () => window.dispatchEvent(new CustomEvent('sankalp:open-shortcuts')) },
     { id: 'act-sound', label: 'Toggle Celebration Chimes', group: 'Actions', icon: 'volume', run: () => { const next = !isSoundEnabled(); setSoundEnabled(next); app.toast(next ? 'Celebration chimes enabled.' : 'Celebration chimes muted.', 'info') } },
     { id: 'act-new', label: 'New Sankalp Goal', group: 'Actions', icon: 'plus', run: () => router.push({ path: '/app/goals', query: { new: '1' } }) },
     { id: 'act-theme', label: app.theme === 'dark' ? 'Switch to Royal Parchment (Light)' : 'Switch to Night Darbar (Dark)', group: 'Actions', icon: app.theme === 'dark' ? 'sun' : 'moon', run: () => app.toggleTheme() },
     { id: 'act-out', label: 'Sign Out', group: 'Actions', icon: 'logout', run: async () => { await auth.signOut(); router.push('/login') } }
   ]
   if (auth.isAdmin) {
-    list.splice(7, 0, { id: 'nav-admin', label: 'Go to Sabha Admin Console', group: 'Navigate', icon: 'shield', run: () => router.push('/app/admin') })
+    list.splice(9, 0, { id: 'nav-admin', label: 'Go to Sabha Admin Console', group: 'Navigate', icon: 'shield', run: () => router.push('/app/admin') })
   }
   return list
 })
@@ -130,6 +134,7 @@ function onKeydown(e) {
   inset: 0;
   z-index: 900;
   background: rgba(15, 22, 23, 0.55);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: flex-start;

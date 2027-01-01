@@ -104,16 +104,16 @@ const focusOptions = computed(() => {
 })
 
 const TIMEZONE_OPTIONS = [
-  { value: 'Asia/Kolkata', label: 'India Standard Time (Asia/Kolkata, UTC+5:30)' },
-  { value: 'UTC', label: 'UTC (Coordinated Universal Time)' },
-  { value: 'Asia/Dubai', label: 'Gulf Standard Time (Asia/Dubai, UTC+4)' },
-  { value: 'Asia/Singapore', label: 'Singapore (Asia/Singapore, UTC+8)' },
-  { value: 'Europe/London', label: 'London (Europe/London)' },
-  { value: 'Europe/Berlin', label: 'Central Europe (Europe/Berlin)' },
-  { value: 'America/New_York', label: 'US Eastern (America/New_York)' },
-  { value: 'America/Chicago', label: 'US Central (America/Chicago)' },
-  { value: 'America/Los_Angeles', label: 'US Pacific (America/Los_Angeles)' },
-  { value: 'Australia/Sydney', label: 'Sydney (Australia/Sydney)' }
+  { value: 'Asia/Kolkata', label: 'IST · Asia/Kolkata (+5:30)' },
+  { value: 'UTC', label: 'UTC · Universal Time' },
+  { value: 'Asia/Dubai', label: 'GST · Asia/Dubai (+4:00)' },
+  { value: 'Asia/Singapore', label: 'SGT · Asia/Singapore (+8:00)' },
+  { value: 'Europe/London', label: 'London · Europe/London' },
+  { value: 'Europe/Berlin', label: 'Berlin · Europe/Berlin' },
+  { value: 'America/New_York', label: 'US Eastern · New York' },
+  { value: 'America/Chicago', label: 'US Central · Chicago' },
+  { value: 'America/Los_Angeles', label: 'US Pacific · Los Angeles' },
+  { value: 'Australia/Sydney', label: 'Sydney · Australia/Sydney' }
 ]
 
 const profile = ref({

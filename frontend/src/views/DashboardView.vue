@@ -344,7 +344,7 @@ onMounted(load)
               <span v-else-if="pulse.atRiskCount > 0" class="badge badge-high">
                 {{ pulse.atRiskCount }} streak{{ pulse.atRiskCount === 1 ? '' : 's' }} at risk
               </span>
-              <span v-if="delta.deltaPct > 0" class="badge badge-artha">
+              <span v-if="delta.deltaPct > 0" class="badge badge-artha" style="text-transform: none">
                 ↑ +{{ delta.deltaPct }}% vs last week
               </span>
             </div>
@@ -380,7 +380,7 @@ onMounted(load)
       </section>
 
       <!-- Day-1 Calm Focus Toggle -->
-      <div class="surface-card" style="padding: 6px 16px; margin-bottom: 14px; border-radius: 14px">
+      <div class="surface-card calm-toggle-card">
         <ToggleSwitch
           id="dashboard-calm-focus-toggle"
           :model-value="calmFocus"
@@ -406,17 +406,19 @@ onMounted(load)
         </div>
         <div class="onb-grid">
           <div v-for="step in onboardingSteps" :key="step.id" class="onb-step" :class="{ done: step.done }">
-            <span class="ti-check" :class="{ checked: step.done }">
-              <HeritageIcon v-if="step.done" name="check" :size="13" />
-            </span>
-            <div class="onb-body">
+            <div class="onb-step-head">
+              <span class="ti-check" :class="{ checked: step.done }">
+                <HeritageIcon v-if="step.done" name="check" :size="13" />
+              </span>
               <strong>{{ step.label }}</strong>
-              <span>{{ step.hint }}</span>
             </div>
-            <button v-if="!step.done" type="button" class="btn btn-outline btn-sm" @click="step.action()">
-              {{ step.cta }}
-            </button>
-            <span v-else class="badge badge-success">Done</span>
+            <span class="onb-hint">{{ step.hint }}</span>
+            <div class="onb-step-foot">
+              <button v-if="!step.done" type="button" class="btn btn-outline btn-sm" @click="step.action()">
+                {{ step.cta }}
+              </button>
+              <span v-else class="badge badge-success">Done ✓</span>
+            </div>
           </div>
         </div>
       </section>
@@ -793,6 +795,7 @@ onMounted(load)
   font-size: 0.78rem;
   font-weight: 800;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 .tap-badges {
   display: flex;
@@ -803,6 +806,7 @@ onMounted(load)
 .tap-xp-row {
   font-size: 0.85rem;
   color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .tap-meta {
   color: var(--text-muted);
@@ -835,8 +839,13 @@ onMounted(load)
   font-size: 0.74rem;
   color: var(--text-muted);
 }
+.calm-toggle-card {
+  padding: 4px 16px;
+  margin-top: 16px;
+  border-radius: 14px;
+}
 .onb-card {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .onb-grid {
   display: grid;
@@ -845,30 +854,35 @@ onMounted(load)
 }
 .onb-step {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg-inset);
 }
 .onb-step.done {
-  opacity: 0.78;
+  opacity: 0.82;
   background: var(--bg-surface);
 }
-.onb-body {
-  flex: 1;
-  min-width: 0;
+.onb-step-head {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  gap: 9px;
 }
-.onb-body strong {
-  font-size: 0.85rem;
+.onb-step-head strong {
+  font-size: 0.87rem;
+  line-height: 1.28;
 }
-.onb-body span {
-  font-size: 0.74rem;
+.onb-hint {
+  font-size: 0.76rem;
+  line-height: 1.4;
   color: var(--text-muted);
+}
+.onb-step-foot {
+  margin-top: auto;
+  padding-top: 4px;
 }
 .today-item.pending {
   border-style: dashed;

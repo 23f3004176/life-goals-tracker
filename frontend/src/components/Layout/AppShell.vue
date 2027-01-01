@@ -213,6 +213,7 @@ onMounted(() => {
   window.addEventListener('sankalp:open-focus', onOpenFocus)
   window.addEventListener('sankalp:open-tour', onOpenTour)
   window.addEventListener('sankalp:open-shortcuts', onOpenShortcuts)
+  window.addEventListener('sankalp:toggle-sidebar', toggleSidebar)
   window.addEventListener('sankalp:sound-changed', onSoundChanged)
 })
 
@@ -222,12 +223,14 @@ onUnmounted(() => {
   window.removeEventListener('sankalp:open-focus', onOpenFocus)
   window.removeEventListener('sankalp:open-tour', onOpenTour)
   window.removeEventListener('sankalp:open-shortcuts', onOpenShortcuts)
+  window.removeEventListener('sankalp:toggle-sidebar', toggleSidebar)
   window.removeEventListener('sankalp:sound-changed', onSoundChanged)
 })
 </script>
 
 <template>
   <div class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <!-- Mobile backdrop -->
     <div
       v-if="app.sidebarOpen"
@@ -289,25 +292,26 @@ onUnmounted(() => {
             <span>{{ auth.isAdmin ? 'Sabha Admin' : auth.user?.title || 'Aspirant' }}</span>
           </div>
         </div>
-        <button
-          class="logout-btn"
-          aria-label="App Preview Tour"
-          :title="sidebarCollapsed ? 'App Preview Tour' : undefined"
-          @click="onOpenTour"
-          style="margin-bottom: 4px"
-        >
-          <HeritageIcon name="sparkles" :size="16" />
-          <span>App Preview Tour</span>
-        </button>
-        <button
-          class="logout-btn"
-          aria-label="Sign Out"
-          :title="sidebarCollapsed ? 'Sign Out' : undefined"
-          @click="handleLogout"
-        >
-          <HeritageIcon name="logout" :size="16" />
-          <span>Sign Out</span>
-        </button>
+        <div class="sidebar-footer-actions">
+          <button
+            class="logout-btn"
+            aria-label="App Preview Tour"
+            :title="sidebarCollapsed ? 'App Preview Tour' : 'Open App Preview Tour (Shift+P)'"
+            @click="onOpenTour"
+          >
+            <HeritageIcon name="sparkles" :size="15" />
+            <span>Tour</span>
+          </button>
+          <button
+            class="logout-btn"
+            aria-label="Sign Out"
+            :title="sidebarCollapsed ? 'Sign Out' : undefined"
+            @click="handleLogout"
+          >
+            <HeritageIcon name="logout" :size="15" />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -431,7 +435,7 @@ onUnmounted(() => {
         </div>
       </header>
 
-      <main class="app-main" @click="showNotifs = false">
+      <main id="main-content" tabindex="-1" class="app-main" @click="showNotifs = false">
         <router-view />
       </main>
     </div>
@@ -475,9 +479,9 @@ onUnmounted(() => {
 }
 
 .sidebar-lang {
-  display: flex;
+  display: none;
   justify-content: flex-start;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .sidebar {
@@ -491,7 +495,7 @@ onUnmounted(() => {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 60;
-  padding: 20px 14px;
+  padding: 14px 12px;
   overflow-x: hidden;
   transition: transform var(--t-base), width var(--t-base), padding var(--t-base);
 }
@@ -500,7 +504,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 6px 18px;
+  padding: 2px 4px 12px;
   border-bottom: 1px solid rgba(217, 170, 78, 0.22);
 }
 
@@ -525,16 +529,22 @@ onUnmounted(() => {
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 16px;
+  gap: 2px;
+  margin-top: 10px;
+  scrollbar-width: none;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  gap: 11px;
+  padding: 7px 11px;
+  border-radius: 11px;
   color: #d6ccba;
   border: 1px solid transparent;
   transition: all var(--t-fast);
@@ -564,31 +574,37 @@ onUnmounted(() => {
 }
 
 .nav-main {
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 600;
 }
 
 .nav-sub {
-  font-size: 0.7rem;
-  opacity: 0.75;
+  font-size: 0.67rem;
+  opacity: 0.72;
 }
 
 .sidebar-footer {
-  margin-top: 14px;
-  padding-top: 14px;
+  margin-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid rgba(217, 170, 78, 0.2);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
+}
+
+.sidebar-footer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .stack-status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 99px;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   background: rgba(255, 250, 240, 0.07);
   color: #d6ccba;
   border: 1px solid rgba(217, 170, 78, 0.2);
@@ -608,20 +624,20 @@ onUnmounted(() => {
 .user-chip {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border-radius: 12px;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 11px;
   background: rgba(255, 250, 240, 0.06);
 }
 
 .avatar {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: linear-gradient(135deg, #d9aa4e, #9b2c2c);
   color: #fff8ed;
   font-family: var(--font-display);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -635,14 +651,14 @@ onUnmounted(() => {
   flex-direction: column;
 }
 .user-chip-info strong {
-  font-size: 0.86rem;
+  font-size: 0.82rem;
   color: #fff8ed;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .user-chip-info span {
-  font-size: 0.72rem;
+  font-size: 0.69rem;
   color: #cbbda6;
   white-space: nowrap;
   overflow: hidden;
@@ -653,14 +669,15 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 9px;
-  border-radius: 10px;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 9px;
   background: transparent;
   border: 1px solid rgba(217, 170, 78, 0.28);
   color: #e6d7be;
   font-weight: 600;
-  font-size: 0.84rem;
+  font-size: 0.79rem;
+  white-space: nowrap;
   transition: all var(--t-fast);
 }
 
@@ -901,6 +918,10 @@ onUnmounted(() => {
   .app-shell.sidebar-collapsed .sidebar-footer {
     align-items: center;
   }
+  .app-shell.sidebar-collapsed .sidebar-footer-actions {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
   .app-shell.sidebar-collapsed .stack-status {
     width: 36px;
     height: 36px;
@@ -914,7 +935,7 @@ onUnmounted(() => {
   }
   .app-shell.sidebar-collapsed .logout-btn {
     width: 44px;
-    height: 40px;
+    height: 38px;
     padding: 0;
     gap: 0;
   }
@@ -1014,6 +1035,9 @@ onUnmounted(() => {
 @media (max-width: 480px) {
   .topbar-lang {
     display: none;
+  }
+  .sidebar-lang {
+    display: flex;
   }
   .topbar-brand {
     font-size: 0.92rem;

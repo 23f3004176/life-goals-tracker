@@ -393,7 +393,7 @@ onMounted(async () => {
       <div class="export-list">
         <div v-for="j in goalsStore.exportJobs.slice(0, 4)" :key="j.id" class="export-row">
           <div>
-            <strong>Job #{{ j.id }}</strong> · <span class="badge badge-success">{{ j.status }}</span>
+            <strong>Job #{{ j.id }}</strong> · <span class="badge badge-success" style="text-transform: capitalize">{{ j.status }}</span>
             <span style="margin-left: 8px; font-size: 0.82rem; color: var(--text-secondary)">{{ j.message }}</span>
           </div>
           <button
@@ -686,17 +686,17 @@ onMounted(async () => {
 .filter-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
-  padding: 14px 16px;
-  margin-bottom: 20px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
 }
 .search-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1 1 200px;
-  min-width: 170px;
+  flex: 1 1 220px;
+  min-width: 180px;
   padding: 0 11px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -706,17 +706,17 @@ onMounted(async () => {
 .search-input {
   border: none;
   background: transparent;
-  padding: 8px 0;
+  padding: 7px 0;
   width: 100%;
   outline: none;
   color: var(--text-primary);
-  font-size: 0.86rem;
+  font-size: 0.85rem;
 }
 .f-sel {
   width: auto;
-  min-width: 112px;
-  padding: 8px 9px;
-  font-size: 0.82rem;
+  min-width: 104px;
+  padding: 7px 26px 7px 9px;
+  font-size: 0.81rem;
 }
 .view-switch {
   display: inline-flex;

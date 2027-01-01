@@ -710,7 +710,7 @@ onMounted(loadAll)
       <div v-if="cohorts.topBlueprints?.length" class="surface-card card-pad" style="margin-top: 18px">
         <h3 style="margin-bottom: 12px">Most Adopted Blueprints</h3>
         <div v-for="bp in cohorts.topBlueprints" :key="bp.slug || bp.title" style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem">
-          <span><strong>{{ bp.title }}</strong> · <span class="badge badge-neutral">{{ bp.pillar }}</span></span>
+          <span><strong>{{ bp.title }}</strong> · <span class="badge badge-neutral" style="text-transform: capitalize">{{ bp.pillar }}</span></span>
           <span>{{ bp.adoptCount }} adopted</span>
         </div>
       </div>

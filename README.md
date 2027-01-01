@@ -8,8 +8,8 @@
     <a href="https://life-goals-tracker-gamma.vercel.app">
       <img src="https://img.shields.io/badge/Live_Demo-Vercel_%2B_Render-9b2c2c.svg?style=for-the-badge" alt="Live Demo" />
     </a>
-    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v5.0.2">
-      <img src="https://img.shields.io/badge/Release-v5.0.2-b68a2d.svg?style=for-the-badge" alt="Release v5.0.2" />
+    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v5.0.3">
+      <img src="https://img.shields.io/badge/Release-v5.0.3-b68a2d.svg?style=for-the-badge" alt="Release v5.0.3" />
     </a>
   </p>
 
@@ -35,7 +35,7 @@
   <p>
     <a href="https://life-goals-tracker-gamma.vercel.app"><strong>Open Live App</strong></a> •
     <a href="#preview">Preview</a> •
-    <a href="CHANGELOG.md">What's New (v5.0.2)</a> •
+    <a href="CHANGELOG.md">What's New (v5.0.3)</a> •
     <a href="CHANGELOG.md">Changelog</a> •
     <a href="CONTRIBUTING.md">Contributing</a> •
     <a href="SECURITY.md">Security</a> •

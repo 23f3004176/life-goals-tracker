@@ -132,6 +132,7 @@
   background: rgba(255, 250, 240, 0.08);
   color: var(--text-on-dark);
   border-color: rgba(217, 170, 78, 0.52);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
 
@@ -188,8 +189,7 @@
   border-radius: var(--radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: capitalize;
+  letter-spacing: 0.015em;
   border: 1px solid transparent;
 }
 
@@ -197,39 +197,46 @@
   background: var(--pillar-dharma-bg);
   color: var(--pillar-dharma);
   border-color: rgba(155, 44, 44, 0.2);
+  text-transform: capitalize;
 }
 
 .badge-artha {
   background: var(--pillar-artha-bg);
   color: var(--pillar-artha);
   border-color: rgba(182, 138, 45, 0.28);
+  text-transform: capitalize;
 }
 
 .badge-kama {
   background: var(--pillar-kama-bg);
   color: var(--pillar-kama);
   border-color: rgba(200, 109, 31, 0.24);
+  text-transform: capitalize;
 }
 
 .badge-moksha {
   background: var(--pillar-moksha-bg);
   color: var(--pillar-moksha);
   border-color: rgba(23, 78, 82, 0.22);
+  text-transform: capitalize;
 }
 
 .badge-high {
   background: var(--danger-soft);
   color: var(--danger);
+  text-transform: capitalize;
 }
 
 .badge-medium {
   background: var(--saffron-soft);
   color: var(--saffron);
+  text-transform: capitalize;
 }
 
 .badge-low {
   background: var(--tulsi-soft);
   color: var(--tulsi);
+  text-transform: capitalize;
 }
 
 .badge-neutral {
@@ -336,6 +343,7 @@
   inset: 0;
   z-index: 1000;
   background: rgba(18, 12, 8, 0.62);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -389,6 +397,7 @@
   inset: 0;
   z-index: 980;
   background: rgba(18, 12, 8, 0.56);
+  -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
   display: flex;
   justify-content: flex-end;
@@ -472,6 +481,7 @@
   line-height: 1.1;
   margin-top: 6px;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .kpi-label {
@@ -557,26 +567,28 @@
 /* Toasts */
 .toast-stack {
   position: fixed;
-  bottom: 22px;
-  right: 22px;
+  bottom: 18px;
+  right: 18px;
   z-index: 1200;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-width: 360px;
+  gap: 8px;
+  max-width: 340px;
+  pointer-events: none;
 }
 
 .toast-item {
+  pointer-events: auto;
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 13px 16px;
+  padding: 12px 15px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-lg);
   color: var(--text-primary);
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   animation: slideUp 200ms var(--ease);
 }
 
@@ -584,6 +596,15 @@
 .toast-item.error { border-left: 4px solid var(--danger); }
 .toast-item.info { border-left: 4px solid var(--peacock); }
 .toast-item.warning { border-left: 4px solid var(--saffron); }
+
+@media (max-width: 768px) {
+  .toast-stack {
+    left: 12px;
+    right: 12px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+  }
+}
 
 /* Keyframes */
 @keyframes fadeIn {
