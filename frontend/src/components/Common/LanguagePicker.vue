@@ -41,8 +41,15 @@ defineProps({
   color: #fff6e5;
 }
 .lang-picker.compact {
-  min-height: 30px;
-  padding: 3px 8px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border-color: var(--border);
+  background: var(--bg-inset);
+}
+.lang-picker.compact:hover {
+  border-color: var(--gold);
 }
 .lang-glyph {
   font-family: var(--font-sanskrit);
@@ -64,6 +71,10 @@ defineProps({
   outline: none;
   cursor: pointer;
   max-width: 118px;
+}
+.lang-picker.compact select {
+  max-width: 78px;
+  font-size: 0.78rem;
 }
 .lang-picker select option {
   color: #241a14;

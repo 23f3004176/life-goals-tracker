@@ -256,14 +256,14 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div class="surface-card card-pad room-setup">
+    <div class="surface-card card-pad room-setup" style="align-items: flex-end">
       <div class="field" style="flex: 1; min-width: 200px">
         <label for="sabha-intent">What are you working on?</label>
-        <input id="sabha-intent" v-model="statusNote" class="input" maxlength="80" placeholder="e.g., Polity revision, API build, Reading..." />
+        <input id="sabha-intent" v-model="statusNote" class="input" maxlength="80" placeholder="e.g., Polity revision, API build, Reading..." style="height: 42px" />
       </div>
       <div class="field" style="width: 140px">
         <label for="sabha-dur">Session</label>
-        <select id="sabha-dur" v-model.number="selectedMinutes" class="select">
+        <select id="sabha-dur" v-model.number="selectedMinutes" class="select" style="height: 42px">
           <option :value="15">15 min</option>
           <option :value="25">25 min</option>
           <option :value="50">50 min</option>

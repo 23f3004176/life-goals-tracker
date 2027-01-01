@@ -165,6 +165,16 @@ defineProps({
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16" />
     </g>
+    <g v-else-if="name === 'more'">
+      <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    </g>
+    <g v-else-if="name === 'help'">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.4 9.5a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.2-2.6 3.9" />
+      <circle cx="12" cy="17.2" r="0.7" fill="currentColor" stroke="none" />
+    </g>
     <g v-else>
       <circle cx="12" cy="12" r="8" />
     </g>

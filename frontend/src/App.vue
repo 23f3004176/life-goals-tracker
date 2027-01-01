@@ -98,13 +98,14 @@ onMounted(() => {
   if (navigator.onLine) {
     syncOfflineMutations()
   }
-  removeBeforeHook = router.beforeEach(() => {
+  removeBeforeHook = router.beforeEach((to, from) => {
+    if (to.path === from.path) return
     clearTimeout(routeTimer)
-    routeTimer = setTimeout(() => { routeLoading.value = true }, 80)
+    routeLoading.value = true
   })
   const stopProgress = () => {
     clearTimeout(routeTimer)
-    routeLoading.value = false
+    routeTimer = setTimeout(() => { routeLoading.value = false }, 180)
   }
   removeAfterHook = router.afterEach(stopProgress)
   removeErrorHook = router.onError(stopProgress)

@@ -23,6 +23,7 @@ const auth = useAuthStore()
 const app = useAppStore()
 
 const showNotifs = ref(false)
+const showUtils = ref(false)
 const cmdOpen = ref(false)
 const focusOpen = ref(false)
 const tourOpen = ref(false)
@@ -30,12 +31,59 @@ const shortcutsOpen = ref(false)
 const focusState = ref({ running: false, formatted: '25:00', completed: false })
 const soundOn = ref(isSoundEnabled())
 const notifAnchorRef = ref(null)
+const utilsAnchorRef = ref(null)
 const sidebarCollapsed = ref(false)
 try {
   sidebarCollapsed.value = localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true'
 } catch {
   sidebarCollapsed.value = false
 }
+
+// Smooth in-workspace tab transition veil ("turning a manuscript page")
+const ROUTE_WHISPERS = {
+  dashboard: { label: 'Samiksha', whisper: 'Quiet awareness of today’s steady path.' },
+  goals: { label: 'Sankalp Patra', whisper: 'Clarity of intention precedes effortless action.' },
+  sadhana: { label: 'Daily Sadhana', whisper: 'Small faithful rituals compound into mastery.' },
+  journal: { label: 'Swadhyaya', whisper: 'An honest evening line turns experience into wisdom.' },
+  rooms: { label: 'Dhyana Sabha', whisper: 'Shared silence steadies a wandering mind.' },
+  challenges: { label: 'Vrata & Sangha', whisper: 'Walk gently beside those who honor the vow.' },
+  gurukul: { label: 'Gurukul', whisper: 'Steady guidance illuminates the steep climb.' },
+  templates: { label: 'Blueprints', whisper: 'Borrow timeless structure, shape it to your dharma.' },
+  analytics: { label: 'Drishti', whisper: 'See patterns clearly without harsh judgment.' },
+  settings: { label: 'Settings', whisper: 'As the space is ordered, the mind rests at ease.' },
+  admin: { label: 'Sabha Console', whisper: 'Tend the courtyard with calm stewardship.' }
+}
+const isNavigating = ref(false)
+const navDestLabel = ref('')
+const navDestWhisper = ref('')
+let navStartedAt = 0
+let navHideTimer = null
+let removeNavBefore = null
+let removeNavAfter = null
+let removeNavError = null
+const prefetchedPaths = new Set()
+
+function prefetchRoute(path) {
+  if (!path || prefetchedPaths.has(path)) return
+  prefetchedPaths.add(path)
+  try {
+    const resolved = router.resolve(path)
+    resolved.matched.forEach((record) => {
+      const comp = record.components?.default
+      if (typeof comp === 'function') {
+        comp().catch(() => { prefetchedPaths.delete(path) })
+      }
+    })
+  } catch {
+    prefetchedPaths.delete(path)
+  }
+}
+
+const activeRouteTitle = computed(() => {
+  const key = typeof route.name === 'string' ? route.name : ''
+  if (ROUTE_WHISPERS[key]) return ROUTE_WHISPERS[key].label
+  return route.meta?.title?.split('—')[0]?.trim() || 'Workspace'
+})
 
 function toggleSidebar() {
   sidebarCollapsed.value = !sidebarCollapsed.value
@@ -48,11 +96,13 @@ function toggleSidebar() {
 
 function onOpenTour() {
   app.sidebarOpen = false
+  showUtils.value = false
   tourOpen.value = true
 }
 
 function onOpenShortcuts() {
   app.sidebarOpen = false
+  showUtils.value = false
   shortcutsOpen.value = true
 }
 
@@ -113,10 +163,16 @@ async function handleLogout() {
 }
 
 async function openNotifs() {
+  showUtils.value = false
   showNotifs.value = !showNotifs.value
   if (showNotifs.value) {
     await app.fetchNotifications()
   }
+}
+
+function toggleUtils() {
+  showNotifs.value = false
+  showUtils.value = !showUtils.value
 }
 
 async function markAllRead() {
@@ -131,6 +187,9 @@ async function markAllRead() {
 function handleDocumentClick(e) {
   if (showNotifs.value && notifAnchorRef.value && !notifAnchorRef.value.contains(e.target)) {
     showNotifs.value = false
+  }
+  if (showUtils.value && utilsAnchorRef.value && !utilsAnchorRef.value.contains(e.target)) {
+    showUtils.value = false
   }
 }
 
@@ -182,6 +241,7 @@ function handleKeydown(e) {
   }
   if (e.key === 'Escape') {
     showNotifs.value = false
+    showUtils.value = false
     cmdOpen.value = false
     focusOpen.value = false
     shortcutsOpen.value = false
@@ -208,6 +268,28 @@ onMounted(() => {
   } catch {
     // ignore
   }
+  removeNavBefore = router.beforeEach((to, from) => {
+    if (to.path === from.path) return
+    if (!to.path.startsWith('/app')) return
+    showNotifs.value = false
+    showUtils.value = false
+    clearTimeout(navHideTimer)
+    const meta = ROUTE_WHISPERS[typeof to.name === 'string' ? to.name : '']
+    navDestLabel.value = meta?.label || to.meta?.title?.split('—')[0]?.trim() || 'sanctuary'
+    navDestWhisper.value = meta?.whisper || 'Stepping gently into the next view.'
+    navStartedAt = Date.now()
+    isNavigating.value = true
+  })
+  const settleNav = () => {
+    clearTimeout(navHideTimer)
+    const elapsed = Date.now() - navStartedAt
+    const wait = Math.max(0, 240 - elapsed)
+    navHideTimer = setTimeout(() => {
+      isNavigating.value = false
+    }, wait)
+  }
+  removeNavAfter = router.afterEach(settleNav)
+  removeNavError = router.onError(settleNav)
   document.addEventListener('click', handleDocumentClick)
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('sankalp:open-focus', onOpenFocus)
@@ -218,6 +300,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearTimeout(navHideTimer)
+  removeNavBefore?.()
+  removeNavAfter?.()
+  removeNavError?.()
   document.removeEventListener('click', handleDocumentClick)
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('sankalp:open-focus', onOpenFocus)
@@ -267,6 +353,8 @@ onUnmounted(() => {
           :class="{ active: route.path === item.to }"
           :aria-label="item.label"
           :title="sidebarCollapsed ? `${item.label} (${item.sub})` : undefined"
+          @pointerenter="prefetchRoute(item.to)"
+          @focus="prefetchRoute(item.to)"
           @click="app.sidebarOpen = false"
         >
           <HeritageIcon :name="item.icon" :size="18" />
@@ -318,9 +406,10 @@ onUnmounted(() => {
     <!-- Main Workspace Area -->
     <div class="shell-right">
       <header class="topbar">
+        <!-- Zone 1: Navigation toggle + single calm sanctuary label -->
         <div class="topbar-left">
           <button
-            class="mobile-menu-btn icon-btn"
+            class="mobile-menu-btn icon-btn topbar-icon"
             @click="app.sidebarOpen = true"
             aria-label="Open menu"
           >
@@ -329,7 +418,7 @@ onUnmounted(() => {
           <button
             id="desktop-sidebar-toggle"
             type="button"
-            class="desktop-sidebar-toggle icon-btn"
+            class="desktop-sidebar-toggle icon-btn topbar-icon"
             @click="toggleSidebar"
             :aria-expanded="!sidebarCollapsed"
             aria-controls="app-sidebar"
@@ -340,54 +429,44 @@ onUnmounted(() => {
           </button>
           <div class="topbar-greeting">
             <span class="topbar-brand sanskrit">ॐ संकल्प</span>
-            <span class="topbar-sep">·</span>
-            <span class="topbar-route">{{ route.meta?.title?.split('—')[0]?.trim() || 'Workspace' }}</span>
+            <span class="topbar-route">{{ activeRouteTitle }}</span>
           </div>
         </div>
 
-        <div class="topbar-actions">
-          <LanguagePicker compact class="topbar-lang" />
+        <!-- Zone 2: Centered Ekagrata quick-command bar -->
+        <div class="topbar-center hide-sm">
           <button
             type="button"
-            class="cmd-trigger hide-sm"
+            class="cmd-trigger"
             @click="cmdOpen = true"
             aria-label="Open quick command palette"
           >
-            <HeritageIcon name="search" :size="14" />
-            <span>{{ t('quick_jump') }}</span>
+            <span class="cmd-left">
+              <HeritageIcon name="search" :size="14" />
+              <span>{{ t('quick_jump') }}</span>
+            </span>
             <kbd>⌘K</kbd>
           </button>
-          <router-link to="/" class="btn btn-ghost btn-sm hide-sm">Home</router-link>
+        </div>
+
+        <!-- Zone 3: Crisp 5-control balanced action cluster (all 36px height) -->
+        <div class="topbar-actions">
           <button
             type="button"
             class="focus-pill"
             :class="{ running: focusState.running }"
             @click="focusOpen = true"
             aria-label="Open Dhyana focus timer"
-            title="Dhyana Focus Timer"
+            title="Dhyana Focus Timer (f)"
           >
             <HeritageIcon name="clock" :size="14" />
             <span>{{ focusState.running ? focusState.formatted : t('focus_pill') }}</span>
           </button>
+
+          <LanguagePicker compact class="topbar-lang" />
+
           <button
-            type="button"
-            class="icon-btn hide-sm"
-            @click="shortcutsOpen = true"
-            title="Keyboard shortcuts (?)"
-            aria-label="Keyboard shortcuts"
-          >
-            <span style="font-weight: 700; font-size: 0.92rem">?</span>
-          </button>
-          <button
-            class="icon-btn hide-sm"
-            @click="toggleSound"
-            :title="soundOn ? 'Mute celebration chimes' : 'Enable celebration chimes'"
-            aria-label="Toggle celebration chimes"
-          >
-            <HeritageIcon :name="soundOn ? 'volume' : 'volume-x'" :size="16" />
-          </button>
-          <button
-            class="icon-btn"
+            class="icon-btn topbar-icon"
             @click="app.toggleTheme()"
             :title="app.theme === 'dark' ? 'Switch to Royal Parchment' : 'Switch to Night Darbar'"
             aria-label="Toggle theme"
@@ -397,10 +476,11 @@ onUnmounted(() => {
 
           <div ref="notifAnchorRef" class="notif-anchor">
             <button
-              class="icon-btn"
+              class="icon-btn topbar-icon"
               @click="openNotifs"
               aria-label="Notifications"
               :aria-expanded="showNotifs"
+              title="Notifications"
             >
               <HeritageIcon name="bell" :size="17" />
               <span v-if="app.unreadCount > 0" class="notif-badge">{{ app.unreadCount }}</span>
@@ -432,21 +512,101 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+
+          <div ref="utilsAnchorRef" class="notif-anchor hide-sm">
+            <button
+              type="button"
+              class="icon-btn topbar-icon"
+              @click="toggleUtils"
+              aria-label="More workspace options"
+              aria-haspopup="menu"
+              :aria-expanded="showUtils"
+              title="More options"
+            >
+              <HeritageIcon name="more" :size="17" />
+            </button>
+            <div v-if="showUtils" class="utils-dropdown surface-card" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                class="utils-item"
+                @click="toggleSound"
+              >
+                <HeritageIcon :name="soundOn ? 'volume' : 'volume-x'" :size="15" />
+                <span>{{ soundOn ? 'Mute chimes' : 'Enable chimes' }}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="utils-item"
+                @click="onOpenShortcuts"
+              >
+                <HeritageIcon name="help" :size="15" />
+                <span>Keyboard shortcuts</span>
+                <kbd>?</kbd>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="utils-item"
+                @click="onOpenTour"
+              >
+                <HeritageIcon name="sparkles" :size="15" />
+                <span>App Preview Tour</span>
+              </button>
+              <div class="utils-sep"></div>
+              <router-link
+                to="/"
+                role="menuitem"
+                class="utils-item"
+                @click="showUtils = false"
+              >
+                <HeritageIcon name="home" :size="15" />
+                <span>Public Home Page</span>
+              </router-link>
+            </div>
+          </div>
         </div>
       </header>
 
-      <main id="main-content" tabindex="-1" class="app-main" @click="showNotifs = false">
-        <router-view />
+      <main id="main-content" tabindex="-1" class="app-main" :class="{ 'is-navigating': isNavigating }" @click="showNotifs = false; showUtils = false">
+        <!-- Calm In-Workspace Tab-Transition Veil -->
+        <transition name="veil-fade">
+          <div v-if="isNavigating" class="route-veil" role="status" aria-live="polite">
+            <div class="route-veil-card surface-card">
+              <div class="rv-halo-wrap" aria-hidden="true">
+                <span class="rv-halo"></span>
+                <svg viewBox="0 0 48 48" width="28" height="28" class="rv-lotus">
+                  <path d="M24 8 C28.5 15.5 29.5 23.5 24 32 C18.5 23.5 19.5 15.5 24 8Z" fill="#e6903f" />
+                  <path d="M24 32 C16 29 10.5 22.5 10.5 15 C16.5 17 21 24 24 32Z" fill="#d9aa4e" opacity="0.88" />
+                  <path d="M24 32 C32 29 37.5 22.5 37.5 15 C31.5 17 27 24 24 32Z" fill="#d9aa4e" opacity="0.88" />
+                  <path d="M10 35.5 Q24 41.5 38 35.5" stroke="#b68a2d" stroke-width="2.2" stroke-linecap="round" fill="none" />
+                </svg>
+              </div>
+              <strong>Opening {{ navDestLabel }}…</strong>
+              <p class="rv-whisper editorial-serif">“{{ navDestWhisper }}”</p>
+              <div class="rv-track" aria-hidden="true">
+                <div class="rv-bar"></div>
+              </div>
+            </div>
+          </div>
+        </transition>
+
+        <router-view v-slot="{ Component, route: activeRoute }">
+          <transition name="page-turn" mode="out-in">
+            <component :is="Component" :key="activeRoute.path" />
+          </transition>
+        </router-view>
       </main>
     </div>
 
     <!-- Native-feeling 5-tab Mobile Bottom Navigation Bar -->
     <nav class="mobile-bottom-nav glass-surface" aria-label="Mobile navigation">
-      <router-link to="/app/dashboard" class="mbn-item" :class="{ active: route.path === '/app/dashboard' }">
+      <router-link to="/app/dashboard" class="mbn-item" :class="{ active: route.path === '/app/dashboard' }" @pointerenter="prefetchRoute('/app/dashboard')">
         <HeritageIcon name="home" :size="19" />
         <span>{{ t('tab_today') }}</span>
       </router-link>
-      <router-link to="/app/goals" class="mbn-item" :class="{ active: route.path === '/app/goals' }">
+      <router-link to="/app/goals" class="mbn-item" :class="{ active: route.path === '/app/goals' }" @pointerenter="prefetchRoute('/app/goals')">
         <HeritageIcon name="target" :size="19" />
         <span>{{ t('tab_goals') }}</span>
       </router-link>
@@ -454,11 +614,11 @@ onUnmounted(() => {
         <HeritageIcon name="clock" :size="20" />
         <span>{{ focusState.running ? focusState.formatted : t('tab_focus') }}</span>
       </button>
-      <router-link to="/app/rooms" class="mbn-item" :class="{ active: route.path === '/app/rooms' }">
+      <router-link to="/app/rooms" class="mbn-item" :class="{ active: route.path === '/app/rooms' }" @pointerenter="prefetchRoute('/app/rooms')">
         <HeritageIcon name="users" :size="19" />
         <span>{{ t('tab_rooms') }}</span>
       </router-link>
-      <router-link to="/app/analytics" class="mbn-item" :class="{ active: route.path === '/app/analytics' }">
+      <router-link to="/app/analytics" class="mbn-item" :class="{ active: route.path === '/app/analytics' }" @pointerenter="prefetchRoute('/app/analytics')">
         <HeritageIcon name="chart" :size="19" />
         <span>{{ t('tab_insights') }}</span>
       </router-link>
@@ -698,10 +858,11 @@ onUnmounted(() => {
 
 .topbar {
   height: 64px;
-  padding: 0 28px;
-  display: flex;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
+  gap: 16px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-surface);
   position: sticky;
@@ -712,7 +873,21 @@ onUnmounted(() => {
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+}
+
+.topbar-center {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.topbar-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
 }
 
 .mobile-menu-btn {
@@ -727,52 +902,73 @@ onUnmounted(() => {
 .topbar-greeting {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
+  min-width: 0;
   font-size: 0.92rem;
 }
 
 .topbar-brand {
+  display: none;
   color: var(--sindoor);
   font-weight: 700;
-}
-.topbar-sep {
-  color: var(--gold);
+  white-space: nowrap;
 }
 .topbar-route {
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
 }
 
 .cmd-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
-  border-radius: 9px;
-  border: 1px solid var(--border-strong);
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 11px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
   background: var(--bg-inset);
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: 0.81rem;
   font-weight: 600;
-  transition: border-color var(--t-fast), color var(--t-fast);
+  transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+}
+.cmd-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cmd-trigger:hover {
   border-color: var(--gold);
   color: var(--sindoor);
+  background: var(--bg-surface);
 }
 .cmd-trigger kbd {
   font-size: 0.68rem;
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 2px 6px;
+  border-radius: 5px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .notif-anchor {
@@ -799,11 +995,62 @@ onUnmounted(() => {
 .notif-dropdown {
   position: absolute;
   right: 0;
-  top: 46px;
+  top: 44px;
   width: 320px;
   z-index: 90;
   box-shadow: var(--shadow-lg);
   overflow: hidden;
+}
+
+.utils-dropdown {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  min-width: 214px;
+  padding: 6px;
+  border-radius: 13px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.utils-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.83rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.utils-item:hover {
+  background: var(--bg-inset);
+  color: var(--sindoor);
+}
+.utils-item kbd {
+  margin-left: auto;
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  color: var(--text-muted);
+}
+.utils-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
 }
 
 .notif-head {
@@ -843,11 +1090,122 @@ onUnmounted(() => {
 }
 
 .app-main {
+  position: relative;
   flex: 1;
-  padding: 26px 28px 48px;
+  padding: 24px 28px 48px;
   max-width: 1320px;
   width: 100%;
   margin: 0 auto;
+}
+
+/* Smooth page-turn transition between tabs */
+.page-turn-enter-active {
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.page-turn-leave-active {
+  transition: opacity 120ms ease;
+}
+.page-turn-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.page-turn-leave-to {
+  opacity: 0;
+}
+
+/* Calm In-Workspace Tab Transition Veil */
+.route-veil {
+  position: fixed;
+  top: 64px;
+  left: 268px;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--bg-page) 80%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  transition: left var(--t-base);
+}
+.app-shell.sidebar-collapsed .route-veil {
+  left: 76px;
+}
+.route-veil-card {
+  width: min(340px, 100%);
+  padding: 24px 26px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--border-strong));
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+.rv-halo-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+.rv-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(230, 144, 63, 0.34), rgba(217, 170, 78, 0.08) 70%, transparent);
+  animation: rv-breathe 2.2s ease-in-out infinite;
+}
+.rv-lotus {
+  position: relative;
+  z-index: 1;
+}
+.route-veil-card strong {
+  font-size: 0.96rem;
+  color: var(--text-primary);
+}
+.rv-whisper {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+.rv-track {
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+.rv-bar {
+  height: 100%;
+  width: 48%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, var(--gold), var(--saffron), var(--sindoor), transparent);
+  animation: rv-slide 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.veil-fade-enter-active,
+.veil-fade-leave-active {
+  transition: opacity 180ms ease;
+}
+.veil-fade-enter-from,
+.veil-fade-leave-to {
+  opacity: 0;
+}
+@keyframes rv-breathe {
+  0%, 100% { transform: scale(0.88); opacity: 0.65; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+@keyframes rv-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(230%); }
 }
 
 .sidebar-backdrop {
@@ -858,19 +1216,23 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  border-radius: 99px;
-  border: 1px solid var(--border-strong);
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
   background: var(--bg-inset);
   color: var(--text-primary);
   font-size: 0.8rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all var(--t-fast);
 }
 .focus-pill:hover {
   border-color: var(--gold);
   color: var(--sindoor);
+  background: var(--bg-surface);
 }
 .focus-pill.running {
   background: linear-gradient(135deg, #1b4346 0%, #102a2c 100%);
@@ -967,7 +1329,21 @@ onUnmounted(() => {
     transition: none;
   }
   .topbar {
+    display: flex;
+    justify-content: space-between;
+    height: 56px;
     padding: 0 14px;
+    gap: 10px;
+  }
+  .topbar-brand {
+    display: inline;
+  }
+  .route-veil {
+    top: 56px;
+    left: 0;
+  }
+  .app-shell.sidebar-collapsed .route-veil {
+    left: 0;
   }
   .app-main {
     padding: 18px 16px 40px;
@@ -978,14 +1354,16 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
-  .topbar-route,
-  .topbar-sep {
+  .topbar-route {
     display: none;
   }
   .topbar-actions {
     gap: 6px;
     flex-shrink: 1;
     min-width: 0;
+  }
+  .route-veil {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
   .app-main {
     padding: 16px 12px calc(92px + env(safe-area-inset-bottom, 0px));
@@ -1029,6 +1407,19 @@ onUnmounted(() => {
   }
   .mbn-focus {
     color: var(--peacock);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-halo,
+  .rv-bar {
+    animation: none;
+  }
+  .page-turn-enter-active,
+  .page-turn-leave-active,
+  .veil-fade-enter-active,
+  .veil-fade-leave-active {
+    transition: none;
   }
 }
 

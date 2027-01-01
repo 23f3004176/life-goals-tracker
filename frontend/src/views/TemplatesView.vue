@@ -99,29 +99,30 @@ onMounted(() => app.fetchTemplates())
         <h1>{{ t('templates_title') }}</h1>
         <p>{{ t('templates_sub') }}</p>
       </div>
-      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
-        <input
-          v-model="search"
-          class="input"
-          placeholder="Search blueprints..."
-          aria-label="Search blueprints"
-          style="width: 210px"
-        />
-        <button class="btn btn-peacock btn-sm" @click="showPublish = true">
-          <HeritageIcon name="plus" :size="14" /> Publish Blueprint
+      <button class="btn btn-primary btn-sm" style="flex-shrink: 0" @click="showPublish = true">
+        <HeritageIcon name="plus" :size="15" /> Publish Blueprint
+      </button>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 18px">
+      <input
+        v-model="search"
+        class="input"
+        placeholder="Search blueprints..."
+        aria-label="Search blueprints"
+        style="flex: 1; min-width: 200px"
+      />
+      <div class="tabs-bar">
+        <button class="tab-btn" :class="{ active: pillarFilter === '' }" @click="pillarFilter = ''">All</button>
+        <button
+          v-for="p in PILLARS"
+          :key="p.key"
+          class="tab-btn"
+          :class="{ active: pillarFilter === p.key }"
+          @click="pillarFilter = p.key"
+        >
+          {{ p.label }}
         </button>
-        <div class="tabs-bar">
-          <button class="tab-btn" :class="{ active: pillarFilter === '' }" @click="pillarFilter = ''">All</button>
-          <button
-            v-for="p in PILLARS"
-            :key="p.key"
-            class="tab-btn"
-            :class="{ active: pillarFilter === p.key }"
-            @click="pillarFilter = p.key"
-          >
-            {{ p.label }}
-          </button>
-        </div>
       </div>
     </div>
 

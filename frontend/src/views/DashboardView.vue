@@ -637,7 +637,7 @@ onMounted(load)
           <div>
             <div class="kpi-label">Avg Completion</div>
             <div class="kpi-value">{{ summary.avgProgress || 0 }}%</div>
-            <div class="kpi-sub">{{ summary.overdueGoals || 0 }} needing timeline review</div>
+            <div class="kpi-sub">{{ summary.overdueGoals || 0 }} needing review</div>
           </div>
           <div class="kpi-icon badge-artha"><HeritageIcon name="chart" :size="20" /></div>
         </div>
@@ -645,7 +645,7 @@ onMounted(load)
           <div>
             <div class="kpi-label">Best Sadhana Streak</div>
             <div class="kpi-value">{{ summary.bestStreak || 0 }}d</div>
-            <div class="kpi-sub">{{ summary.journalCount || 0 }} Swadhyaya reflections</div>
+            <div class="kpi-sub">{{ summary.journalCount || 0 }} reflections</div>
           </div>
           <div class="kpi-icon badge-kama"><HeritageIcon name="flame" :size="20" /></div>
         </div>

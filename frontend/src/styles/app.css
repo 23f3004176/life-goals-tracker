@@ -547,21 +547,28 @@
 /* Page Header inside AppShell */
 .page-head {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 16px 20px;
   flex-wrap: wrap;
   margin-bottom: 22px;
 }
 
+.page-head > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
 .page-head h1 {
   font-size: 1.75rem;
+  line-height: 1.2;
 }
 
 .page-head p {
   color: var(--text-secondary);
-  font-size: 0.94rem;
+  font-size: 0.93rem;
   margin-top: 4px;
+  max-width: 640px;
 }
 
 /* Toasts */

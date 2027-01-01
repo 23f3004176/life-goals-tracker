@@ -651,9 +651,6 @@ onUnmounted(() => {
         <h1>{{ t('settings_title') }}</h1>
         <p>{{ t('settings_sub') }}</p>
       </div>
-      <button type="button" class="btn btn-outline btn-sm" @click="openAppTour">
-        <HeritageIcon name="sparkles" :size="14" /> App Preview Tour
-      </button>
     </div>
 
     <div class="sanctuary-layout">

@@ -165,23 +165,22 @@ onMounted(async () => {
         <h1>{{ t('sadhana_title') }}</h1>
         <p>{{ t('sadhana_sub') }}</p>
       </div>
-      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
-        <div class="tabs-bar">
-          <button class="tab-btn" :class="{ active: pillarFilter === '' }" @click="pillarFilter = ''">All</button>
-          <button
-            v-for="p in PILLARS"
-            :key="p.key"
-            class="tab-btn"
-            :class="{ active: pillarFilter === p.key }"
-            @click="pillarFilter = p.key"
-          >
-            {{ p.label }}
-          </button>
-        </div>
-        <button class="btn btn-primary" @click="showForm ? (showForm = false) : openCreate()">
-          <HeritageIcon :name="showForm ? 'x' : 'plus'" :size="16" /> {{ showForm ? 'Close Form' : t('btn_add_ritual') }}
-        </button>
-      </div>
+      <button class="btn btn-primary" style="flex-shrink: 0" @click="showForm ? (showForm = false) : openCreate()">
+        <HeritageIcon :name="showForm ? 'x' : 'plus'" :size="16" /> {{ showForm ? 'Close Form' : t('btn_add_ritual') }}
+      </button>
+    </div>
+
+    <div class="tabs-bar" style="display: inline-flex; max-width: 100%; margin-bottom: 16px">
+      <button class="tab-btn" :class="{ active: pillarFilter === '' }" @click="pillarFilter = ''">All</button>
+      <button
+        v-for="p in PILLARS"
+        :key="p.key"
+        class="tab-btn"
+        :class="{ active: pillarFilter === p.key }"
+        @click="pillarFilter = p.key"
+      >
+        {{ p.label }}
+      </button>
     </div>
 
     <form v-if="showForm" @submit.prevent="saveHabit" class="surface-card card-pad" style="margin-bottom: 20px">

@@ -295,18 +295,20 @@ onMounted(refresh)
     <div class="page-head">
       <div>
         <h1>{{ t('analytics_title') }}</h1>
-        <p>{{ t('analytics_sub') }}</p>
+        <p style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <span>{{ t('analytics_sub') }}</span>
+          <span v-if="data?.timezone" class="badge badge-neutral">{{ data.timezone }}</span>
+          <span v-if="auth.isAdmin && data?.cached" class="badge badge-gold">
+            {{ app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached' }}
+          </span>
+        </p>
       </div>
-      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
-        <span v-if="data?.timezone" class="badge badge-neutral">{{ data.timezone }}</span>
-        <span v-if="auth.isAdmin && data?.cached" class="badge badge-gold">
-          {{ app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached' }}
-        </span>
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0">
         <button class="btn btn-outline btn-sm" :disabled="!corr?.yearPixels?.length" @click="downloadYearPixelsCard">
-          <HeritageIcon name="grid" :size="14" /> Year in Pixels
+          <HeritageIcon name="grid" :size="14" /> Pixels
         </button>
         <button class="btn btn-peacock btn-sm" :disabled="!data" @click="downloadWrappedStoryCard">
-          <HeritageIcon name="download" :size="14" /> 9:16 Story Card
+          <HeritageIcon name="download" :size="14" /> Story Card
         </button>
         <button class="btn btn-outline btn-sm" :disabled="loading" @click="refresh">
           <HeritageIcon name="refresh" :size="14" /> {{ t('btn_refresh') }}

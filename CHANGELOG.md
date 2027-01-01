@@ -4,6 +4,23 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.2.0] — 2027-01-01
+
+### Added
+- **In-Workspace Calm Tab Transition Veil (`AppShell.vue`):** Eliminated the frozen blank gap when switching tabs. Every `/app/*` route click immediately displays a glowing top progress beam plus a serene centered lotus card (`Opening Daily Sadhana…` with a contextual Vedantic whisper and animated progress line), gracefully cross-fades views with `<transition name="page-turn" mode="out-in">`, and holds a calm `240ms` dwell to prevent jarring flicker.
+- **Hover & Focus Route Prefetching (`AppShell.vue`):** Added `prefetchRoute()` on sidebar and mobile bottom-nav `pointerenter` / `focus` events so lazy chunks begin warming before the click lands.
+- **Streamlined Topbar Utilities Menu (`⋯`):** Consolidated secondary controls (`Mute/Enable chimes`, `Keyboard shortcuts (?)`, `App Preview Tour`, and `Public Home Page`) into a clean popover menu with new `more` and `help` icons in `HeritageIcon.vue`.
+- **Unit Test Coverage (`loader.spec.js`):** Added Vitest assertions for the `⋯` utilities popover and the live `route-veil` tab transition dwell & settle flow.
+
+### Improved
+- **Serene 3-Zone *Ekagrata* Topbar (`AppShell.vue`, `LanguagePicker.vue`):** Fixed the `Gurukul Cohorts & Orgs` collision against the language picker by switching to a balanced `1fr / center / 1fr` desktop grid: concise single-line sanctuary title on the left (redundant `"ॐ संकल्प"` shown only on mobile `<= 960px`), centered `Quick Jump ⌘K` command bar, and a calm 5-control `36px`-uniform right cluster (`Focus` · compact `अ` Language picker · `Theme` · `Notifications` · `⋯`).
+- **Unified Cross-View Header & Toolbar Alignment (Gestalt Law of Similarity):**
+  - Standardized `.page-head` in `app.css` (`align-items: flex-start`, `flex: 1 1 260px; min-width: 0`).
+  - Fixed header action wrapping in `SadhanaView` (`+ Add Ritual` top-right, pillar filter tabs below), `JournalView` (compact top-right action buttons + full-width balanced search bar), `AnalyticsView` (timezone pill beside subtitle, aligned `Pixels` / `Story Card` / `Refresh`), and `TemplatesView` (`+ Publish Blueprint` top-right, full-width search + pillar tabs below).
+  - Harmonized `GurukulView` pillar badges from harsh ALL-CAPS to soft capitalized pills; removed the duplicate top-right `App Preview Tour` button in `SettingsView`; tightened `DashboardView` KPI sub-labels to single-line width; aligned `FocusRoomsView` intention input and session select heights (`42px`).
+- **Immediate Route Progress (`App.vue`, `RouteProgress.vue`):** Removed the `80ms` start delay and added a `180ms` fluid settle sweep.
+- **PWA Cache:** Bumped service worker cache to `sankalp-shell-v7`.
+
 ## [5.1.0] — 2027-01-01
 
 ### Added

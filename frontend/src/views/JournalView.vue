@@ -320,15 +320,15 @@ onMounted(async () => {
         <h1>{{ t('journal_title') }}</h1>
         <p>{{ t('journal_sub') }}</p>
       </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex-shrink: 0">
         <button type="button" class="btn btn-outline btn-sm no-print" @click="printAnnualBook">
-          <HeritageIcon name="scroll" :size="14" /> Print Annual Book
+          <HeritageIcon name="print" :size="14" /> Annual Book
         </button>
         <button type="button" class="btn btn-outline btn-sm no-print" @click="exportMarkdown">
-          <HeritageIcon name="download" :size="14" /> {{ t('btn_export_md') }}
+          <HeritageIcon name="download" :size="14" /> .md
         </button>
-        <button class="btn btn-primary no-print" @click="openNew">
-          <HeritageIcon name="plus" :size="16" /> {{ t('btn_new_reflection') }}
+        <button class="btn btn-primary btn-sm no-print" @click="openNew">
+          <HeritageIcon name="plus" :size="15" /> {{ t('btn_new_reflection') }}
         </button>
       </div>
     </div>
@@ -383,12 +383,12 @@ onMounted(async () => {
       <input
         v-model="search"
         class="input"
-        placeholder="Search reflections..."
+        placeholder="Search reflections, gratitude, or lessons..."
         aria-label="Search reflections"
-        style="max-width: 280px"
+        style="flex: 1; min-width: 200px"
         @input="onSearchInput"
       />
-      <select v-model="moodFilter" class="select" style="max-width: 170px" aria-label="Filter by mood" @change="load(1)">
+      <select v-model="moodFilter" class="select" style="width: 170px; flex-shrink: 0" aria-label="Filter by mood" @change="load(1)">
         <option value="">All Moods</option>
         <option v-for="m in moods" :key="m.key" :value="m.key">{{ m.label }}</option>
       </select>

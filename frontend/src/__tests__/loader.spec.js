@@ -135,4 +135,65 @@ describe('v5.1.0 Calm Waiting Experience & Goals Export Dropdown', () => {
 
     wrapper.unmount()
   })
+
+  it('AppShell renders balanced 3-zone topbar utilities menu and smooth route transition veil', async () => {
+    const AppShell = (await import('@/components/Layout/AppShell.vue')).default
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { notifications: [], unreadCount: 0, status: 'ok' } })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/app/dashboard', name: 'dashboard', component: { template: '<div>Dash</div>' }, meta: { title: 'Samiksha — Sankalp' } },
+        { path: '/app/goals', name: 'goals', component: { template: '<div>Goals</div>' }, meta: { title: 'Sankalp Patra — Sankalp' } },
+        { path: '/app/sadhana', name: 'sadhana', component: { template: '<div>Sadhana</div>' }, meta: { title: 'Daily Sadhana — Sankalp' } },
+        { path: '/app/journal', name: 'journal', component: { template: '<div>Journal</div>' } },
+        { path: '/app/rooms', name: 'rooms', component: { template: '<div>Rooms</div>' } },
+        { path: '/app/challenges', name: 'challenges', component: { template: '<div>Challenges</div>' } },
+        { path: '/app/gurukul', name: 'gurukul', component: { template: '<div>Gurukul</div>' } },
+        { path: '/app/templates', name: 'templates', component: { template: '<div>Templates</div>' } },
+        { path: '/app/analytics', name: 'analytics', component: { template: '<div>Analytics</div>' } },
+        { path: '/app/settings', name: 'settings', component: { template: '<div>Settings</div>' } },
+        { path: '/', component: { template: '<div>Home</div>' } },
+        { path: '/login', component: { template: '<div>Login</div>' } }
+      ]
+    })
+    await router.push('/app/dashboard')
+    await router.isReady()
+
+    const wrapper = mount(AppShell, {
+      attachTo: document.body,
+      global: {
+        plugins: [router, createPinia()],
+        stubs: {
+          BrandCrest: true,
+          CommandPalette: true,
+          FocusTimerModal: true,
+          LanguagePicker: true,
+          AppTourModal: true,
+          ShortcutsModal: true
+        }
+      }
+    })
+    await flushPromises()
+
+    // Utilities menu opens and exposes Chimes, Shortcuts, Tour, Home
+    const moreBtn = wrapper.find('button[aria-label="More workspace options"]')
+    expect(moreBtn.exists()).toBe(true)
+    await moreBtn.trigger('click')
+    expect(wrapper.find('.utils-dropdown').exists()).toBe(true)
+    expect(wrapper.findAll('.utils-dropdown [role="menuitem"]').length).toBe(4)
+
+    // Route change shows calm lotus transition veil
+    vi.useFakeTimers()
+    await router.push('/app/sadhana')
+    await flushPromises()
+    expect(wrapper.find('.route-veil').exists()).toBe(true)
+    expect(wrapper.find('.route-veil').text()).toContain('Opening Daily Sadhana')
+
+    // Settles smoothly after calm dwell
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+    expect(wrapper.find('.route-veil').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
 })

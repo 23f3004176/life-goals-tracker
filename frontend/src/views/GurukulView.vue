@@ -421,9 +421,9 @@ async function viewAnalytics(org) {
   gap: 8px;
 }
 .gk-pill, .gk-role {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform: capitalize;
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--gold-soft);
