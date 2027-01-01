@@ -571,7 +571,7 @@ onUnmounted(() => {
             </td>
             <td><span class="badge" :class="`badge-${g.pillar}`">{{ g.pillar }}</span></td>
             <td><span class="badge" :class="`badge-${g.priority}`">{{ g.priority }}</span></td>
-            <td style="text-transform: capitalize">{{ g.status.replace('_', ' ') }}</td>
+            <td style="text-transform: capitalize; white-space: nowrap">{{ g.status.replace('_', ' ') }}</td>
             <td style="min-width: 120px">
               <div style="display: flex; align-items: center; gap: 8px">
                 <div class="progress-track" style="flex: 1"><div class="progress-fill" :class="{ done: g.status === 'completed' }" :style="{ width: g.progress + '%' }"></div></div>

@@ -554,7 +554,7 @@ onMounted(loadAll)
             <textarea v-model="newQuote.meaning" class="textarea" rows="2" placeholder="English meaning..." required></textarea>
             <div class="form-grid-2">
               <input v-model="newQuote.source" class="input" placeholder="Source (e.g., Gita 2.47)" />
-              <select v-model="newQuote.pillar" class="select">
+              <select v-model="newQuote.pillar" class="select" aria-label="Quote pillar">
                 <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
               </select>
             </div>
@@ -582,10 +582,10 @@ onMounted(loadAll)
             <input v-model="newTpl.intention" class="input" placeholder="Guiding intention (Why)" />
             <textarea v-model="newTpl.description" class="textarea" rows="2" placeholder="Detailed description (optional)..."></textarea>
             <div class="form-grid-3">
-              <select v-model="newTpl.pillar" class="select">
+              <select v-model="newTpl.pillar" class="select" aria-label="Blueprint pillar">
                 <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
               </select>
-              <select v-model="newTpl.category" class="select">
+              <select v-model="newTpl.category" class="select" aria-label="Blueprint category">
                 <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
               </select>
               <input v-model.number="newTpl.durationDays" type="number" class="input" min="7" placeholder="Days" />

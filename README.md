@@ -8,8 +8,8 @@
     <a href="https://life-goals-tracker-gamma.vercel.app">
       <img src="https://img.shields.io/badge/Live_Demo-Vercel_%2B_Render-9b2c2c.svg?style=for-the-badge" alt="Live Demo" />
     </a>
-    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v5.3.0">
-      <img src="https://img.shields.io/badge/Release-v5.3.0-b68a2d.svg?style=for-the-badge" alt="Release v5.3.0" />
+    <a href="https://github.com/23f3004176/life-goals-tracker/releases/tag/v5.3.1">
+      <img src="https://img.shields.io/badge/Release-v5.3.1-b68a2d.svg?style=for-the-badge" alt="Release v5.3.1" />
     </a>
   </p>
 
@@ -26,7 +26,7 @@
     <img src="https://img.shields.io/badge/Flask-3.1-143b40.svg?logo=flask&logoColor=white" alt="Flask 3" />
     <img src="https://img.shields.io/badge/PostgreSQL-Neon-336791.svg?logo=postgresql&logoColor=white" alt="PostgreSQL" />
     <img src="https://img.shields.io/badge/Redis-7-9b2c2c.svg?logo=redis&logoColor=white" alt="Redis" />
-    <img src="https://img.shields.io/badge/Celery-5.4-37814a.svg?logo=celery&logoColor=white" alt="Celery" />
+    <img src="https://img.shields.io/badge/Celery-5.7-37814a.svg?logo=celery&logoColor=white" alt="Celery" />
     <img src="https://img.shields.io/badge/PWA-Installable-c86d1f.svg" alt="Installable PWA" />
     <img src="https://img.shields.io/badge/Extension-MV3-174e52.svg" alt="Browser Extension" />
     <img src="https://img.shields.io/badge/Docker-Compose-174e52.svg?logo=docker&logoColor=white" alt="Docker Compose" />
@@ -35,7 +35,7 @@
   <p>
     <a href="https://life-goals-tracker-gamma.vercel.app"><strong>Open Live App</strong></a> •
     <a href="#preview">Preview</a> •
-    <a href="CHANGELOG.md">What's New (v5.3.0)</a> •
+    <a href="CHANGELOG.md">What's New (v5.3.1)</a> •
     <a href="CHANGELOG.md">Changelog</a> •
     <a href="CONTRIBUTING.md">Contributing</a> •
     <a href="SECURITY.md">Security</a> •

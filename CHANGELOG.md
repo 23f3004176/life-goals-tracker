@@ -4,6 +4,13 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.3.1] — 2027-01-01
+
+### Fixed
+- **Admin Console Accessibility (`AdminView.vue`):** Added explicit `aria-label` attributes to all 3 unlabeled `<select>` controls inside the *Wisdom & Blueprints* tab (`Quote pillar`, `Blueprint pillar`, `Blueprint category`).
+- **Goals List Table (`GoalsView.vue`):** Added `white-space: nowrap` on the `STATUS` column cell so `"In Progress"` renders cleanly on a single line.
+- **README Badge Accuracy:** Updated the Celery badge from `5.4` to `5.7` to match `backend/requirements.txt`.
+
 ## [5.3.0] — 2027-01-01
 
 ### Fixed
