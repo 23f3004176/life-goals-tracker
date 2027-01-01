@@ -378,7 +378,7 @@ onUnmounted(() => {
 .ft-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 960;
+  z-index: 1050;
   background: rgba(15, 22, 23, 0.58);
   -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);

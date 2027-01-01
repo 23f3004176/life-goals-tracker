@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api, { extractError } from '@/services/api'
 import { useAppStore, PILLARS } from '@/stores/app'
@@ -89,7 +89,20 @@ function shareBlueprint(tpl) {
   openWhatsAppShare(`Try this Sankalp Blueprint: "${tpl.title}" (${tpl.durationDays} days) — ${url}`)
 }
 
-onMounted(() => app.fetchTemplates())
+function onPublishKeydown(e) {
+  if (e.key === 'Escape' && showPublish.value && !publishing.value) {
+    showPublish.value = false
+  }
+}
+
+onMounted(() => {
+  app.fetchTemplates()
+  window.addEventListener('keydown', onPublishKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onPublishKeydown)
+})
 </script>
 
 <template>
@@ -127,10 +140,10 @@ onMounted(() => app.fetchTemplates())
     </div>
 
     <div v-if="showPublish" class="modal-backdrop" @click.self="showPublish = false">
-      <form class="modal-card" style="max-width: 540px" @submit.prevent="publishBlueprint">
+      <form class="modal-card" role="dialog" aria-modal="true" aria-label="Publish a Creator Blueprint" style="max-width: 540px" @submit.prevent="publishBlueprint">
         <div class="modal-header">
           <h3>Publish a Creator Blueprint</h3>
-          <button type="button" class="icon-btn" @click="showPublish = false"><HeritageIcon name="x" :size="16" /></button>
+          <button type="button" class="icon-btn" aria-label="Close modal" @click="showPublish = false"><HeritageIcon name="x" :size="16" /></button>
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; gap: 10px">
           <div class="field">
@@ -140,13 +153,13 @@ onMounted(() => app.fetchTemplates())
           <div class="form-grid-2">
             <div class="field">
               <label for="bp-pillar">Pillar</label>
-              <select id="bp-pillar" v-model="pubForm.pillar" class="select">
+              <select id="bp-pillar" v-model="pubForm.pillar" class="select" style="height: 42px">
                 <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
               </select>
             </div>
             <div class="field">
               <label for="bp-days">Duration (days)</label>
-              <input id="bp-days" v-model.number="pubForm.durationDays" type="number" min="7" max="365" class="input" />
+              <input id="bp-days" v-model.number="pubForm.durationDays" type="number" min="7" max="365" class="input" style="height: 42px" />
             </div>
           </div>
           <div class="field">

@@ -220,7 +220,7 @@ function submit() {
                 min="0"
                 max="100"
                 :disabled="form.milestones.length > 0"
-                style="accent-color: var(--sindoor); margin-top: 8px"
+                style="accent-color: var(--sindoor); margin-top: 12px"
               />
             </div>
           </div>

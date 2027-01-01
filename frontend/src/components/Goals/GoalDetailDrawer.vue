@@ -231,7 +231,8 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 4px;
 }
-.meta-box span {
+.meta-box span,
+.meta-box label {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;

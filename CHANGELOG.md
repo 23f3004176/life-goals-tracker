@@ -4,6 +4,15 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.3.2] — 2027-01-01
+
+### Fixed
+- **Modal Keyboard Dismissal (`GoalDecomposerModal.vue`, `TemplatesView.vue`):** Wired `Escape` key closing on both the *Smart Plan Decomposer* and *Publish a Creator Blueprint* modals (honoring busy/saving states).
+- **Accessibility (`TemplatesView.vue`):** Added `aria-label="Close modal"` and `role="dialog" aria-modal="true"` to the *Publish a Creator Blueprint* modal, plus uniform `42px` heights on its `Pillar` and `Duration` inputs.
+- **Drawer Stat Label Symmetry (`GoalDetailDrawer.vue`):** Styled `.meta-box label` identically to `.meta-box span` so `STATUS`, `TARGET DATE`, and `PROGRESS` share matching uppercase muted typography.
+- **Focus Timer Layering (`FocusTimerModal.vue`):** Raised `.ft-backdrop` `z-index` from `960` to `1050` so it layers cleanly above `GoalDetailDrawer` (`980`) and standard modals (`1000`).
+- **Form Slider & Select Alignment (`GoalFormModal.vue`, `GoalDecomposerModal.vue`):** Vertically centered the `Progress` range slider with sibling inputs and matched the `Time Horizon` select height to `40px`.
+
 ## [5.3.1] — 2027-01-01
 
 ### Fixed

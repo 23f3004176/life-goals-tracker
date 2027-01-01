@@ -1,15 +1,34 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import api, { extractError } from '@/services/api'
 import { useGoalsStore } from '@/stores/goals'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAppStore, PILLARS } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 
-defineProps({
+const props = defineProps({
   open: { type: Boolean, default: false }
 })
 const emit = defineEmits(['close', 'adopted'])
+
+function onKeydown(e) {
+  if (e.key === 'Escape' && props.open && !adopting.value) {
+    resetAndClose()
+  }
+}
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) window.addEventListener('keydown', onKeydown)
+    else window.removeEventListener('keydown', onKeydown)
+  },
+  { immediate: true }
+)
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+})
 
 const goalsStore = useGoalsStore()
 const ws = useWorkspaceStore()
@@ -128,7 +147,7 @@ function resetAndClose() {
         <div class="dec-controls">
           <div class="field" style="max-width: 170px">
             <label for="dec-dur">Time Horizon</label>
-            <select id="dec-dur" v-model.number="durationDays" class="select">
+            <select id="dec-dur" v-model.number="durationDays" class="select" style="height: 40px">
               <option :value="21">21 days</option>
               <option :value="40">40 days</option>
               <option :value="90">90 days</option>
