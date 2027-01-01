@@ -1185,7 +1185,7 @@ onUnmounted(() => {
               <a :href="docsUrl" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Open API Docs →</a>
             </div>
             <form @submit.prevent="createPat" class="inline-form">
-              <input v-model="newTokenLabel" class="input" placeholder="Token label (e.g., Raycast, CLI)" style="flex: 1; min-width: 160px" />
+              <input v-model="newTokenLabel" class="input" placeholder="Token label (e.g., Raycast, CLI)" aria-label="Personal access token label" style="flex: 1; min-width: 160px" />
               <button type="submit" class="btn btn-primary btn-sm" :disabled="patBusy || newTokenLabel.trim().length < 2">
                 {{ patBusy ? 'Creating...' : 'Create Token' }}
               </button>

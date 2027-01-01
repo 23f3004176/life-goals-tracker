@@ -302,7 +302,7 @@ function downloadStoryCard() {
       </div>
 
       <div class="q-meta">
-        <span class="badge" :class="`badge-${QUESTIONS[step].key}`">{{ QUESTIONS[step].label }}</span>
+        <span class="badge" :class="`badge-${QUESTIONS[step].key}`" style="text-transform: none">{{ QUESTIONS[step].label }}</span>
         <span class="sanskrit q-dev">{{ QUESTIONS[step].devanagari }}</span>
       </div>
       <p class="q-prompt editorial-serif">{{ QUESTIONS[step].prompt }}</p>

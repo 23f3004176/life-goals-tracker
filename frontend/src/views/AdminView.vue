@@ -383,7 +383,7 @@ onMounted(loadAll)
           <div>
             <div class="kpi-label">Total Aspirants</div>
             <div class="kpi-value">{{ overview.metrics.totalUsers }}</div>
-            <div class="kpi-sub">{{ overview.metrics.activeUsers }} active · {{ overview.metrics.adminUsers }} admins</div>
+            <div class="kpi-sub">{{ overview.metrics.activeUsers }} active · {{ overview.metrics.adminUsers }} {{ overview.metrics.adminUsers === 1 ? 'admin' : 'admins' }}</div>
           </div>
           <div class="kpi-icon badge-moksha"><HeritageIcon name="users" :size="20" /></div>
         </div>
@@ -426,7 +426,7 @@ onMounted(loadAll)
                 color: `var(--pillar-${p.key})`,
                 count: cnt,
                 avgProgress: share,
-                metaText: `${cnt} goals (${share}% share)`
+                metaText: `${cnt} ${cnt === 1 ? 'goal' : 'goals'} (${share}% share)`
               }
             })"
           />
@@ -761,6 +761,14 @@ onMounted(loadAll)
 </template>
 
 <style scoped>
+.tabs-bar {
+  gap: 4px;
+}
+.tabs-bar .tab-btn {
+  padding: 7px 11px;
+  font-size: 0.81rem;
+  white-space: nowrap;
+}
 .admin-two {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

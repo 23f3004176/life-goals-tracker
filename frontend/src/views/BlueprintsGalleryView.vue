@@ -112,6 +112,7 @@ onMounted(loadBlueprints)
           v-model="search"
           class="input"
           placeholder="Search blueprints (UPSC, fitness, coding, mindfulness...)"
+          aria-label="Search blueprints"
           @keyup.enter="loadBlueprints"
         />
         <select v-model="pillar" class="input" @change="loadBlueprints" aria-label="Filter by pillar">

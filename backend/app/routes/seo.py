@@ -38,6 +38,9 @@ def dynamic_sitemap():
         f"{base}/tools/pomodoro-tanpura",
         f"{base}/privacy",
         f"{base}/terms",
+        f"{base}/security",
+        f"{base}/roadmap",
+        f"{base}/status",
         f"{base}/changelog",
     ]
     for city in INDIAN_CITIES:

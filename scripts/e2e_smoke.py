@@ -64,6 +64,7 @@ def main():
     )
     console_errors = []
     page_errors = []
+    failed_responses = []
 
     try:
         wait_for_server(f"{BASE}/api/health")
@@ -81,6 +82,12 @@ def main():
                 else None,
             )
             page.on("pageerror", lambda err: page_errors.append(str(err)))
+            page.on(
+                "response",
+                lambda resp: failed_responses.append(f"{resp.status} {resp.request.method} {resp.url}")
+                if resp.status >= 400
+                else None,
+            )
 
             # 1. Landing page, Purushartha Quiz (no login) & themed 404 route
             page.goto(f"{BASE}/", wait_until="networkidle")
@@ -277,7 +284,7 @@ def main():
             browser.close()
 
         assert not page_errors, f"Page errors: {page_errors}"
-        assert not console_errors, f"Console errors: {console_errors}"
+        assert not console_errors, f"Console errors: {console_errors} | HTTP>=400: {failed_responses}"
         print("\nALL E2E CHECKS PASSED WITH 0 CONSOLE / PAGE ERRORS!")
     finally:
         proc.terminate()

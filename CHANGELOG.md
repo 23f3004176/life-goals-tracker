@@ -4,6 +4,15 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.0.4] — 2027-01-01
+
+### Fixed
+- **Undefined `--bg-surface-muted` CSS Variable:** Defined `--bg-surface-muted: var(--bg-inset)` in `theme.css`, restoring muted surface card contrast across `GuestWorkspaceView`, `PurusharthaQuiz`, `SoundscapeMixer`, `GoalDecomposerModal`, `AnalyticsView`, and `ChallengesView` in both light and dark modes.
+- **Guest Workspace Mobile Overflow:** Fixed the `38px` horizontal overflow on `360×800` in `GuestWorkspaceView.vue` (`flex-wrap`, compact header crest/pills, proper container side padding).
+- **Admin Console Craft:** Fixed singular/plural wording (`1 admin`, `1 goal`), tightened `.tabs-bar .tab-btn` padding so all 8 tabs fit cleanly on a single row at `1280px`, and trimmed `1.5px` off sidebar `.nav-item` vertical padding so even Admin's 11-item sidebar fits on `1280×720` with zero clipping.
+- **Accessibility & Badge Polish:** Added `aria-label` attributes to every remaining unlabeled input/checkbox/icon button across `GuestWorkspaceView`, `BlueprintsGalleryView`, `GurukulView`, and `SettingsView` (PAT label); fixed natural casing on `PurusharthaQuiz` pillar badges; merged duplicate `"Toggle sidebar rail"` rows in `ShortcutsModal` via `shortcuts.js`.
+- **SEO & PWA Cache:** Added `/security`, `/roadmap`, and `/status` to dynamic `sitemap.xml` (`seo.py`) and bumped service worker cache to `sankalp-shell-v5`.
+
 ## [5.0.3] — 2027-01-01
 
 ### Improved

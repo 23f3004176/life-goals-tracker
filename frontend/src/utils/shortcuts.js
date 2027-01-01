@@ -25,8 +25,7 @@ export const SHORTCUT_GROUPS = [
     items: [
       { keys: ['?'], label: 'Show keyboard shortcuts guide' },
       { keys: ['⌘/Ctrl', 'K'], label: 'Quick command palette' },
-      { keys: ['⌘/Ctrl', 'B'], label: 'Toggle sidebar rail' },
-      { keys: ['['], label: 'Toggle sidebar rail' },
+      { keys: ['⌘/Ctrl+B', '['], label: 'Toggle sidebar rail' },
       { keys: ['f'], label: 'Toggle Dhyana Focus Timer' },
       { keys: ['t'], label: 'Toggle Light / Dark theme' },
       { keys: ['m'], label: 'Mute / unmute chimes' },

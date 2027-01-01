@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sankalp-shell-v4'
+const CACHE_NAME = 'sankalp-shell-v5'
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png']
 
 self.addEventListener('install', (event) => {

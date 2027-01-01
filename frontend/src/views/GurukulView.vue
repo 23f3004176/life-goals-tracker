@@ -182,8 +182,8 @@ async function viewAnalytics(org) {
       <!-- COHORTS TAB -->
       <section v-if="activeTab === 'cohorts'">
         <div class="gk-toolbar">
-          <input v-model="searchQuery" type="search" class="input" placeholder="Search cohorts or mentors…" @input="fetchCohorts" />
-          <select v-model="pillarFilter" class="input" style="max-width: 180px" @change="fetchCohorts">
+          <input v-model="searchQuery" type="search" class="input" placeholder="Search cohorts or mentors…" aria-label="Search cohorts or mentors" @input="fetchCohorts" />
+          <select v-model="pillarFilter" class="input" style="max-width: 180px" aria-label="Filter cohorts by pillar" @change="fetchCohorts">
             <option value="">All Pillars</option>
             <option value="dharma">Dharma</option>
             <option value="artha">Artha</option>

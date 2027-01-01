@@ -17,6 +17,7 @@
   --bg-surface: #fffdf8;
   --bg-surface-elevated: #ffffff;
   --bg-inset: #f6eedf;
+  --bg-surface-muted: var(--bg-inset);
   --bg-hero-deep: #143b40;
   --bg-hero-deep-2: #0e2a2e;
   --bg-sidebar: #143b40;

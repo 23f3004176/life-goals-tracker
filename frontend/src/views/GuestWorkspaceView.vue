@@ -86,10 +86,10 @@ function bumpGoal(g) {
   <div class="guest-page">
     <header class="guest-nav">
       <div class="container guest-nav-inner">
-        <router-link to="/"><BrandCrest :size="36" /></router-link>
-        <div style="display: flex; gap: 8px; align-items: center">
-          <span class="badge badge-gold">Guest Mode · Local Only</span>
-          <router-link to="/register" class="btn btn-primary btn-sm">Sync Free Account</router-link>
+        <router-link to="/"><BrandCrest :size="34" :show-sub="false" /></router-link>
+        <div class="guest-nav-actions">
+          <span class="badge badge-gold guest-mode-pill">Guest Mode</span>
+          <router-link to="/register" class="btn btn-primary btn-sm">Sync Free</router-link>
         </div>
       </div>
     </header>
@@ -111,14 +111,27 @@ function bumpGoal(g) {
           </div>
           <ul class="g-list">
             <li v-for="h in state.habits" :key="h.id" class="g-row" @click="toggleHabit(h)">
-              <input type="checkbox" :checked="h.doneDates.includes(today)" @change.stop="toggleHabit(h)" />
+              <input
+                type="checkbox"
+                :aria-label="`Mark ${h.title} complete`"
+                :checked="h.doneDates.includes(today)"
+                @change.stop="toggleHabit(h)"
+              />
               <span :class="{ done: h.doneDates.includes(today) }">{{ h.title }}</span>
               <span class="badge" :class="`badge-${h.pillar}`">{{ h.pillar }}</span>
             </li>
           </ul>
           <form class="g-add" @submit.prevent="addHabit">
-            <input v-model="newHabit" class="input" placeholder="Add a daily ritual..." maxlength="80" />
-            <button class="btn btn-primary btn-sm" type="submit"><HeritageIcon name="plus" :size="14" /></button>
+            <input
+              v-model="newHabit"
+              class="input"
+              placeholder="Add a daily ritual..."
+              aria-label="Add a daily ritual"
+              maxlength="80"
+            />
+            <button class="btn btn-primary btn-sm" type="submit" aria-label="Add daily ritual">
+              <HeritageIcon name="plus" :size="14" />
+            </button>
           </form>
         </section>
 
@@ -141,8 +154,16 @@ function bumpGoal(g) {
             </div>
           </div>
           <form class="g-add" @submit.prevent="addGoal">
-            <input v-model="newGoal" class="input" placeholder="Add a personal goal..." maxlength="100" />
-            <button class="btn btn-peacock btn-sm" type="submit"><HeritageIcon name="plus" :size="14" /></button>
+            <input
+              v-model="newGoal"
+              class="input"
+              placeholder="Add a personal goal..."
+              aria-label="Add a personal goal"
+              maxlength="100"
+            />
+            <button class="btn btn-peacock btn-sm" type="submit" aria-label="Add personal goal">
+              <HeritageIcon name="plus" :size="14" />
+            </button>
           </form>
         </section>
       </div>
@@ -156,14 +177,23 @@ function bumpGoal(g) {
   border-bottom: 1px solid var(--border);
 }
 .guest-nav-inner {
-  height: 66px;
+  min-height: 64px;
+  padding-top: 8px;
+  padding-bottom: 8px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.guest-nav-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
 }
 .guest-body {
-  padding: 28px 0 48px;
+  padding: 28px 20px 48px;
 }
 .guest-banner {
   display: flex;

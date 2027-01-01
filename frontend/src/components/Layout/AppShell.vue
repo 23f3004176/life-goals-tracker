@@ -529,8 +529,8 @@ onUnmounted(() => {
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 10px;
+  gap: 1px;
+  margin-top: 8px;
   scrollbar-width: none;
 }
 
@@ -543,7 +543,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 7px 11px;
+  padding: 5.5px 11px;
   border-radius: 11px;
   color: #d6ccba;
   border: 1px solid transparent;
