@@ -11,6 +11,7 @@ import ConfirmModal from '@/components/Common/ConfirmModal.vue'
 import CelebrationBurst from '@/components/Common/CelebrationBurst.vue'
 import RouteProgress from '@/components/Common/RouteProgress.vue'
 import PwaInstallPrompt from '@/components/Common/PwaInstallPrompt.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 
 const router = useRouter()
 const app = useAppStore()
@@ -136,10 +137,7 @@ onUnmounted(() => {
   </div>
   <template v-else>
     <transition name="wakeup-fade">
-      <div v-if="wakingServer" class="wakeup-banner" role="status" aria-live="polite">
-        <span class="wakeup-spinner"></span>
-        <span>Waking up Sankalp server… first load after rest can take up to 50s.</span>
-      </div>
+      <SankalpLoader v-if="wakingServer" variant="wakeup" />
     </transition>
     <router-view />
     <ToastStack />
@@ -150,44 +148,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.wakeup-banner {
-  position: fixed;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 950;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 18px;
-  border-radius: 99px;
-  background: var(--bg-hero-deep);
-  color: #fff6e5;
-  border: 1px solid rgba(217, 170, 78, 0.55);
-  box-shadow: var(--shadow-lg);
-  font-size: 0.84rem;
-  font-weight: 600;
-  max-width: calc(100vw - 32px);
-}
-@media (max-width: 768px) {
-  .wakeup-banner {
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-  }
-}
-.wakeup-spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid rgba(240, 202, 114, 0.35);
-  border-top-color: #f0ca72;
-  border-radius: 50%;
-  flex-shrink: 0;
-  animation: wkspin 0.8s linear infinite;
-}
-@keyframes wkspin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .wakeup-fade-enter-active,
 .wakeup-fade-leave-active {
   transition: opacity 0.25s ease, transform 0.25s ease;
@@ -195,7 +155,7 @@ onUnmounted(() => {
 .wakeup-fade-enter-from,
 .wakeup-fade-leave-to {
   opacity: 0;
-  transform: translate(-50%, 10px);
+  transform: translateY(10px);
 }
 .error-boundary {
   min-height: 100vh;

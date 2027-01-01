@@ -7,6 +7,7 @@ import { useAppStore, PILLARS } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import Charts from '@/components/Common/Charts.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { shareOrDownloadCanvas } from '@/utils/share'
 import { track } from '@/utils/telemetry'
 import { t } from '@/utils/i18n'
@@ -313,13 +314,11 @@ onMounted(refresh)
       </div>
     </div>
 
-    <div v-if="!data || loading" role="status" aria-label="Loading analytics" style="display: flex; flex-direction: column; gap: 16px">
-      <div class="skeleton" style="height: 132px; border-radius: 18px"></div>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px">
-        <div class="skeleton" style="height: 220px; border-radius: 16px"></div>
-        <div class="skeleton" style="height: 220px; border-radius: 16px"></div>
-      </div>
-    </div>
+    <SankalpLoader
+      v-if="!data || loading"
+      variant="dashboard"
+      title="Gathering Drishti insights…"
+    />
 
     <template v-else>
       <!-- Tapasya Rank Journey & Deep Focus Stats -->

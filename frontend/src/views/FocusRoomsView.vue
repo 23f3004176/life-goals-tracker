@@ -4,6 +4,7 @@ import api, { extractError } from '@/services/api'
 import { useAppStore } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import SoundscapeMixer from '@/components/Common/SoundscapeMixer.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { celebrate } from '@/utils/celebrate'
 import { playTempleBell } from '@/utils/soundscape'
 import { acquireWakeLock, releaseWakeLock } from '@/utils/wakeLock'
@@ -271,9 +272,12 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-if="loading && !rooms.length" class="rooms-grid" role="status" aria-label="Loading co-focus rooms">
-      <div v-for="n in 4" :key="n" class="skeleton" style="height: 175px; border-radius: 16px"></div>
-    </div>
+    <SankalpLoader
+      v-if="loading && !rooms.length"
+      variant="cards"
+      :count="4"
+      title="Entering Dhyana Sabha…"
+    />
     <div v-else class="rooms-grid">
       <article v-for="room in rooms" :key="room.slug" class="surface-card card-pad room-card">
         <div class="room-top">

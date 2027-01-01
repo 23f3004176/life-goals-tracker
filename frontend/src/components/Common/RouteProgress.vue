@@ -20,25 +20,29 @@ defineProps({
   z-index: 9999;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 180ms ease;
+  background: rgba(182, 138, 45, 0.14);
+  transition: opacity 220ms ease;
 }
 .route-progress.active {
   opacity: 1;
 }
 .route-bar {
   height: 100%;
-  width: 60%;
-  background: linear-gradient(90deg, var(--gold), var(--saffron), var(--sindoor));
-  animation: route-slide 1.1s ease-in-out infinite;
+  width: 48%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, var(--gold), var(--saffron), var(--sindoor), transparent);
+  box-shadow: 0 0 10px rgba(217, 170, 78, 0.55);
+  animation: route-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 @keyframes route-slide {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(220%); }
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(240%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .route-bar {
     animation: none;
     width: 100%;
+    background: var(--gold);
   }
 }
 </style>

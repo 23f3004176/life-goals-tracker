@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { extractError } from '@/services/api'
 import { celebrate } from '@/utils/celebrate'
@@ -12,6 +12,7 @@ import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
 import GoalDetailDrawer from '@/components/Goals/GoalDetailDrawer.vue'
 import GoalDecomposerModal from '@/components/Goals/GoalDecomposerModal.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { t } from '@/utils/i18n'
 
 const route = useRoute()
@@ -25,8 +26,20 @@ const showDecomposer = ref(false)
 const editingGoal = ref(null)
 const selectedGoalId = ref(null)
 const showExports = ref(false)
+const exportMenuOpen = ref(false)
+const exportMenuRef = ref(null)
 const draggingGoalId = ref(null)
 const dragOverCol = ref(null)
+
+function onExportDocClick(e) {
+  if (exportMenuOpen.value && exportMenuRef.value && !exportMenuRef.value.contains(e.target)) {
+    exportMenuOpen.value = false
+  }
+}
+function runExport(fn) {
+  exportMenuOpen.value = false
+  fn()
+}
 
 const selectedGoal = computed(() =>
   goalsStore.goals.find((g) => g.id === selectedGoalId.value) || null
@@ -327,7 +340,15 @@ async function exportCalendar() {
   }
 }
 
+function onExportKeydown(e) {
+  if (e.key === 'Escape' && exportMenuOpen.value) {
+    exportMenuOpen.value = false
+  }
+}
+
 onMounted(async () => {
+  document.addEventListener('click', onExportDocClick)
+  window.addEventListener('keydown', onExportKeydown)
   try {
     await goalsStore.fetchGoals()
     await goalsStore.fetchExportJobs()
@@ -350,6 +371,11 @@ onMounted(async () => {
     app.toast(extractError(err, 'Could not load goals.'), 'error')
   }
 })
+
+onUnmounted(() => {
+  document.removeEventListener('click', onExportDocClick)
+  window.removeEventListener('keydown', onExportKeydown)
+})
 </script>
 
 <template>
@@ -359,22 +385,35 @@ onMounted(async () => {
         <h1>{{ t('goals_title') }}</h1>
         <p>{{ t('goals_sub') }}</p>
       </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap" class="no-print">
-        <button class="btn btn-outline btn-sm" @click="exportInstant('csv')">
-          <HeritageIcon name="download" :size="15" /> CSV
-        </button>
-        <button class="btn btn-outline btn-sm" @click="exportInstant('json')">
-          <HeritageIcon name="download" :size="15" /> JSON
-        </button>
-        <button class="btn btn-outline btn-sm" @click="exportCalendar" title="Export Calendar (.ics)">
-          <HeritageIcon name="calendar" :size="15" /> .ics
-        </button>
-        <button class="btn btn-outline btn-sm" @click="queueAsyncExport">
-          <HeritageIcon name="server" :size="15" /> Background CSV
-        </button>
-        <button class="btn btn-outline btn-sm" @click="printPage" title="Print Report" aria-label="Print Report">
-          <HeritageIcon name="print" :size="15" />
-        </button>
+      <div class="goals-head-actions no-print">
+        <div ref="exportMenuRef" class="export-dropdown-wrap">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            aria-haspopup="menu"
+            :aria-expanded="exportMenuOpen"
+            @click="exportMenuOpen = !exportMenuOpen"
+          >
+            <HeritageIcon name="download" :size="15" /> Export ▾
+          </button>
+          <div v-if="exportMenuOpen" class="export-menu surface-card" role="menu">
+            <button type="button" role="menuitem" class="export-menu-item" @click="runExport(() => exportInstant('csv'))">
+              <HeritageIcon name="download" :size="14" /> Download CSV
+            </button>
+            <button type="button" role="menuitem" class="export-menu-item" @click="runExport(() => exportInstant('json'))">
+              <HeritageIcon name="download" :size="14" /> Download JSON
+            </button>
+            <button type="button" role="menuitem" class="export-menu-item" @click="runExport(exportCalendar)">
+              <HeritageIcon name="calendar" :size="14" /> Calendar (.ics)
+            </button>
+            <button type="button" role="menuitem" class="export-menu-item" @click="runExport(queueAsyncExport)">
+              <HeritageIcon name="server" :size="14" /> Background CSV Job
+            </button>
+            <button type="button" role="menuitem" class="export-menu-item" @click="runExport(printPage)">
+              <HeritageIcon name="print" :size="14" /> Print Report
+            </button>
+          </div>
+        </div>
         <button class="btn btn-peacock btn-sm" @click="showDecomposer = true">
           <HeritageIcon name="sparkles" :size="15" /> Smart Plan
         </button>
@@ -407,79 +446,84 @@ onMounted(async () => {
       </div>
     </div>
 
-    <!-- Toolbar: Search, Filters & View Toggle -->
+    <!-- Organized 2-Row Toolbar: Primary Search + View Switcher / Secondary Filters -->
     <div class="surface-card filter-bar no-print">
-      <div class="search-wrap">
-        <HeritageIcon name="search" :size="16" />
-        <input
-          v-model="goalsStore.filters.search"
-          class="search-input"
-          placeholder="Search titles, intentions, or tags..."
-          aria-label="Search goals"
-        />
+      <div class="filter-row-top">
+        <div class="search-wrap">
+          <HeritageIcon name="search" :size="16" />
+          <input
+            v-model="goalsStore.filters.search"
+            class="search-input"
+            placeholder="Search titles, intentions, or tags..."
+            aria-label="Search goals"
+          />
+        </div>
+        <button v-if="hasActiveFilters" class="btn btn-ghost btn-sm" @click="clearFilters">
+          Reset
+        </button>
+        <div class="view-switch">
+          <button :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'" title="Grid View" aria-label="Grid View">
+            <HeritageIcon name="grid" :size="15" />
+          </button>
+          <button :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" title="List View" aria-label="List View">
+            <HeritageIcon name="list" :size="15" />
+          </button>
+          <button :class="{ active: viewMode === 'kanban' }" @click="viewMode = 'kanban'" title="Kanban Board" aria-label="Kanban Board">
+            <HeritageIcon name="kanban" :size="15" />
+          </button>
+        </div>
       </div>
 
-      <select v-model="goalsStore.filters.pillar" class="select f-sel" aria-label="Filter by pillar">
-        <option value="">All Pillars</option>
-        <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
-      </select>
+      <div class="filter-row-chips">
+        <select v-model="goalsStore.filters.pillar" class="select f-sel" aria-label="Filter by pillar">
+          <option value="">All Pillars</option>
+          <option v-for="p in PILLARS" :key="p.key" :value="p.key">{{ p.label }}</option>
+        </select>
 
-      <select v-model="goalsStore.filters.category" class="select f-sel" aria-label="Filter by category">
-        <option value="">All Categories</option>
-        <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c.charAt(0).toUpperCase() + c.slice(1) }}</option>
-      </select>
+        <select v-model="goalsStore.filters.status" class="select f-sel" aria-label="Filter by status">
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="in_progress">In Progress</option>
+          <option value="paused">Paused</option>
+          <option value="completed">Completed</option>
+        </select>
 
-      <select v-model="goalsStore.filters.priority" class="select f-sel" aria-label="Filter by priority">
-        <option value="">All Priorities</option>
-        <option value="high">High</option>
-        <option value="medium">Medium</option>
-        <option value="low">Low</option>
-      </select>
+        <select v-model="goalsStore.filters.priority" class="select f-sel" aria-label="Filter by priority">
+          <option value="">All Priorities</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
 
-      <select v-model="goalsStore.filters.status" class="select f-sel" aria-label="Filter by status">
-        <option value="">All Statuses</option>
-        <option value="active">Active</option>
-        <option value="in_progress">In Progress</option>
-        <option value="paused">Paused</option>
-        <option value="completed">Completed</option>
-      </select>
+        <select v-model="goalsStore.filters.category" class="select f-sel" aria-label="Filter by category">
+          <option value="">All Categories</option>
+          <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c.charAt(0).toUpperCase() + c.slice(1) }}</option>
+        </select>
 
-      <select v-model="goalsStore.filters.sort" class="select f-sel" aria-label="Sort goals">
-        <option value="newest">Recently Updated</option>
-        <option value="deadline">Nearest Deadline</option>
-        <option value="priority">Highest Priority</option>
-        <option value="progress_desc">Progress: High → Low</option>
-        <option value="progress_asc">Progress: Low → High</option>
-      </select>
+        <select v-model="goalsStore.filters.sort" class="select f-sel" aria-label="Sort goals">
+          <option value="newest">Recently Updated</option>
+          <option value="deadline">Nearest Deadline</option>
+          <option value="priority">Highest Priority</option>
+          <option value="progress_desc">Progress: High → Low</option>
+          <option value="progress_asc">Progress: Low → High</option>
+        </select>
 
-      <button
-        class="btn btn-sm"
-        :class="goalsStore.filters.overdue ? 'btn-danger' : 'btn-outline'"
-        @click="goalsStore.filters.overdue = !goalsStore.filters.overdue"
-      >
-        Overdue
-      </button>
-
-      <button v-if="hasActiveFilters" class="btn btn-ghost btn-sm" @click="clearFilters">
-        Reset
-      </button>
-
-      <div class="view-switch">
-        <button :class="{ active: viewMode === 'grid' }" @click="viewMode = 'grid'" title="Grid View" aria-label="Grid View">
-          <HeritageIcon name="grid" :size="15" />
-        </button>
-        <button :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" title="List View" aria-label="List View">
-          <HeritageIcon name="list" :size="15" />
-        </button>
-        <button :class="{ active: viewMode === 'kanban' }" @click="viewMode = 'kanban'" title="Kanban Board" aria-label="Kanban Board">
-          <HeritageIcon name="kanban" :size="15" />
+        <button
+          class="btn btn-sm"
+          :class="goalsStore.filters.overdue ? 'btn-danger' : 'btn-outline'"
+          @click="goalsStore.filters.overdue = !goalsStore.filters.overdue"
+        >
+          Overdue
         </button>
       </div>
     </div>
 
-    <div v-if="goalsStore.loading" class="goals-grid" role="status" aria-label="Loading goals">
-      <div v-for="n in 6" :key="n" class="skeleton" style="height: 190px; border-radius: 16px"></div>
-    </div>
+    <SankalpLoader
+      v-if="goalsStore.loading"
+      variant="cards"
+      :count="6"
+      title="Arranging your Sankalp Patra…"
+    />
 
     <EmptyState
       v-else-if="!goalsStore.goals.length"
@@ -665,6 +709,48 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.goals-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.export-dropdown-wrap {
+  position: relative;
+}
+.export-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 205px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.export-menu-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.export-menu-item:hover {
+  background: var(--bg-inset);
+  color: var(--sindoor);
+}
 .export-panel {
   margin-bottom: 16px;
 }
@@ -685,11 +771,24 @@ onMounted(async () => {
 }
 .filter-bar {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+}
+.filter-row-top {
+  display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 12px 14px;
-  margin-bottom: 18px;
+}
+.filter-row-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
 }
 .search-wrap {
   display: flex;
@@ -715,8 +814,8 @@ onMounted(async () => {
 .f-sel {
   width: auto;
   min-width: 104px;
-  padding: 7px 26px 7px 9px;
-  font-size: 0.81rem;
+  padding: 6px 26px 6px 9px;
+  font-size: 0.8rem;
 }
 .view-switch {
   display: inline-flex;

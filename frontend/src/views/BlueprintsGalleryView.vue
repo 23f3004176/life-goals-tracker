@@ -5,6 +5,7 @@ import api, { extractError } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -128,9 +129,12 @@ onMounted(loadBlueprints)
         <button type="button" class="btn btn-outline" @click="loadBlueprints">Search</button>
       </section>
 
-      <div v-if="loading" class="bp-grid">
-        <div v-for="n in 6" :key="n" class="bp-card skeleton" style="height: 220px"></div>
-      </div>
+      <SankalpLoader
+        v-if="loading"
+        variant="cards"
+        :count="6"
+        title="Curating community blueprints…"
+      />
 
       <div v-else-if="!blueprints.length" class="empty-card">
         <h3>No blueprints matched your filters</h3>

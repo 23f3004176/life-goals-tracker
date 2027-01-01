@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import api, { resolveApiUrl } from '@/services/api'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import LanguagePicker from '@/components/Common/LanguagePicker.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { shareText } from '@/utils/share'
 import { useAppStore } from '@/stores/app'
 
@@ -52,7 +53,11 @@ onMounted(async () => {
     </header>
 
     <main class="container up-main">
-      <div v-if="loading" class="skeleton" style="height: 240px; border-radius: 18px"></div>
+      <SankalpLoader
+        v-if="loading"
+        variant="dashboard"
+        title="Opening aspirant profile…"
+      />
       <div v-else-if="error" class="surface-card card-pad" style="text-align: center">
         <h2>{{ error }}</h2>
         <p style="color: var(--text-muted); margin: 8px 0 16px">Only non-private showcase stats are shared on public profiles.</p>

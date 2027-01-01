@@ -8,6 +8,7 @@ import { useGoalsStore } from '@/stores/goals'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import LanguagePicker from '@/components/Common/LanguagePicker.vue'
 import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { isSoundEnabled, setSoundEnabled, playChime } from '@/utils/celebrate'
 import { areShortcutsEnabled, setShortcutsEnabled } from '@/utils/shortcuts'
 import { t } from '@/utils/i18n'
@@ -711,10 +712,11 @@ onUnmounted(() => {
           </span>
         </header>
 
-        <div v-if="loadingInitial" class="skeleton-stack" role="status" aria-label="Loading settings">
-          <div class="skeleton" style="height: 220px; border-radius: 16px"></div>
-          <div class="skeleton" style="height: 120px; border-radius: 16px"></div>
-        </div>
+        <SankalpLoader
+          v-if="loadingInitial"
+          variant="split"
+          title="Loading your sanctuaries…"
+        />
 
         <!-- TAB 1: IDENTITY & RHYTHM (Swatva) -->
         <div v-else-if="activeTab === 'identity'" class="tab-stack">

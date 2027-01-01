@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { celebrate } from '@/utils/celebrate'
 import { t } from '@/utils/i18n'
 
@@ -240,9 +241,12 @@ onMounted(() => {
 
     <!-- Tab 1: Vrata Challenges -->
     <template v-if="tab === 'vrata'">
-      <div v-if="loadingChallenges" class="vrata-grid" role="status" aria-label="Loading challenges">
-        <div v-for="n in 4" :key="n" class="skeleton" style="height: 195px; border-radius: 16px"></div>
-      </div>
+      <SankalpLoader
+        v-if="loadingChallenges"
+        variant="cards"
+        :count="4"
+        title="Loading Vrata challenges…"
+      />
       <div v-else class="vrata-grid">
         <article v-for="ch in challenges" :key="ch.slug" class="surface-card card-pad vrata-card">
           <div class="vrata-top">
@@ -312,9 +316,12 @@ onMounted(() => {
         </form>
       </div>
 
-      <div v-if="loadingCircles" class="circles-stack" role="status" aria-label="Loading circles">
-        <div v-for="n in 2" :key="n" class="skeleton" style="height: 150px; border-radius: 16px"></div>
-      </div>
+      <SankalpLoader
+        v-if="loadingCircles"
+        variant="cards"
+        :count="2"
+        title="Loading Sangha circles…"
+      />
       <EmptyState
         v-else-if="!circles.length"
         icon="users"

@@ -10,6 +10,7 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import SadhanaHeatmap from '@/components/Common/SadhanaHeatmap.vue'
 import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { t } from '@/utils/i18n'
 
 const router = useRouter()
@@ -272,9 +273,11 @@ onMounted(async () => {
       />
     </div>
 
-    <div v-if="ws.loadingHabits" class="dash-skeleton" role="status" aria-label="Loading habits">
-      <div class="skeleton" style="height: 220px; border-radius: 14px"></div>
-    </div>
+    <SankalpLoader
+      v-if="ws.loadingHabits"
+      variant="table"
+      title="Preparing today’s Sadhana…"
+    />
 
     <EmptyState
       v-else-if="!filteredHabits.length"

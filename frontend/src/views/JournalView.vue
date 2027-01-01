@@ -9,6 +9,7 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import EmptyState from '@/components/Common/EmptyState.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
 import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { encryptText, decryptText, isEncryptedPayload, isCryptoSupported } from '@/utils/crypto'
 import { track } from '@/utils/telemetry'
 import { t } from '@/utils/i18n'
@@ -471,10 +472,12 @@ onMounted(async () => {
       </div>
     </form>
 
-    <div v-if="ws.loadingJournal" class="entries-grid" role="status" aria-label="Loading reflections">
-      <div class="skeleton" style="height: 170px; border-radius: 16px"></div>
-      <div class="skeleton" style="height: 170px; border-radius: 16px"></div>
-    </div>
+    <SankalpLoader
+      v-if="ws.loadingJournal"
+      variant="cards"
+      :count="2"
+      title="Opening your Swadhyaya journal…"
+    />
 
     <EmptyState
       v-else-if="!ws.entries.length"

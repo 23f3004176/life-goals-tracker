@@ -5,6 +5,7 @@ import { useAppStore, PILLARS, CATEGORIES } from '@/stores/app'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import Charts from '@/components/Common/Charts.vue'
 import PaginationBar from '@/components/Common/PaginationBar.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 
 const app = useAppStore()
 const tab = ref('overview') // overview | users | goals | content | moderation | cohorts | logs | system
@@ -372,9 +373,11 @@ onMounted(loadAll)
       <button class="tab-btn" :class="{ active: tab === 'system' }" @click="tab = 'system'">Celery &amp; Health</button>
     </div>
 
-    <div v-if="loading" role="status" aria-label="Loading admin console" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
-      <div v-for="n in 4" :key="n" class="skeleton" style="height: 112px; border-radius: 16px"></div>
-    </div>
+    <SankalpLoader
+      v-if="loading"
+      variant="dashboard"
+      title="Loading Sabha Console…"
+    />
 
     <!-- OVERVIEW -->
     <template v-else-if="tab === 'overview' && overview">
@@ -768,6 +771,13 @@ onMounted(loadAll)
   padding: 7px 11px;
   font-size: 0.81rem;
   white-space: nowrap;
+}
+:deep(.kpi-sub),
+.kpi-sub {
+  font-size: 0.77rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .admin-two {
   display: grid;

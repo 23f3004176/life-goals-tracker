@@ -4,6 +4,23 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.1.0] — 2027-01-01
+
+### Added
+- **Calm, Psychology-Backed Waiting Experience (`SankalpLoader.vue`):** Replaced generic gray shimmer boxes and the alarming server wake-up toast with a serene, heritage loading system grounded in waiting-time psychology (*occupied time feels shorter*, *uncertainty feels longer*, *reduced physiological arousal*):
+  - **Prana Pause Cold-Start Card (`variant="wakeup"`):** Features a gentle 4-4-4-4 breathing halo, smooth asymptotic progress bar, clear stage progression (`Opening…` → `Waking the server from rest…` → `Almost ready…`), rotating Sanskrit *Subhashita*, and a **Minimize** toggle that collapses into a quiet corner pill (`Waking sanctuary · 12s`).
+  - **Layout-Matched Skeletons:** Wired `variant="dashboard" | "cards" | "table" | "split" | "minimal"` across every view (`Dashboard`, `Goals`, `Sadhana`, `Journal`, `Analytics`, `Settings`, `Admin`, `Focus Rooms`, `Challenges`, `Gurukul`, `Pricing`, `Blueprints Gallery`, `Blueprint Public`, `Public Profile`, and `Shared Goal`) to prevent CLS layout jumps while keeping the mind softly engaged.
+  - **Frame-0 Dark-Aware Boot Splash (`index.html`):** Pre-paint theme detection (`sankalp_theme === 'dark'`) eliminates white flashes for dark-mode users and shows a warm lotus crest instantly before JS mounts.
+  - **Upgraded Route Progress Beam (`RouteProgress.vue`):** Softly glowing `gold → saffron → sindoor` beam with fluid easing across route transitions.
+- **Unit Test Coverage (`loader.spec.js`):** Added Vitest tests covering all `SankalpLoader` variants, `wakeup` stage progression & minimize/expand flow, `RouteProgress`, and the `GoalsView` `Export ▾` dropdown menu (click, Escape, and outside-click dismissal).
+
+### Improved
+- **Progressive Disclosure & Visual Calm (Hick's Law):**
+  - **`GoalsView` Header & Filters:** Collapsed 5 separate export buttons (`CSV`, `JSON`, `.ics`, `Background CSV`, `Print`) into one tidy **`Export ▾`** dropdown menu beside `Smart Plan` and `+ New Sankalp`; reorganized the filter bar into two calm, aligned rows (search + Reset + view switcher; compact filter chips).
+  - **`DashboardView` Header:** Moved the `Day-1 Calm Focus Mode` toggle out of a full-width banner card into a compact header pill (`#dashboard-calm-focus-toggle`), giving immediate above-the-fold clarity to rituals and Akhand Diya.
+  - **`AdminView` KPI Sub-labels:** Prevented awkward two-line wrapping inside KPI cards (`white-space: nowrap`, ellipsis overflow).
+- **PWA Cache:** Bumped service worker cache to `sankalp-shell-v6`.
+
 ## [5.0.4] — 2027-01-01
 
 ### Fixed

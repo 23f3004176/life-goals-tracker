@@ -11,8 +11,8 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import Charts from '@/components/Common/Charts.vue'
 import GoalFormModal from '@/components/Goals/GoalFormModal.vue'
 import AkhandDiya from '@/components/Common/AkhandDiya.vue'
-import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
 import DinacharyaStrip from '@/components/Dashboard/DinacharyaStrip.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { t } from '@/utils/i18n'
 
 const router = useRouter()
@@ -300,7 +300,20 @@ onMounted(load)
         <h1>{{ greeting }}, {{ auth.user?.name?.split(' ')[0] }}</h1>
         <p>{{ auth.user?.motto || 'Tend your Sankalp with quiet, steady effort today.' }}</p>
       </div>
-      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+      <div class="dash-head-actions">
+        <button
+          id="dashboard-calm-focus-toggle"
+          type="button"
+          role="switch"
+          :aria-checked="calmFocus"
+          class="calm-pill"
+          :class="{ active: calmFocus }"
+          title="Hide charts and extra metrics so you only see your Diya, today's rituals, next step, and reflection."
+          @click="setCalmFocus(!calmFocus)"
+        >
+          <span class="calm-pill-dot" aria-hidden="true"></span>
+          <span>Calm Focus</span>
+        </button>
         <button class="btn btn-outline" @click="startFocusOn({ minutes: 25 })">
           <HeritageIcon name="clock" :size="16" /> Focus 25m
         </button>
@@ -310,13 +323,11 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-if="loading" class="dash-skeleton" role="status" aria-label="Loading dashboard">
-      <div class="skeleton" style="height: 112px; border-radius: 18px"></div>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px">
-        <div class="skeleton" style="height: 220px; border-radius: 18px"></div>
-        <div class="skeleton" style="height: 220px; border-radius: 18px"></div>
-      </div>
-    </div>
+    <SankalpLoader
+      v-if="loading"
+      variant="dashboard"
+      title="Gathering today’s rituals…"
+    />
 
     <template v-else>
       <!-- Tapasya Rank & Daily Pulse Bar -->
@@ -378,17 +389,6 @@ onMounted(load)
           <div class="tnb-sub">{{ nextBadge.current }}/{{ nextBadge.target }} · {{ nextBadge.remaining }} more to unlock</div>
         </div>
       </section>
-
-      <!-- Day-1 Calm Focus Toggle -->
-      <div class="surface-card calm-toggle-card">
-        <ToggleSwitch
-          id="dashboard-calm-focus-toggle"
-          :model-value="calmFocus"
-          label="Day-1 Calm Focus Mode"
-          description="Hide charts and extra metrics so you only see your Diya, today's rituals, next step, and reflection."
-          @update:model-value="setCalmFocus"
-        />
-      </div>
 
       <!-- First-Run Day-1 Onboarding Checklist -->
       <section v-if="showOnboarding" class="surface-card card-pad onb-card">
@@ -839,10 +839,44 @@ onMounted(load)
   font-size: 0.74rem;
   color: var(--text-muted);
 }
-.calm-toggle-card {
-  padding: 4px 16px;
-  margin-top: 16px;
-  border-radius: 14px;
+.dash-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.calm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 99px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.83rem;
+  font-weight: 600;
+  transition: all var(--t-fast);
+}
+.calm-pill:hover {
+  border-color: var(--gold);
+  color: var(--sindoor);
+}
+.calm-pill.active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--sindoor);
+}
+.calm-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  transition: background var(--t-fast), box-shadow var(--t-fast);
+}
+.calm-pill.active .calm-pill-dot {
+  background: var(--saffron);
+  box-shadow: 0 0 8px rgba(200, 109, 31, 0.55);
 }
 .onb-card {
   margin-top: 16px;

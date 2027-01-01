@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -216,10 +217,12 @@ async function viewAnalytics(org) {
           </button>
         </form>
 
-        <div v-if="loading" class="gk-grid">
-          <div class="skeleton" style="height: 220px"></div>
-          <div class="skeleton" style="height: 220px"></div>
-        </div>
+        <SankalpLoader
+          v-if="loading"
+          variant="cards"
+          :count="2"
+          title="Loading Gurukul cohorts…"
+        />
         <div v-else class="gk-grid">
           <article v-for="c in cohorts" :key="c.slug" class="gk-card surface-card">
             <div class="gk-card-top">

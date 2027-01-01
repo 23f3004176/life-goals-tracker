@@ -38,9 +38,74 @@
   />
 
   <title>Sankalp (संकल्प) — Calm Life OS &amp; Daily Rituals</title>
+  <style>
+    .boot-splash {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #faf4e8;
+      color: #241a14;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    html[data-theme='dark'] .boot-splash {
+      background: #130f0c;
+      color: #f6eedc;
+    }
+    .boot-halo {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(217, 170, 78, 0.28), rgba(217, 170, 78, 0.04) 70%);
+      animation: boot-breathe 2.6s ease-in-out infinite;
+    }
+    .boot-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      font-family: Georgia, serif;
+    }
+    .boot-sub {
+      font-size: 0.84rem;
+      opacity: 0.72;
+    }
+    @keyframes boot-breathe {
+      0%, 100% { transform: scale(0.96); opacity: 0.86; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .boot-halo { animation: none; }
+    }
+  </style>
+  <script>
+    try {
+      if (localStorage.getItem('sankalp_theme') === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <div class="boot-splash" role="status" aria-label="Opening Sankalp">
+      <div class="boot-halo" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="44" height="44">
+          <path d="M32 10 C38 20 39 31 32 42 C25 31 26 20 32 10Z" fill="#c86d1f" />
+          <path d="M32 42 C21 38 14 29 14 19 C22 22 28 31 32 42Z" fill="#b68a2d" opacity="0.88" />
+          <path d="M32 42 C43 38 50 29 50 19 C42 22 36 31 32 42Z" fill="#b68a2d" opacity="0.88" />
+          <path d="M12 46 Q32 54 52 46" stroke="#b68a2d" stroke-width="2.5" stroke-linecap="round" fill="none" />
+        </svg>
+      </div>
+      <div class="boot-title">Sankalp · संकल्प</div>
+      <div class="boot-sub">Preparing your calm space…</div>
+    </div>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ import api, { extractError } from '@/services/api'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import LotusDivider from '@/components/Common/LotusDivider.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 
 const route = useRoute()
 const goal = ref(null)
@@ -31,11 +32,12 @@ onMounted(async () => {
         <span class="badge badge-gold">Sangha Shared View</span>
       </div>
 
-      <div v-if="loading" role="status" aria-label="Loading shared goal" style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px">
-        <div class="skeleton" style="height: 28px; width: 65%"></div>
-        <div class="skeleton" style="height: 18px; width: 45%"></div>
-        <div class="skeleton" style="height: 120px"></div>
-      </div>
+      <SankalpLoader
+        v-if="loading"
+        variant="minimal"
+        title="Opening shared Sankalp…"
+        :show-wisdom="false"
+      />
 
       <div v-else-if="error" class="sh-empty">
         <h2>Link Unavailable</h2>

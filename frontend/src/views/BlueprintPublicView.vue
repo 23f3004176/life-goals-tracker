@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 import { openWhatsAppShare } from '@/utils/share'
 import { track } from '@/utils/telemetry'
 
@@ -74,7 +75,11 @@ onMounted(load)
     </header>
 
     <main class="container bp-body">
-      <div v-if="loading" class="skeleton" role="status" aria-label="Loading blueprint" style="height: 280px; border-radius: 18px"></div>
+      <SankalpLoader
+        v-if="loading"
+        variant="split"
+        title="Opening blueprint…"
+      />
       <div v-else-if="error" class="surface-card card-pad" style="text-align: center">
         <h2>Blueprint Unavailable</h2>
         <p style="color: var(--text-secondary); margin: 8px 0 16px">{{ error }}</p>

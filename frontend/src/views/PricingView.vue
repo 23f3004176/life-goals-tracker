@@ -8,6 +8,7 @@ import { track } from '@/utils/telemetry'
 import BrandCrest from '@/components/Common/BrandCrest.vue'
 import ToggleSwitch from '@/components/Common/ToggleSwitch.vue'
 import HeritageIcon from '@/components/Common/HeritageIcon.vue'
+import SankalpLoader from '@/components/Common/SankalpLoader.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -190,11 +191,12 @@ async function submitScholarship() {
         </div>
       </section>
 
-      <section v-if="loading" class="pr-grid">
-        <div class="skeleton" style="height: 360px"></div>
-        <div class="skeleton" style="height: 360px"></div>
-        <div class="skeleton" style="height: 360px"></div>
-      </section>
+      <SankalpLoader
+        v-if="loading"
+        variant="cards"
+        :count="3"
+        title="Loading supporter plans…"
+      />
 
       <section v-else class="pr-grid">
         <!-- Free Forever -->
