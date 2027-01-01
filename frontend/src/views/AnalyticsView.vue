@@ -303,7 +303,7 @@ onMounted(refresh)
           </span>
         </p>
       </div>
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 100%">
         <button class="btn btn-outline btn-sm" :disabled="!corr?.yearPixels?.length" @click="downloadYearPixelsCard">
           <HeritageIcon name="grid" :size="14" /> Pixels
         </button>

@@ -736,6 +736,11 @@ onMounted(load)
               <strong>Drishti &amp; Badges</strong>
               <span>Review growth &amp; honors</span>
             </button>
+            <button class="quick-tile" @click="router.push('/app/journal')">
+              <HeritageIcon name="book" :size="20" />
+              <strong>Swadhyaya</strong>
+              <span>Write a quiet evening reflection</span>
+            </button>
           </div>
         </div>
       </div>

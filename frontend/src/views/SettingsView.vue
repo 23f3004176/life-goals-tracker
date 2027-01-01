@@ -929,19 +929,19 @@ onUnmounted(() => {
               @update:model-value="toggleDigestSetting"
             />
             <div class="divider-line"></div>
-            <div class="pref-row">
+            <div class="card-title-row">
               <div>
-                <div class="inline-title">
-                  <h3>Smart Browser Reminders</h3>
-                  <span class="badge" :class="pushState.subscribed ? 'badge-success' : 'badge-neutral'">
-                    {{ pushState.subscribed ? 'Active' : 'Off' }}
-                  </span>
-                </div>
+                <h3>Smart Browser Reminders</h3>
                 <p class="card-sub">Gentle PWA push nudges with a 1-tap “Mark Done” action.</p>
                 <p v-if="!pushState.configured" class="micro-note">
                   Optional server setup: configure <code>VAPID_PUBLIC_KEY</code> &amp; <code>VAPID_PRIVATE_KEY</code> (see <code>docs/LAUNCH_KIT.md</code>).
                 </p>
               </div>
+              <span class="badge" :class="pushState.subscribed ? 'badge-success' : 'badge-neutral'">
+                {{ pushState.subscribed ? 'Active' : 'Off' }}
+              </span>
+            </div>
+            <div class="action-row">
               <button
                 v-if="!pushState.subscribed"
                 type="button"
@@ -1430,9 +1430,20 @@ onUnmounted(() => {
 .calm-strip {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   flex-wrap: wrap;
+}
+.card-title-row > div:first-child,
+.pref-row > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.card-title-row > .badge,
+.card-title-row > .btn,
+.card-title-row > a {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .inline-title {
   display: flex;

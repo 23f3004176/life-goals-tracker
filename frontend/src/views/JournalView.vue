@@ -320,7 +320,7 @@ onMounted(async () => {
         <h1>{{ t('journal_title') }}</h1>
         <p>{{ t('journal_sub') }}</p>
       </div>
-      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex-shrink: 0">
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 100%">
         <button type="button" class="btn btn-outline btn-sm no-print" @click="printAnnualBook">
           <HeritageIcon name="print" :size="14" /> Annual Book
         </button>
@@ -334,8 +334,8 @@ onMounted(async () => {
     </div>
 
     <div v-if="coach?.prompt && !showForm" class="manuscript-panel" style="padding: 16px 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap">
-      <div style="flex: 1; min-width: 240px">
-        <span class="badge badge-gold">Swadhyaya Coach · {{ coach.context }}</span>
+      <div style="flex: 1; min-width: 0">
+        <span class="badge badge-gold j-wrap-badge">Swadhyaya Coach · {{ coach.context }}</span>
         <p class="editorial-serif" style="font-size: 1.06rem; margin-top: 6px; color: var(--text-primary)">“{{ coach.prompt }}”</p>
         <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px">{{ coach.followUp }}</p>
       </div>
@@ -370,7 +370,7 @@ onMounted(async () => {
           v-model="chatInput"
           class="input"
           placeholder="e.g., I felt scattered this week — how do I reset gently?"
-          style="flex: 1; min-width: 200px"
+          style="flex: 1; min-width: 0"
           :disabled="chatBusy"
         />
         <button type="submit" class="btn btn-primary btn-sm" :disabled="chatBusy || !chatInput.trim()">
@@ -382,13 +382,12 @@ onMounted(async () => {
     <div class="surface-card j-toolbar">
       <input
         v-model="search"
-        class="input"
+        class="input j-search"
         placeholder="Search reflections, gratitude, or lessons..."
         aria-label="Search reflections"
-        style="flex: 1; min-width: 200px"
         @input="onSearchInput"
       />
-      <select v-model="moodFilter" class="select" style="width: 170px; flex-shrink: 0" aria-label="Filter by mood" @change="load(1)">
+      <select v-model="moodFilter" class="select j-mood" aria-label="Filter by mood" @change="load(1)">
         <option value="">All Moods</option>
         <option v-for="m in moods" :key="m.key" :value="m.key">{{ m.label }}</option>
       </select>
@@ -558,6 +557,20 @@ onMounted(async () => {
   margin-bottom: 18px;
   flex-wrap: wrap;
 }
+.j-search {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.j-mood {
+  width: 170px;
+  flex-shrink: 0;
+}
+.j-wrap-badge {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.3;
+  text-align: left;
+}
 .j-form {
   margin-bottom: 22px;
 }
@@ -591,6 +604,11 @@ onMounted(async () => {
 @media (max-width: 820px) {
   .entries-grid {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .j-mood {
+    width: 100%;
   }
 }
 </style>

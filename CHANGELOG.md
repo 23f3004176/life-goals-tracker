@@ -4,6 +4,19 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.3.0] — 2027-01-01
+
+### Fixed
+- **Journal Mobile `360×800` Overflow:** Fixed the `11px` horizontal overflow on `/app/journal` by allowing the Swadhyaya Coach badge to wrap gracefully (`.j-wrap-badge`), removing rigid `min-width` constraints, and making the mood dropdown full-width on `<= 520px`.
+- **Dashboard `DinacharyaStrip` Alignment:** Kept `Edit →` pinned top-right opposite the heading, switched to a crisp 4-column desktop / 2-column tablet / 1-column mobile grid, and placed `←` / `→` slot move buttons neatly bottom-right so wrapped ritual titles stay easy to read.
+- **Dashboard `Quick Rituals` Symmetry:** Added the 6th tile (**Swadhyaya** → `/app/journal`) to complete a balanced `2×3` grid with zero orphan empty slot.
+- **Settings Alignment Across All 5 Tabs:** Fixed `.card-title-row` flex sizing (`flex: 1 1 220px; min-width: 0` + `flex-shrink: 0` trailing controls) so right-hand badges and buttons (`Open Public Profile →`, `0 / 3 joined`, `Off`/`Active`) align cleanly on the title row; right-aligned `Smart Browser Reminders` status badge to match `Telegram` and `2FA`.
+- **Challenges `Sangha Circles` Symmetry:** Aligned `Create a Private Circle` and `Join With Invite Code` input rows onto the exact same bottom baseline (`margin-top: auto`) and preserved natural-case `"e.g., AB12CD34"` placeholder text.
+
+### Updated
+- **All 7 Open Dependabot PRs Resolved:** Merged `#22` (`vite 8.4.6`), `#24` (`vue-router 5.7.7`), `#25` (`pytest-cov >=7.1.0,<8.0`), and `#27` (`python-dotenv 1.2.5`); landed conflicting adjacent-line bumps from `#21` (`celery 5.7.0`), `#23` (`redis >=8.2.1,<9.0`), and `#26` (`gunicorn 27.0.1`) cleanly in `backend/requirements.txt`.
+- **PWA Cache:** Bumped service worker cache to `sankalp-shell-v8`.
+
 ## [5.2.0] — 2027-01-01
 
 ### Added

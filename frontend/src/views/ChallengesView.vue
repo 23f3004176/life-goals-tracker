@@ -308,7 +308,7 @@ onMounted(() => {
           <h3>Join With Invite Code</h3>
           <p class="muted-note">Paste an 8-character invite code shared by a friend or study group.</p>
           <div class="inline-row">
-            <input v-model="inviteCode" class="input" placeholder="e.g., AB12CD34" maxlength="16" required style="text-transform: uppercase" />
+            <input v-model="inviteCode" class="input invite-input" placeholder="e.g., AB12CD34" maxlength="16" required />
             <button type="submit" class="btn btn-peacock btn-sm" :disabled="joiningCircle">
               {{ joiningCircle ? 'Joining...' : 'Join' }}
             </button>
@@ -475,6 +475,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100%;
 }
 .muted-note {
   font-size: 0.82rem;
@@ -483,6 +484,13 @@ onMounted(() => {
 .inline-row {
   display: flex;
   gap: 8px;
+  margin-top: auto;
+}
+.invite-input {
+  text-transform: uppercase;
+}
+.invite-input::placeholder {
+  text-transform: none;
 }
 .circles-stack {
   display: flex;
