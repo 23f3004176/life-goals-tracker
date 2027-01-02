@@ -42,7 +42,8 @@ const message = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
+  height: 100%;
+  padding: 10px 15px;
   border-radius: 14px;
   background: var(--gold-soft);
   background: color-mix(in srgb, var(--gold) 12%, var(--bg-surface));

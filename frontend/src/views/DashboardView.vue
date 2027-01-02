@@ -331,7 +331,7 @@ onMounted(load)
 
     <template v-else>
       <!-- Tapasya Rank & Daily Pulse Bar -->
-      <section v-if="tapasya" class="tapasya-bar manuscript-panel">
+      <section v-if="tapasya" class="tapasya-bar manuscript-panel" :class="{ 'has-next-badge': Boolean(nextBadge) }">
         <div class="tap-left">
           <div class="pulse-ring-wrap">
             <svg viewBox="0 0 64 64" class="pulse-ring">
@@ -536,15 +536,21 @@ onMounted(load)
                 </button>
               </div>
               <div class="mj-row">
-                <input
+                <textarea
                   v-model="quickNote"
-                  class="input"
+                  class="textarea mj-textarea"
+                  rows="2"
                   placeholder="One win or gratitude from today..."
                   aria-label="Quick reflection note"
-                />
-                <button type="submit" class="btn btn-peacock btn-sm" :disabled="!quickNote.trim() || savingNote">
-                  Save
-                </button>
+                  @keydown.ctrl.enter.prevent="saveQuickJournal"
+                  @keydown.meta.enter.prevent="saveQuickJournal"
+                ></textarea>
+                <div class="mj-foot">
+                  <span class="mj-hint">Cmd/Ctrl + Enter to save</span>
+                  <button type="submit" class="btn btn-peacock btn-sm" :disabled="!quickNote.trim() || savingNote">
+                    {{ savingNote ? 'Saving…' : 'Save Reflection' }}
+                  </button>
+                </div>
               </div>
             </form>
           </section>
@@ -554,19 +560,18 @@ onMounted(load)
       <!-- Kshama — Gentle Comeback (zero shame) -->
       <section
         v-if="kshamaHabit"
-        class="surface-card card-pad"
-        style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-color: color-mix(in srgb, var(--gold) 50%, var(--border))"
+        class="surface-card card-pad kshama-banner"
       >
-        <div>
+        <div class="kshama-copy">
           <span class="badge badge-gold">Kshama · Gentle Comeback</span>
-          <h3 style="margin-top: 6px; font-size: 1rem">Welcome back to “{{ kshamaHabit.title }}”</h3>
+          <h3>Welcome back to “{{ kshamaHabit.title }}”</h3>
           <p class="head-sub">
             {{ kshamaHabit.microVersion || 'Just 2 minutes today keeps the flame warm — resting never erases past effort.' }}
           </p>
         </div>
         <button
           type="button"
-          class="btn btn-primary btn-sm"
+          class="btn btn-primary btn-sm kshama-cta"
           :disabled="busyHabitId === kshamaHabit.id"
           @click="toggleTodayHabit(kshamaHabit)"
         >
@@ -753,18 +758,19 @@ onMounted(load)
 
 <style scoped>
 .tapasya-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 22px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 16px 20px;
+}
+.tapasya-bar.has-next-badge {
+  grid-template-columns: minmax(0, 1.35fr) auto minmax(220px, 0.78fr);
 }
 .tap-left {
   display: flex;
   align-items: center;
   gap: 16px;
-  flex: 1;
-  min-width: 260px;
+  min-width: 0;
 }
 .pulse-ring-wrap {
   position: relative;
@@ -782,7 +788,7 @@ onMounted(load)
 }
 .pulse-track {
   fill: none;
-  stroke: var(--border);
+  stroke: var(--border-strong);
   stroke-width: 6;
 }
 .pulse-fill {
@@ -809,12 +815,18 @@ onMounted(load)
   margin-bottom: 6px;
 }
 .tap-xp-row {
-  font-size: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 5px;
+  font-size: 0.84rem;
+  line-height: 1.45;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .tap-meta {
   color: var(--text-muted);
+  white-space: nowrap;
 }
 .tap-track {
   height: 8px;
@@ -822,27 +834,30 @@ onMounted(load)
   max-width: 420px;
 }
 .tap-next-badge {
-  min-width: 220px;
-  max-width: 290px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 12px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
   background: var(--bg-surface);
 }
 .tnb-top {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: 0.79rem;
   color: var(--sindoor);
 }
 .tnb-top strong {
   color: var(--text-primary);
 }
 .tnb-sub {
-  margin-top: 5px;
+  margin-top: 6px;
   font-size: 0.74rem;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 .dash-head-actions {
   display: flex;
@@ -932,12 +947,35 @@ onMounted(load)
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 18px;
   margin-top: 20px;
+  margin-bottom: 20px;
   align-items: start;
 }
 .cockpit-right {
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+.kshama-banner {
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--border));
+}
+.kshama-copy {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.kshama-copy h3 {
+  margin-top: 8px;
+  font-size: 1.02rem;
+  line-height: 1.32;
+}
+.kshama-cta {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .head-sub {
   font-size: 0.8rem;
@@ -1014,8 +1052,9 @@ onMounted(load)
   font-weight: 700;
 }
 .focus-goal-title {
-  font-size: 1rem;
+  font-size: 1.02rem;
   font-weight: 700;
+  line-height: 1.32;
   color: var(--text-primary);
 }
 .focus-ms-row {
@@ -1041,13 +1080,18 @@ onMounted(load)
   margin-bottom: 10px;
 }
 .mood-chip {
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 99px;
   border: 1px solid var(--border);
   background: var(--bg-inset);
   color: var(--text-secondary);
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+}
+.mood-chip:hover {
+  border-color: var(--gold);
+  color: var(--text-primary);
 }
 .mood-chip.active {
   background: var(--bg-surface);
@@ -1056,7 +1100,24 @@ onMounted(load)
 }
 .mj-row {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 10px;
+}
+.mj-textarea {
+  min-height: 76px;
+  resize: vertical;
+  font-size: 0.88rem;
+  line-height: 1.48;
+}
+.mj-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mj-hint {
+  font-size: 0.73rem;
+  color: var(--text-muted);
 }
 .journal-done-row {
   display: flex;
@@ -1230,6 +1291,14 @@ onMounted(load)
   color: var(--text-muted);
   font-size: 0.78rem;
 }
+@media (max-width: 1160px) {
+  .tapasya-bar.has-next-badge {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tapasya-bar.has-next-badge .tap-left {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 980px) {
   .onb-grid,
   .cockpit-grid,
@@ -1239,6 +1308,23 @@ onMounted(load)
   .tap-next-badge {
     width: 100%;
     max-width: none;
+  }
+}
+@media (max-width: 600px) {
+  .tapasya-bar,
+  .tapasya-bar.has-next-badge {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .onb-card .card-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mj-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mj-hint {
+    display: none;
   }
 }
 @media (max-width: 560px) {

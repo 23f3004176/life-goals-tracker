@@ -203,7 +203,7 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <div v-if="nextGlobalSprint" class="surface-card card-pad" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap">
+    <div v-if="nextGlobalSprint" class="surface-card card-pad" style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap">
       <div>
         <span class="badge badge-gold">Daily Global Ritual</span>
         <strong style="margin-left: 8px">{{ nextGlobalSprint.title || 'Global Brahma Muhurta Sprint' }}</strong>

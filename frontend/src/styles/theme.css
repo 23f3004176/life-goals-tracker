@@ -7,6 +7,7 @@
 :root {
   /* Fonts */
   --font-display: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+  --font-heading: 'Cormorant Garamond', Georgia, serif;
   --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-sanskrit: 'Noto Serif Devanagari', 'Cormorant Garamond', serif;
   --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -94,10 +95,10 @@
   --bg-sidebar: #16110e;
 
   --text-primary: #f6eedc;
-  --text-secondary: #d5c5ab;
-  --text-muted: #9f8e77;
+  --text-secondary: #d9cab2;
+  --text-muted: #b5a38c;
   --text-on-dark: #f6eedc;
-  --text-on-dark-muted: #c2b299;
+  --text-on-dark-muted: #c8b8a0;
 
   --sindoor: #d45549;
   --sindoor-hover: #e06a5e;
@@ -123,8 +124,8 @@
   --pillar-moksha: #53b1b5;
   --pillar-moksha-bg: rgba(83, 177, 181, 0.16);
 
-  --border: rgba(217, 170, 78, 0.2);
-  --border-strong: rgba(217, 170, 78, 0.38);
+  --border: rgba(217, 170, 78, 0.24);
+  --border-strong: rgba(217, 170, 78, 0.42);
 
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
   --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
@@ -215,12 +216,21 @@ body {
   transition: background-color var(--t-base), color var(--t-base);
 }
 
-h1, h2, h3, h4, h5 {
+h1, h2 {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: 0.015em;
-  line-height: 1.24;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1.16;
+  color: var(--text-primary);
+}
+
+h3, h4, h5 {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
   color: var(--text-primary);
 }
 

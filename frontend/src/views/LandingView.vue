@@ -137,23 +137,27 @@ async function enterDemo(role = 'user') {
           <a href="#faq">FAQ</a>
         </nav>
         <div class="nav-cta">
-          <LanguagePicker compact />
-          <button
-            class="icon-btn"
-            @click="app.toggleTheme()"
-            :aria-label="app.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-          >
-            <HeritageIcon :name="app.theme === 'dark' ? 'sun' : 'moon'" :size="17" />
-          </button>
-          <template v-if="auth.isAuthenticated">
-            <router-link :to="auth.isAdmin ? '/app/admin' : '/app/dashboard'" class="btn btn-primary btn-sm">
-              Open Workspace →
-            </router-link>
-          </template>
-          <template v-else>
-            <router-link to="/login" class="btn btn-outline btn-sm">Sign In</router-link>
-            <router-link to="/register" class="btn btn-primary btn-sm">Start Free</router-link>
-          </template>
+          <div class="nav-util">
+            <LanguagePicker compact />
+            <button
+              class="icon-btn"
+              @click="app.toggleTheme()"
+              :aria-label="app.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+            >
+              <HeritageIcon :name="app.theme === 'dark' ? 'sun' : 'moon'" :size="17" />
+            </button>
+          </div>
+          <div class="nav-auth">
+            <template v-if="auth.isAuthenticated">
+              <router-link :to="auth.isAdmin ? '/app/admin' : '/app/dashboard'" class="btn btn-primary btn-sm">
+                Open Workspace →
+              </router-link>
+            </template>
+            <template v-else>
+              <router-link to="/login" class="btn btn-outline btn-sm">Sign In</router-link>
+              <router-link to="/register" class="btn btn-primary btn-sm">Start Free</router-link>
+            </template>
+          </div>
         </div>
       </div>
     </header>
@@ -171,35 +175,32 @@ async function enterDemo(role = 'user') {
           </p>
           <div class="hero-actions">
             <template v-if="app.demoEnabled">
-              <button class="btn btn-primary btn-lg" :disabled="auth.loading" @click="enterDemo('user')">
+              <button class="btn btn-primary btn-lg hero-cta-main" :disabled="auth.loading" @click="enterDemo('user')">
                 <HeritageIcon name="sparkles" :size="18" />
                 {{ t('cta_demo') }}
               </button>
-              <a href="#quiz" class="btn btn-peacock btn-lg">
+              <a href="#quiz" class="btn btn-peacock btn-lg hero-cta-main">
                 <HeritageIcon name="lotus" :size="18" />
                 {{ t('cta_quiz') }}
               </a>
             </template>
             <template v-else>
-              <router-link to="/register" class="btn btn-primary btn-lg">Begin Your Sankalp</router-link>
-              <a href="#quiz" class="btn btn-peacock btn-lg">{{ t('cta_quiz') }}</a>
+              <router-link to="/register" class="btn btn-primary btn-lg hero-cta-main">Begin Your Sankalp</router-link>
+              <a href="#quiz" class="btn btn-peacock btn-lg hero-cta-main">{{ t('cta_quiz') }}</a>
             </template>
-            <button type="button" class="btn btn-outline btn-lg" @click="breathOpen = true">
-              <HeritageIcon name="clock" :size="18" />
+            <button type="button" class="btn btn-outline btn-lg hero-cta-sub" @click="breathOpen = true">
+              <HeritageIcon name="clock" :size="17" />
               {{ t('cta_breath') }}
             </button>
-            <router-link to="/guest" class="btn btn-outline btn-lg">
+            <router-link to="/guest" class="btn btn-outline btn-lg hero-cta-sub">
               {{ t('cta_guest') }}
             </router-link>
           </div>
-          <div class="hero-trust">
-            <span><strong>Free Core</strong></span>
-            <span class="dot">•</span>
-            <span><strong>Private &amp; Exportable</strong></span>
-            <span class="dot">•</span>
-            <span><strong>Offline PWA</strong></span>
-            <span class="dot">•</span>
-            <span><strong>No Dark Patterns</strong></span>
+          <div class="hero-trust" aria-label="Core promises">
+            <span class="trust-pill">Free Core</span>
+            <span class="trust-pill">Private &amp; Exportable</span>
+            <span class="trust-pill">Offline PWA</span>
+            <span class="trust-pill">No Dark Patterns</span>
           </div>
         </div>
 
@@ -503,7 +504,8 @@ async function enterDemo(role = 'user') {
 }
 .nav-inner {
   min-height: 70px;
-  padding: 10px 0;
+  padding-top: 10px;
+  padding-bottom: 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -523,7 +525,12 @@ async function enterDemo(role = 'user') {
 .nav-cta {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  gap: 10px;
+}
+.nav-util,
+.nav-auth {
+  display: flex;
+  align-items: center;
   gap: 8px;
 }
 
@@ -548,34 +555,42 @@ async function enterDemo(role = 'user') {
   border-left: 3px solid var(--gold);
 }
 .hero-copy h1 {
-  font-size: clamp(2.15rem, 4.1vw, 3.35rem);
+  font-family: var(--font-heading);
+  font-size: clamp(2.45rem, 4.6vw, 3.85rem);
   font-weight: 700;
-  line-height: 1.14;
-  letter-spacing: 0.01em;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
 }
 .hero-desc {
   margin-top: 18px;
-  font-size: 1.04rem;
-  line-height: 1.68;
+  font-size: 1.02rem;
+  line-height: 1.66;
   color: var(--text-secondary);
   max-width: 560px;
 }
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 28px;
+  gap: 10px;
+  margin-top: 26px;
 }
 .hero-trust {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 24px;
-  font-size: 0.82rem;
-  color: var(--text-muted);
+  gap: 8px;
+  margin-top: 22px;
 }
-.hero-trust .dot {
-  color: var(--gold);
+.trust-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .jharokha-card {
   position: relative;
@@ -970,16 +985,88 @@ async function enterDemo(role = 'user') {
     flex-direction: column;
     align-items: flex-start;
   }
+  .nav-inner {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    gap: 10px;
+  }
+  .nav-inner :deep(.crest-sub) {
+    display: none;
+  }
+  .nav-inner :deep(.crest-name) {
+    font-size: 1rem;
+  }
+  .nav-inner :deep(.crest-dev) {
+    font-size: 0.84rem;
+  }
+  .nav-inner :deep(.brand-crest) {
+    gap: 8px;
+  }
+  .nav-inner :deep(.crest-img) {
+    width: 32px;
+    height: 32px;
+  }
   .nav-cta {
+    display: contents;
+  }
+  .nav-util {
+    margin-left: auto;
+    gap: 6px;
+  }
+  .nav-auth {
     width: 100%;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
-  .hero-band {
-    padding: 34px 0 44px;
-  }
-  .hero-actions .btn-lg {
+  .nav-auth .btn {
     width: 100%;
     justify-content: center;
+  }
+  .nav-auth > :only-child {
+    grid-column: 1 / -1;
+  }
+  .hero-band {
+    padding: 28px 0 42px;
+  }
+  .hero-copy h1 {
+    font-size: 2.2rem;
+    line-height: 1.1;
+  }
+  .hero-desc {
+    margin-top: 14px;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+  .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-top: 20px;
+  }
+  .hero-cta-main {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: center;
+    padding: 12px 18px;
+    font-size: 0.94rem;
+  }
+  .hero-cta-sub {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 10px;
+    font-size: 0.84rem;
+    white-space: normal;
+    text-align: center;
+    min-height: 44px;
+  }
+  .hero-trust {
+    gap: 6px;
+    margin-top: 16px;
+  }
+  .trust-pill {
+    font-size: 0.72rem;
+    padding: 3px 9px;
   }
 }
 

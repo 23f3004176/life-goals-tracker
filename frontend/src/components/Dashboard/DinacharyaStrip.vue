@@ -11,7 +11,7 @@ const emit = defineEmits(['move'])
 </script>
 
 <template>
-  <section class="surface-card card-pad" style="margin-bottom: 18px">
+  <section class="surface-card card-pad ds-card">
     <div class="ds-head">
       <div class="ds-head-copy">
         <h3>{{ t('dinacharya_title') }}</h3>
@@ -71,6 +71,9 @@ const emit = defineEmits(['move'])
 </template>
 
 <style scoped>
+.ds-card {
+  margin-bottom: 20px;
+}
 .ds-head {
   display: flex;
   justify-content: space-between;

@@ -4,6 +4,16 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.4.0] — 2027-01-02
+
+### Fixed & Polished
+- **Typography Overhaul (`theme.css`, `app.css`):** Replaced shouting all-caps `Cinzel` on headings with natural-case `Cormorant Garamond` (`h1, h2`) and crisp `Plus Jakarta Sans` (`h3–h5`, KPI numbers), reserving `Cinzel` for the brand crest and ceremonial accents. Defined missing `--font-heading` token.
+- **Dark Mode Contrast & Mobile Bottom Nav (`theme.css`, `AppShell.vue`, `app.css`):** Brightened dark-mode `--text-muted` (`#b5a38c`) and borders for AA readability, improved `.btn-peacock:disabled` contrast, and replaced the broken `:global([data-theme='dark'])` rule on `.mobile-bottom-nav` with theme-aware `color-mix()` glass so the mobile bottom bar renders seamlessly in dark mode and all 7 skins.
+- **Topbar Spacing & Tablet Safety (`AppShell.vue`):** Converted `.topbar` from a rigid 3-column grid to a balanced flex row so `Quick Jump ⌘K` never collides with `Focus`, added a crisp `2px` cutout border to `.notif-badge`, and shifted `.topbar-lang` into the sidebar below `1140px` so `"Samiksha"` never truncates at `1024px`.
+- **Dashboard Vertical Rhythm & Symmetry (`DashboardView.vue`, `DinacharyaStrip.vue`, `AkhandDiya.vue`):** Fixed the `0px` collision between `Today's Sadhana Rituals`, the `Kshama · Gentle Comeback` banner, and `DinacharyaStrip`, upgraded `.tapasya-bar` to a height-matched dynamic 2/3-column grid (no empty 3rd slot when `nextBadge` is hidden), upgraded *60-Second Swadhyaya* to a comfortable 2-row `<textarea>` with `Cmd/Ctrl+Enter` submit, and refined mobile *Prarambh* header stacking.
+- **Landing Mobile Header, CTAs & Trust Pills (`LandingView.vue`):** Fixed `.nav-inner` overriding `.container` horizontal padding, compacted the mobile crest so logo + language picker + theme icon share one clean row above equal-width `Sign In` / `Start Free` buttons, paired secondary hero CTAs side-by-side so the sunrise *jharokha* peeks above the fold, and replaced orphan `•` bullet dots with sleek pill tags.
+- **Goal Cards & Analytics (`GoalCard.vue`, `AnalyticsView.vue`, `FocusRoomsView.vue`):** Kept `Pillar`, `Priority`, and `Overdue` badges on one crisp row in 3-column goal cards, moved the `Asia/Kolkata` timezone inline inside the *Drishti* subtitle, and matched global sprint banner spacing.
+
 ## [5.3.2] — 2027-01-01
 
 ### Fixed

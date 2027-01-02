@@ -859,9 +859,9 @@ onUnmounted(() => {
 .topbar {
   height: 64px;
   padding: 0 24px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px) minmax(0, 1fr);
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-surface);
@@ -875,12 +875,14 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .topbar-center {
   display: flex;
   justify-content: center;
-  min-width: 0;
+  flex: 0 1 260px;
+  min-width: 156px;
 }
 
 .topbar-icon {
@@ -914,9 +916,10 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .topbar-route {
-  font-family: var(--font-heading);
+  font-family: var(--font-body);
   font-weight: 700;
-  font-size: 0.98rem;
+  font-size: 0.94rem;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -928,7 +931,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .cmd-trigger {
@@ -977,19 +980,22 @@ onUnmounted(() => {
 
 .notif-badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 18px;
-  height: 18px;
+  top: -5px;
+  right: -5px;
+  min-width: 19px;
+  height: 19px;
   padding: 0 5px;
   border-radius: 99px;
+  border: 2px solid var(--bg-surface);
   background: var(--sindoor);
   color: #fff;
-  font-size: 0.68rem;
+  font-size: 0.65rem;
   font-weight: 700;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none;
 }
 
 .notif-dropdown {
@@ -1303,6 +1309,18 @@ onUnmounted(() => {
   }
 }
 
+@media (max-width: 1140px) {
+  .topbar-lang {
+    display: none;
+  }
+  .sidebar-lang {
+    display: flex;
+  }
+  .topbar-center {
+    flex: 0 1 210px;
+    min-width: 140px;
+  }
+}
 @media (max-width: 960px) {
   .sidebar {
     transform: translateX(-100%);
@@ -1378,13 +1396,12 @@ onUnmounted(() => {
     right: 0;
     bottom: 0;
     z-index: 45;
-    background: rgba(255, 253, 248, 0.92);
+    background: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     border-top: 1px solid var(--border-strong);
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
-    box-shadow: 0 -6px 24px rgba(32, 18, 8, 0.08);
-  }
-  :global([data-theme='dark']) .mobile-bottom-nav {
-    background: rgba(28, 22, 18, 0.92);
+    box-shadow: 0 -6px 24px rgba(10, 8, 6, 0.22);
   }
   .mbn-item {
     display: flex;

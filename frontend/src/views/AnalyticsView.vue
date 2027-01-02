@@ -295,10 +295,10 @@ onMounted(refresh)
     <div class="page-head">
       <div>
         <h1>{{ t('analytics_title') }}</h1>
-        <p style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <p>
           <span>{{ t('analytics_sub') }}</span>
-          <span v-if="data?.timezone" class="badge badge-neutral">{{ data.timezone }}</span>
-          <span v-if="auth.isAdmin && data?.cached" class="badge badge-gold">
+          <span v-if="data?.timezone" style="color: var(--text-muted); white-space: nowrap"> · {{ data.timezone }}</span>
+          <span v-if="auth.isAdmin && data?.cached" class="badge badge-gold" style="margin-left: 8px">
             {{ app.health?.services?.redis === 'connected' ? 'Redis Cached' : 'Cached' }}
           </span>
         </p>

@@ -96,12 +96,20 @@ const msTotal = computed(() => (props.goal.milestones || []).length)
 }
 .gc-badges {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
+  min-width: 0;
+}
+.gc-badges :deep(.badge),
+.gc-badges .badge {
+  padding: 3px 8px;
+  font-size: 0.71rem;
+  white-space: nowrap;
 }
 .gc-actions {
   display: flex;
-  gap: 4px;
+  gap: 2px;
+  flex-shrink: 0;
 }
 .act-btn {
   width: 28px;
