@@ -4,6 +4,13 @@ All notable changes to **Sankalp (संकल्प) — Life Goals Tracker** a
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.5.0] — 2027-01-02
+
+### Improved & Fixed
+- **Focus Timer Viewport Safety (`FocusTimerModal.vue`, `app.css`):** Rebuilt the Dhyana Focus Timer as a `calc(100dvh - 28px)` flex modal with a fixed header (`×` always visible), scrollable body with a collapsible **Nada Ambient Soundscape** accordion (so the full timer fits on one screen on `720p` laptops & mobile), and fixed footer (`Begin Focus`, `Reset`, `Close` always reachable). Also upgraded `.modal-backdrop` / `.modal-card` globally to `align-items: safe center` and `100dvh`.
+- **365-Day Sadhana Calendar & Year Grid (`SadhanaHeatmap.vue`, `HeritageIcon.vue`):** Redesigned the plain rectangle strip into a calm, attractive dual-mode component featuring a default **Monthly Calendar** (`< Month Year >`, `Today`, color-coded day tiles, check-in count badges, click-to-inspect day readout), an aligned **53-week Year Grid** with month & weekday labels (zero ragged left edge), and summary pills (`total`, `active days`, `best run`). Added `chevron-left`, `chevron-right`, and `chevron-down` icons.
+- **Sidebar Toggle Relocation (`AppShell.vue`):** Moved `#desktop-sidebar-toggle` from the topbar directly into `.sidebar-top` beside the `Sankalp` crest (and centered cleanly beneath the circular logo in collapsed rail mode), keeping the topbar ultra-calm and uncluttered.
+
 ## [5.4.0] — 2027-01-02
 
 ### Fixed & Polished

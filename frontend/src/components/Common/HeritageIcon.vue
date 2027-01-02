@@ -175,6 +175,15 @@ defineProps({
       <path d="M9.4 9.5a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.2-2.6 3.9" />
       <circle cx="12" cy="17.2" r="0.7" fill="currentColor" stroke="none" />
     </g>
+    <g v-else-if="name === 'chevron-left'">
+      <path d="M15 6l-6 6 6 6" />
+    </g>
+    <g v-else-if="name === 'chevron-right'">
+      <path d="M9 6l6 6-6 6" />
+    </g>
+    <g v-else-if="name === 'chevron-down'">
+      <path d="M6 9l6 6 6-6" />
+    </g>
     <g v-else>
       <circle cx="12" cy="12" r="8" />
     </g>

@@ -98,7 +98,7 @@ describe('Core UI components', () => {
     expect(wrapper.emitted('open')).toHaveLength(1)
   })
 
-  it('renders SadhanaHeatmap intensity levels and summary counts', () => {
+  it('renders SadhanaHeatmap Calendar and Year Grid intensity levels and summary counts', async () => {
     const wrapper = mount(SadhanaHeatmap, {
       props: {
         days: [
@@ -112,6 +112,12 @@ describe('Core UI components', () => {
       }
     })
     expect(wrapper.text()).toContain('6 check-ins across 2 active days')
+    expect(wrapper.find('.cal-grid .lv-0').exists()).toBe(true)
+    expect(wrapper.find('.cal-grid .lv-2').exists()).toBe(true)
+    expect(wrapper.find('.cal-grid .lv-4').exists()).toBe(true)
+
+    const yearTab = wrapper.findAll('.hm-switch-btn').find((b) => b.text().includes('Year Grid'))
+    await yearTab.trigger('click')
     expect(wrapper.find('.hm-grid .lv-0').exists()).toBe(true)
     expect(wrapper.find('.hm-grid .lv-2').exists()).toBe(true)
     expect(wrapper.find('.hm-grid .lv-4').exists()).toBe(true)

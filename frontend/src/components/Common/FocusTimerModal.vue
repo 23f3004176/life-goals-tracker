@@ -10,6 +10,7 @@ import HeritageIcon from '@/components/Common/HeritageIcon.vue'
 import SoundscapeMixer from '@/components/Common/SoundscapeMixer.vue'
 
 const TIMER_KEY = 'sankalp_focus_timer'
+const soundOpen = ref(false)
 
 const props = defineProps({
   open: { type: Boolean, default: false }
@@ -287,88 +288,113 @@ onUnmounted(() => {
       <div class="ft-head">
         <div>
           <span class="badge badge-gold">Dhyana Mode</span>
-          <h3 style="margin-top: 6px">Deep Focus Session</h3>
+          <h3 style="margin-top: 5px">Deep Focus Session</h3>
         </div>
         <button type="button" class="icon-btn" aria-label="Minimize timer" title="Minimize to topbar" @click="emit('close')">
           <HeritageIcon name="x" :size="17" />
         </button>
       </div>
 
-      <div class="ft-presets">
-        <button
-          v-for="p in PRESETS"
-          :key="p.mins"
-          type="button"
-          class="ft-preset"
-          :class="{ active: totalSeconds === p.mins * 60 && !running }"
-          :disabled="running"
-          @click="setPreset(p.mins)"
-        >
-          {{ p.label }}
-        </button>
-      </div>
+      <div class="ft-body">
+        <div class="ft-presets">
+          <button
+            v-for="p in PRESETS"
+            :key="p.mins"
+            type="button"
+            class="ft-preset"
+            :class="{ active: totalSeconds === p.mins * 60 && !running }"
+            :disabled="running"
+            @click="setPreset(p.mins)"
+          >
+            {{ p.label }}
+          </button>
+        </div>
 
-      <div class="ft-ring-wrap">
-        <svg class="ft-ring" viewBox="0 0 200 200">
-          <circle cx="100" cy="100" :r="radius" class="ft-track" />
-          <circle
-            cx="100"
-            cy="100"
-            :r="radius"
-            class="ft-progress"
-            :stroke-dasharray="circumference"
-            :stroke-dashoffset="dashOffset"
-          />
-        </svg>
-        <div class="ft-center">
-          <div class="ft-time">{{ formatted }}</div>
-          <div class="ft-sub">
-            {{ completed ? 'Siddha! Saved (+15 XP)' : running ? 'Stay present…' : 'Ready when you are' }}
+        <div class="ft-ring-wrap">
+          <svg class="ft-ring" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" :r="radius" class="ft-track" />
+            <circle
+              cx="100"
+              cy="100"
+              :r="radius"
+              class="ft-progress"
+              :stroke-dasharray="circumference"
+              :stroke-dashoffset="dashOffset"
+            />
+          </svg>
+          <div class="ft-center">
+            <div class="ft-time">{{ formatted }}</div>
+            <div class="ft-sub">
+              {{ completed ? 'Siddha! Saved (+15 XP)' : running ? 'Stay present…' : 'Ready when you are' }}
+            </div>
+          </div>
+        </div>
+
+        <div class="field ft-anchor-field">
+          <label for="ft-link">Anchor to a Sankalp or Sadhana (optional)</label>
+          <select id="ft-link" v-model="linkType" class="select">
+            <option value="">Open-ended focus</option>
+            <optgroup v-if="ws.habits.length" label="Daily Sadhana">
+              <option v-for="h in ws.habits" :key="`h-${h.id}`" :value="`habit:${h.id}`">
+                🔥 {{ h.title }}
+              </option>
+            </optgroup>
+            <optgroup v-if="goalsStore.goals.length" label="Sankalp Goals">
+              <option v-for="g in goalsStore.goals.filter((x) => x.status !== 'completed')" :key="`g-${g.id}`" :value="`goal:${g.id}`">
+                🎯 {{ g.title }}
+              </option>
+            </optgroup>
+          </select>
+        </div>
+
+        <div class="ft-sound-accordion">
+          <button
+            type="button"
+            class="ft-sound-toggle"
+            :aria-expanded="soundOpen"
+            @click="soundOpen = !soundOpen"
+          >
+            <span class="ft-sound-title">
+              <HeritageIcon name="volume" :size="15" />
+              <span>Nada Ambient Soundscape</span>
+            </span>
+            <HeritageIcon
+              name="chevron-down"
+              :size="15"
+              class="ft-sound-chev"
+              :class="{ open: soundOpen }"
+            />
+          </button>
+          <div v-if="soundOpen" class="ft-sound-panel">
+            <SoundscapeMixer compact />
           </div>
         </div>
       </div>
 
-      <div class="field" style="margin-bottom: 14px">
-        <label for="ft-link">Anchor to a Sankalp or Sadhana (optional)</label>
-        <select id="ft-link" v-model="linkType" class="select">
-          <option value="">Open-ended focus</option>
-          <optgroup v-if="ws.habits.length" label="Daily Sadhana">
-            <option v-for="h in ws.habits" :key="`h-${h.id}`" :value="`habit:${h.id}`">
-              🔥 {{ h.title }}
-            </option>
-          </optgroup>
-          <optgroup v-if="goalsStore.goals.length" label="Sankalp Goals">
-            <option v-for="g in goalsStore.goals.filter((x) => x.status !== 'completed')" :key="`g-${g.id}`" :value="`goal:${g.id}`">
-              🎯 {{ g.title }}
-            </option>
-          </optgroup>
-        </select>
-      </div>
-
-      <SoundscapeMixer compact style="margin-bottom: 14px" />
-
-      <div v-if="completed" class="ft-complete">
-        <p><strong>Session Saved (+15 XP).</strong> Lock in your momentum:</p>
-        <div class="ft-actions">
-          <button v-if="linkedHabit" type="button" class="btn btn-primary" @click="markLinkedHabitDone">
-            <HeritageIcon name="check" :size="15" /> Mark Ritual Done
-          </button>
-          <button type="button" class="btn btn-gold" @click="logFocusWin">
-            <HeritageIcon name="book" :size="15" /> Log Win (+20 XP)
-          </button>
-          <button type="button" class="btn btn-outline" @click="resetTimer">Again</button>
+      <div class="ft-foot">
+        <div v-if="completed" class="ft-complete">
+          <p><strong>Session Saved (+15 XP).</strong> Lock in your momentum:</p>
+          <div class="ft-actions">
+            <button v-if="linkedHabit" type="button" class="btn btn-primary" @click="markLinkedHabitDone">
+              <HeritageIcon name="check" :size="15" /> Mark Ritual Done
+            </button>
+            <button type="button" class="btn btn-gold" @click="logFocusWin">
+              <HeritageIcon name="book" :size="15" /> Log Win (+20 XP)
+            </button>
+            <button type="button" class="btn btn-outline" @click="resetTimer">Again</button>
+          </div>
         </div>
-      </div>
 
-      <div v-else class="ft-actions">
-        <button type="button" class="btn btn-primary" style="min-width: 150px" @click="toggleRun">
-          <HeritageIcon :name="running ? 'clock' : 'flame'" :size="16" />
-          {{ running ? 'Pause' : remaining < totalSeconds ? 'Resume' : 'Begin Focus' }}
-        </button>
-        <button type="button" class="btn btn-outline" @click="resetTimer">Reset</button>
-        <button type="button" class="btn btn-ghost btn-sm" @click="emit('close')">
-          {{ running ? 'Keep in Background' : 'Close' }}
-        </button>
+        <div v-else class="ft-actions">
+          <button type="button" class="btn btn-primary" style="min-width: 150px" @click="toggleRun">
+            <HeritageIcon :name="running ? 'clock' : 'flame'" :size="16" />
+            {{ running ? 'Pause' : remaining < totalSeconds ? 'Resume' : 'Begin Focus' }}
+          </button>
+          <button type="button" class="btn btn-outline" @click="resetTimer">Reset</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="emit('close')">
+            {{ running ? 'Keep in Background' : 'Close' }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -379,39 +405,70 @@ onUnmounted(() => {
   position: fixed;
   inset: 0;
   z-index: 1050;
-  background: rgba(15, 22, 23, 0.58);
+  background: rgba(15, 22, 23, 0.6);
   -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
-  padding: 16px;
+  padding: 14px;
+  overflow-y: auto;
 }
 .ft-modal {
   width: 100%;
   max-width: 440px;
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ft-modal::before {
+  inset: 5px;
 }
 .ft-head {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 14px;
+  gap: 12px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.ft-body {
+  position: relative;
+  z-index: 1;
+  padding: 14px 20px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ft-foot {
+  position: relative;
+  z-index: 1;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-inset);
+  flex-shrink: 0;
 }
 .ft-presets {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 .ft-preset {
-  padding: 7px 6px;
+  padding: 7px 4px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg-inset);
   color: var(--text-secondary);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   transition: all var(--t-fast);
+  white-space: nowrap;
 }
 .ft-preset:hover:not(:disabled) {
   border-color: var(--gold);
@@ -425,21 +482,21 @@ onUnmounted(() => {
 }
 .ft-ring-wrap {
   position: relative;
-  width: 210px;
-  height: 210px;
-  margin: 0 auto 18px;
+  width: 172px;
+  height: 172px;
+  margin: 0 auto 14px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .ft-ring {
-  width: 210px;
-  height: 210px;
+  width: 172px;
+  height: 172px;
   transform: rotate(-90deg);
 }
 .ft-track {
   fill: none;
-  stroke: var(--border);
+  stroke: var(--border-strong);
   stroke-width: 10;
 }
 .ft-progress {
@@ -454,7 +511,7 @@ onUnmounted(() => {
   text-align: center;
 }
 .ft-time {
-  font-size: 2.55rem;
+  font-size: 2.2rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -462,10 +519,64 @@ onUnmounted(() => {
   line-height: 1;
 }
 .ft-sub {
-  margin-top: 6px;
-  font-size: 0.8rem;
+  margin-top: 5px;
+  font-size: 0.76rem;
   color: var(--text-muted);
   font-weight: 600;
+}
+.ft-anchor-field {
+  margin-bottom: 12px;
+}
+.ft-sound-accordion {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+.ft-sound-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ft-sound-toggle:hover {
+  color: var(--sindoor);
+}
+.ft-sound-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ft-sound-chev {
+  transition: transform var(--t-fast);
+  color: var(--text-muted);
+}
+.ft-sound-chev.open {
+  transform: rotate(180deg);
+}
+.ft-sound-panel {
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--border);
+}
+.ft-sound-panel :deep(.nada-box) {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.ft-sound-panel :deep(.nada-head strong) {
+  display: none;
+}
+.ft-sound-panel :deep(.nada-head) {
+  justify-content: flex-end;
+  margin-bottom: 6px;
 }
 .ft-actions {
   display: flex;
@@ -478,11 +589,33 @@ onUnmounted(() => {
   font-size: 0.86rem;
   color: var(--text-secondary);
   text-align: center;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 @media (max-width: 480px) {
+  .ft-head {
+    padding: 14px 16px 10px;
+  }
+  .ft-body {
+    padding: 12px 16px;
+  }
+  .ft-foot {
+    padding: 10px 16px 14px;
+  }
   .ft-presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ft-ring-wrap,
+  .ft-ring {
+    width: 152px;
+    height: 152px;
+  }
+  .ft-time {
+    font-size: 1.9rem;
+  }
+  .ft-sub {
+    font-size: 0.68rem;
+    max-width: 104px;
+    line-height: 1.25;
   }
 }
 </style>

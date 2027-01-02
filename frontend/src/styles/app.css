@@ -351,16 +351,17 @@
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
+  overflow-y: auto;
   animation: fadeIn 180ms ease;
 }
 
 .modal-card {
   width: 100%;
   max-width: 660px;
-  max-height: 90vh;
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);

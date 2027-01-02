@@ -339,6 +339,18 @@ onUnmounted(() => {
         >
           <BrandCrest :size="38" light />
         </router-link>
+        <button
+          id="desktop-sidebar-toggle"
+          type="button"
+          class="desktop-sidebar-toggle"
+          @click="toggleSidebar"
+          :aria-expanded="!sidebarCollapsed"
+          aria-controls="app-sidebar"
+          :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          :title="sidebarCollapsed ? 'Expand sidebar ([ or Ctrl+B)' : 'Collapse sidebar ([ or Ctrl+B)'"
+        >
+          <HeritageIcon name="panel-left" :size="16" />
+        </button>
         <button class="sidebar-close" @click="app.sidebarOpen = false" aria-label="Close navigation">
           <HeritageIcon name="x" :size="18" />
         </button>
@@ -406,7 +418,7 @@ onUnmounted(() => {
     <!-- Main Workspace Area -->
     <div class="shell-right">
       <header class="topbar">
-        <!-- Zone 1: Navigation toggle + single calm sanctuary label -->
+        <!-- Zone 1: Mobile menu + single calm sanctuary label -->
         <div class="topbar-left">
           <button
             class="mobile-menu-btn icon-btn topbar-icon"
@@ -414,18 +426,6 @@ onUnmounted(() => {
             aria-label="Open menu"
           >
             <HeritageIcon name="menu" :size="18" />
-          </button>
-          <button
-            id="desktop-sidebar-toggle"
-            type="button"
-            class="desktop-sidebar-toggle icon-btn topbar-icon"
-            @click="toggleSidebar"
-            :aria-expanded="!sidebarCollapsed"
-            aria-controls="app-sidebar"
-            :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-            :title="sidebarCollapsed ? 'Expand sidebar ([ or Ctrl+B)' : 'Collapse sidebar ([ or Ctrl+B)'"
-          >
-            <HeritageIcon name="panel-left" :size="18" />
           </button>
           <div class="topbar-greeting">
             <span class="topbar-brand sanskrit">ॐ संकल्प</span>
@@ -897,8 +897,23 @@ onUnmounted(() => {
 }
 
 .desktop-sidebar-toggle {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 170, 78, 0.28);
+  background: rgba(255, 250, 240, 0.06);
+  color: #e6d7be;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.desktop-sidebar-toggle:hover {
+  background: rgba(217, 170, 78, 0.16);
+  border-color: rgba(217, 170, 78, 0.6);
+  color: #fff8ed;
 }
 
 .topbar-greeting {
@@ -1260,8 +1275,15 @@ onUnmounted(() => {
     margin-left: 76px;
   }
   .app-shell.sidebar-collapsed .sidebar-top {
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
-    padding: 2px 0 18px;
+    gap: 10px;
+    padding: 2px 0 14px;
+  }
+  .app-shell.sidebar-collapsed .desktop-sidebar-toggle {
+    width: 34px;
+    height: 34px;
   }
   .app-shell.sidebar-collapsed .sidebar-top :deep(.crest-text) {
     display: none;
